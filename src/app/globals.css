@@ -1,6 +1,5 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+@config "../../tailwind.config.ts";
 
 @layer base {
   :root {
@@ -34,6 +33,9 @@
 @layer base {
   * {
     @apply border-border;
+  }
+  input::placeholder, textarea::placeholder {
+    color: #9ca3af;
   }
   body {
     @apply bg-background text-foreground;
@@ -101,7 +103,11 @@
 }
 
 /* Privacy policy and terms from the operator's content folder (/datenschutz, /nutzungsbedingungen) */
-.rechtstext { font-size: 15px; line-height: 1.7; overflow-wrap: break-word; }
+.rechtstext {
+  --tw-prose-body: #d1d5db;
+  --tw-prose-quotes: #f3f4f6;
+  font-size: 15px; line-height: 1.7; overflow-wrap: break-word;
+}
 @media (max-width: 640px) { .rechtstext { hyphens: auto; } }
 .rechtstext h1, .rechtstext h2 { font-family: var(--font-fraunces), serif; font-weight: 400; }
 .rechtstext h1 { font-size: clamp(26px, 6vw, 36px); }
