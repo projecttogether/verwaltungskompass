@@ -51,8 +51,7 @@ Person: ${funktion || "Rolle nicht angegeben"}, Fachbereich ${positionFachbereic
 
 ${formatiereKommunaldaten(orgName)}${kommunalpolitik}
 
-Assessment-Ergebnis:
-${assessmentContext}
+${assessmentContext ? `Assessment-Ergebnis:\n${assessmentContext}` : "Es liegen keine Antworten auf die Reifegradfragen vor. Leite keinen Reifegrad ab. Stütze dich auf die Angaben zur Verwaltung und das Gespräch."}
 ${chatContext}
 ${katalogContext}
 

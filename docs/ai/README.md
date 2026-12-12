@@ -89,12 +89,14 @@ conversation, so it leaves the cached prefix unchanged.
 The protocol in [beratung-protokoll.ts](../../src/lib/beratung-protokoll.ts)
 also tells the model what the user sees: the chat and the catalogue beside it
 (the „Maßnahmen“ tab on phones), which the app creates and refreshes itself.
-The model therefore does not list measures in the chat. With a known role, the
-first reply starts with a concrete next step and asks at most one question, as
-plain text at its end. Only when the role is missing may the first reply be a
-single follow-up in the format below. The protocol also describes the room for
-action of clerks, heads of office, and administration heads, so operator
-content does not need to repeat these rules.
+The model therefore does not list measures in the chat. Without assessment
+answers, the first reply asks a single follow-up in the format below to
+clarify the user's needs.
+With answers and a known role, the first reply starts with a concrete next
+step and asks at most one question, as plain text at its end. If the role
+is missing, it may start with a follow-up about the role. The protocol also
+describes the room for action of clerks, heads of office, and administration
+heads, so operator content does not need to repeat these rules.
 
 For a follow-up, the chat model emits exactly one question and short choices:
 
@@ -174,9 +176,9 @@ catalogue and a refresh after one conversation turn for these cases:
 
 For each catalogue, check that every measure has an occasion, a first step and
 a contribution, that no figures or programmes are invented, and that the
-refresh keeps fitting measures and removes ones the user ruled out. Also check
-the first chat reply: a concrete next step, at most one question, and no list
-of measures.
+refresh keeps fitting measures and removes ones the user ruled out. For a check
+with answers, also verify that the first chat reply gives a concrete next
+step, asks at most one question and omits lists of measures.
 
 ## Updating content
 

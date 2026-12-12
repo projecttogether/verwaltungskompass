@@ -220,6 +220,13 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       refreshPending = true;
       return;
     }
+    // Without an assessment, wait for a real user turn and the first advice on it.
+    // The automatic introduction and clarification questions alone are not evidence.
+    if (!stand.katalog && !Object.keys(kontext.antworten).length) {
+      const letzte = stand.messages.at(-1);
+      if (letzte?.role !== "assistant" || letzte.error || letzte.rueckfrage || letzte.unvollstaendig
+        || !stand.messages.some((m, i) => i > 0 && m.role === "user")) return;
+    }
     // A refresh queued for an incomplete reply stays queued; this one uses the complete part only.
     if (fortsetzbareAntwort(stand.messages) < 0) refreshPending = false;
     antwortenSeitKatalog = 0;
@@ -311,7 +318,8 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       if (antwort.vollstaendig && text === ganz) {
         ({ nachricht, aktualisieren } = interpretiereAntwort(text));
         if (!nachricht.rueckfrage) antwortenSeitKatalog++;
-        aktualisieren ||= verlangt || antwortenSeitKatalog >= ANTWORTEN_BIS_AKTUALISIERUNG;
+        const ersterKatalog = !stand.katalog && !Object.keys(kontext.antworten).length && !nachricht.rueckfrage;
+        aktualisieren ||= ersterKatalog || verlangt || antwortenSeitKatalog >= ANTWORTEN_BIS_AKTUALISIERUNG;
       } else {
         // A requested or postponed refresh is kept as a trailing marker, so it outlasts a reload.
         // The marker is kept without a space, so trimming to the last word still drops a cut-off word.
@@ -367,7 +375,10 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       publish({ katalog: null, katalogError: null, erklaerungen: {} });
     },
     aktualisiereKontext(value: BeratungKontext, aiEnabled: boolean) {
-      if (gleicherKontext(value) && enabled === aiEnabled) {
+      if (gleicherKontext(value)) {
+        // Restoring on the questions pauses AI but keeps an unchanged catalogue.
+        if (enabled && !aiEnabled) cancel();
+        enabled = aiEnabled;
         ladeErklaerungen();
         if (gestartet && !stand.katalog && !stand.katalogLoading && !stand.katalogError) void refreshKatalog();
         return;
@@ -404,6 +415,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       if (gestartet) {
         // Resume an unanswered turn without adding another user introduction.
         void antworte(stand.messages);
+        if (!stand.katalog && stand.katalogError) void refreshKatalog();
         return;
       }
       gestartet = true;
@@ -414,8 +426,10 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       const bereich = kontext.positionFachbereich.trim();
       const person = funktion ? `Ich bin ${funktion}${bereich ? ` im Bereich ${bereich}` : ""}. ` : bereich ? `Ich arbeite im Bereich ${bereich}. ` : "";
       const ebeneLabel = EBENEN[kontext.ebene].label;
-      void refreshKatalog(); // start catalog immediately, before chat sets chatLaed=true
-      void sendMessage(`${person}Meine Kommune: ${kontext.orgName}. Ich bewerte die Ebene: ${ebeneLabel}. Ich möchte jetzt mit der Beratung starten.`);
+      const mitAntworten = Object.keys(kontext.antworten).length > 0;
+      if (mitAntworten) void refreshKatalog(); // parallel to the introduction
+      const ebene = mitAntworten ? `Ich bewerte die Ebene: ${ebeneLabel}.` : `Es geht um die Ebene: ${ebeneLabel}.`;
+      void sendMessage(`${person}Meine Kommune: ${kontext.orgName}. ${ebene} Ich möchte jetzt mit der Beratung starten.`);
     },
     sendMessage,
     fortsetzen,

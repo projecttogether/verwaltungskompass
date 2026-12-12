@@ -37,7 +37,7 @@ security policy only allows images from the application itself.
 | --- | --- | --- |
 | `POST /api/nutzung` | One fixed event name, including a duration range for results | Only with accounts enabled, on a page view or action |
 | `GET /api/kommunaldaten` | Municipality name as typed or picked | While picking a municipality, only with AI enabled |
-| `POST /api/erklaerung`, `/api/chat`, `/api/katalog` | Context, answers, recent conversation (at most 40 messages), accepted catalogue, saved assessment ID for member chat and catalogue requests | From the results page on, only with AI enabled |
+| `POST /api/erklaerung`, `/api/chat`, `/api/katalog` | Context, answers, recent conversation (at most 40 messages), accepted catalogue, saved assessment ID for member chat and catalogue requests | When users open results or start advice directly, only with AI enabled |
 | `/api/auth/*`, `/api/konto*`, `/api/bewertungen*` | Email address, sign-in code, consent version, profile, assessments, selected measures, status and notes | Only with accounts, when signing in or saving |
 
 The application does not store request bodies outside the database tables
@@ -81,7 +81,7 @@ Only with AI enabled. The server sends each request to the configured provider
 | Route | Content sent to the provider |
 | --- | --- |
 | Category explanations | Role, department, municipality, the category's answers with their wording, official base data of the municipality |
-| Chat | The [advice prompt](ai/README.md) (operator texts), municipality, role, department and level, official base and structure data, public municipal politics data, assessment evidence, the recent conversation. To continue a cut-off reply, its text up to the last whole word and a fixed instruction to continue it |
+| Chat | The [advice prompt](ai/README.md) (operator texts), municipality, role, department and level, official base and structure data, public municipal politics data, assessment evidence if available, the recent conversation. To continue a cut-off reply, its text up to the last whole word and a fixed instruction to continue it |
 | Catalogue | As chat, but the conversation without an incomplete reply or continuation request, plus the operator's source list, previous measures without their sources and the dated municipal evidence for the 2040 outlook |
 
 The outlook is part of the catalogue in the browser tab and in saved

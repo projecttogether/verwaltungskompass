@@ -8,7 +8,7 @@ import { beratungHttp } from "@/lib/beratung-http";
 
 function restore(beratung: ReturnType<typeof createBeratung>, initial: BewertungStand, aiEnabled: boolean) {
   const auswertung = initial.phase === "ergebnis" || initial.phase === "chat";
-  beratung.restoreKontext({ ...initial.kontext, orgTyp: "Kommune", antworten: initial.antworten }, initial.nachrichten, auswertung ? initial.katalog : null, auswertung && aiEnabled);
+  beratung.restoreKontext({ ...initial.kontext, orgTyp: "Kommune", antworten: initial.antworten }, initial.nachrichten, initial.katalog, auswertung && aiEnabled);
   if (initial.phase === "chat") beratung.start();
 }
 

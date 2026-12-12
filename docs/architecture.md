@@ -67,8 +67,11 @@ separate URLs. All question wording and answer options live in
 
 Each question has five options with values zero through four. An omitted key
 means a skipped question. Skips contribute neither earned points nor possible
-points. Overall and category percentages are rounded to the nearest integer;
-an empty denominator produces zero percent.
+points. Overall and category percentages are rounded to the nearest integer.
+The calculation uses zero for an empty denominator. With no answers there
+is no assessment result. Overviews return null for score and level, and the
+catalogue PDF omits the results and questionnaire. A zero-point answer still
+counts as an answer.
 
 Maturity levels use absolute total points:
 
@@ -93,9 +96,12 @@ question definitions.
 
 Setting an assessment context cancels earlier work, clears advice state, and
 requests explanations for categories with answered questions when AI is enabled.
-Starting advice sends one introduction and, at the same time, requests a first
-catalogue from the assessment alone. That first catalogue is not cancelled by
-the introduction. Later messages cancel a catalogue built from an older
+With answers, advice starts the introduction and first catalogue in parallel.
+Without answers, “Direkt zur Beratung” opens the chat from the context step.
+The first catalogue waits for the user's response and a complete advice reply
+so it can draw on the conversation. The user can open the questionnaire at
+any time and return to the conversation after any question.
+Later messages cancel a catalogue built from an older
 conversation and request a new one after the reply. Returning to an existing
 conversation does not send another introduction. When answers or context change,
 `aktualisiereKontext` cancels obsolete work, retains the conversation, discards
@@ -241,7 +247,7 @@ catalogue available and displays an error. Existing saved or tab data is read
 with a compatibility helper that discards a malformed legacy catalogue while
 still validating its answers and conversation. New writes always use strict
 validation. Restoring a conversation without a catalogue requests a new one
-when AI is enabled, without sending another introduction.
+when AI is enabled and there is enough evidence, without sending another introduction.
 
 ## Member accounts
 
@@ -273,8 +279,8 @@ account routes answer 404 or 503 and pages show no sign-in links.
   `KONTO_SITZUNG_IP_UA=1`; rate limits still read the client IP from the request.
 - **Saving:** in `/check`, signed-out visitors see "Speichern", which signs in
   and returns to `/check?speichern=1`; the tab's assessment is then saved. Signed-in
-  members' assessments are created when they start the questionnaire and saved
-  automatically, debounced and in order. Each save names the revision it builds
+  members' assessments are created when they start the questionnaire or
+  direct advice and saved automatically, debounced and in order. Each save names the revision it builds
   on; if another tab saved in between, the server answers 409 and the tab stops
   saving and offers the saved version. A tab restored after a reload compares its
   revision with the server first. If that check fails for a reason other than a
@@ -293,7 +299,7 @@ account routes answer 404 or 503 and pages show no sign-in links.
   Scores are recomputed when read. If a tab's conversation no longer validates,
   a reload keeps its context and answers.
 - **Profile:** municipality, department, and role. They pre-fill new assessments
-  and are updated whenever a member starts a questionnaire or saves a tab.
+  and update when a member starts either path or saves a tab.
   Saved assessments keep the context they were created with.
 - **Measure progress** belongs to a single saved assessment. Members expand a
   suggestion in the catalogue to select it. The browser first saves the current

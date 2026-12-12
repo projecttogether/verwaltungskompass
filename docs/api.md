@@ -100,6 +100,11 @@ level selects the question wording used for evidence. The UI sets `orgTyp` to `K
 can be empty. Answers map canonical question IDs to integer values from zero
 through four. Omit skipped questions.
 
+Chat and catalogue requests accept an empty or omitted `assessment.antworten`.
+The server then sends context and conversation without assessment scores.
+The municipality (`orgName`) is still required. Saved overviews return
+`null` for `prozent`, `stufe` and `stufeLabel` until the first answer.
+
 For `/api/erklaerung`, send `antworten` directly and a `kategorie` ID:
 
 ```json

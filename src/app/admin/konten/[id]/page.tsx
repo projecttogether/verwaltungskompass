@@ -71,7 +71,7 @@ export default async function AdminKontoSeite({ params }: { params: Promise<{ id
               <tr key={b.id}>
                 <td style={zelle}>{b.uebersicht?.kommune ?? <span style={stil.klein}>nicht lesbar</span>}</td>
                 <td style={zelle}>{b.uebersicht?.ebeneLabel ?? "–"}</td>
-                <td style={zelle}>{b.uebersicht ? `${b.uebersicht.prozent}% · Stufe ${b.uebersicht.stufe} · ${b.uebersicht.beantworteteFragen}/${b.uebersicht.gesamtFragen}` : "–"}</td>
+                <td style={zelle}>{b.uebersicht?.beantworteteFragen ? `${b.uebersicht.prozent}% · Stufe ${b.uebersicht.stufe} · ${b.uebersicht.beantworteteFragen}/${b.uebersicht.gesamtFragen}` : "–"}</td>
                 <td style={zelle}>{formatiereDatum(b.erstelltAm)}</td>
                 <td style={zelle}>{formatiereDatumZeit(b.aktualisiertAm)}</td>
                 <td style={{ ...zelle, whiteSpace: "nowrap" }}><a href={`/admin/bewertungen/${encodeURIComponent(b.id)}`} style={stil.textLink}>Ansehen</a></td>

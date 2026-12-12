@@ -152,10 +152,15 @@ Privacy notices and legal pages, with and without AI settings:
 10. On `/` and the first step of `/check`, the notice names the provider only
     with AI enabled and links to the privacy policy only when
     `inhalte/datenschutz.md` exists. In the browser's network panel, no AI
-    request leaves before the results page.
+    request leaves before the results page or an explicit start of direct advice.
 11. `/datenschutz` and `/nutzungsbedingungen` render the content files. Point
     `KOMPASS_INHALTE_DIR` at a folder without them: both answer 404 and the
     footer and `/anmelden` links disappear.
+12. With AI enabled, enter only a municipality and choose “Direkt zur Beratung”.
+    Check the opening question, reply and export the catalogue. It should contain
+    no assessment results. Reload, open “Zurück zu den Fragen”, answer one question
+    and return to advice. Check that the conversation remains and the next
+    catalogue uses the new answer.
 
 Live AI checks use the configured provider accounts. Use the automated deferred
 adapter tests for advice failure and stale-response scenarios.

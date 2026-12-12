@@ -20,12 +20,19 @@ export async function POST(req: NextRequest) {
       }
 
       let anweisungen = `---\n\n## Kontext: Aktuelle Beratungssituation\n\nDu berätst gerade: ${orgTyp} "${orgName}"`;
-      anweisungen += `\n\nBewertete Ebene: ${EBENEN[assessment.ebene].label}`;
+      anweisungen += `\n\nGewählte Ebene: ${EBENEN[assessment.ebene].label}`;
       anweisungen += `\n\nPerson: ${funktion || "Rolle nicht angegeben"}, Fachbereich ${positionFachbereich || "nicht angegeben"}`;
       anweisungen += `\n\n${formatiereKommunaldaten(orgName)}`;
       const ags = findeGrunddaten(orgName)?.ags;
       if (ags) anweisungen += `\n\n${formatiereKommunalpolitik(await getKommunalpolitik().fuerBeratung(ags, WARTEZEIT_BERATUNG_MS))}`;
-      anweisungen += `\n\n## Assessment-Ergebnisse\n\n${assessmentContext}\n\nNutze diese Daten als Ausgangspunkt der Beratung. Beziehe dich konkret auf Stärken und Schwächen. Priorisiere: Was hat den größten Hebel für diese Organisation?`;
+      anweisungen += assessmentContext
+        ? `\n\n## Assessment-Ergebnisse\n\n${assessmentContext}\n\nNutze diese Daten als Ausgangspunkt der Beratung. Beziehe dich konkret auf Stärken und Schwächen. Priorisiere: Was hat den größten Hebel für diese Organisation?`
+        : `\n\nEs liegen keine Antworten auf die Reifegradfragen vor. Leite daraus keinen Reifegrad und keine Stärken oder Schwächen ab.`;
+      if (!assessmentContext) {
+        anweisungen += messages.length === 1
+          ? " Deine erste Antwort ist auch bei bekannter Rolle eine einzelne RÜCKFRAGE mit drei Optionen zum wichtigsten offenen Punkt, etwa dem konkreten Anliegen."
+          : " Nutze das bisherige Gespräch. Kläre nur noch fehlende Angaben, bis du gezielt beraten kannst.";
+      }
       const stand = await massnahmenstand(req, bewertungId, { orgName, funktion, positionFachbereich, ebene: assessment.ebene });
       if (stand) {
         anweisungen += `\n\n${FORTSCHRITT_HINWEIS}`;

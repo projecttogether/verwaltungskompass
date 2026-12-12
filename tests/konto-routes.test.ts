@@ -55,7 +55,7 @@ test("members can only see and change their own assessments", async (t) => {
   assert.equal((await bewertungRoute.PUT(anfrage(`/api/bewertungen/${id}`, { methode: "PUT", cookie: ben, body: { stand: beispielStand(), revision: 1 } }), params(id))).status, 404);
   assert.equal((await bewertungRoute.DELETE(anfrage(`/api/bewertungen/${id}`, { methode: "DELETE", cookie: ben }), params(id))).status, 404);
 
-  const geaendert = beispielStand({ phase: "chat", nachrichten: [{ role: "user", content: "Hallo" }] });
+  const geaendert = beispielStand({ phase: "chat", antworten: {}, nachrichten: [{ role: "user", content: "Hallo" }], katalog: katalog() });
   assert.equal((await bewertungRoute.PUT(anfrage(`/api/bewertungen/${id}`, { methode: "PUT", cookie: anna, body: { stand: geaendert } }), params(id))).status, 400, "saves must name a revision");
   const gespeichert = await json(await bewertungRoute.PUT(anfrage(`/api/bewertungen/${id}`, { methode: "PUT", cookie: anna, body: { stand: geaendert, revision: 1 } }), params(id)));
   assert.deepEqual(gespeichert, { status: 200, body: { gespeichert: true, revision: 2 } });
@@ -69,8 +69,9 @@ test("members can only see and change their own assessments", async (t) => {
 
   const geladen = await json(await bewertungRoute.GET(anfrage(`/api/bewertungen/${id}`, { cookie: anna }), params(id)));
   assert.equal(geladen.body.revision, 2);
-  assert.equal(geladen.body.stand.phase, "chat");
-  assert.equal(geladen.body.stand.nachrichten[0].content, "Hallo");
+  assert.deepEqual(geladen.body.stand, geaendert);
+  const direkt = (await json(await bewertungenRoute.GET(anfrage("/api/bewertungen", { cookie: anna })))).body.bewertungen[0].uebersicht;
+  assert.deepEqual([direkt.prozent, direkt.stufe, direkt.massnahmen], [null, null, 1]);
 
   assert.equal((await bewertungRoute.DELETE(anfrage(`/api/bewertungen/${id}`, { methode: "DELETE", cookie: anna }), params(id))).status, 200);
   assert.equal((await bewertungRoute.GET(anfrage(`/api/bewertungen/${id}`, { cookie: anna }), params(id))).status, 404);

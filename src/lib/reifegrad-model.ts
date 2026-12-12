@@ -750,5 +750,6 @@ export function formatiereKategorie(ergebnis: KategorieErgebnis): string {
 }
 
 export function formatiereReifegrad(ergebnis: ScoreResult): string {
+  if (!ergebnis.beantworteteFragen) return "";
   return `Gesamtreifegrad: ${ergebnis.prozent}% (Stufe ${ergebnis.stufe})\n\n${Object.values(ergebnis.kategorieScores).map(formatiereKategorie).join("\n\n")}`;
 }

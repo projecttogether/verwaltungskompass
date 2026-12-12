@@ -56,7 +56,7 @@ export function DatenschutzHinweis({ kiAnbieter, konten, datenschutzSeite, varia
       {konten
         ? "Ohne Anmeldung werden Ihre Angaben und Antworten nur in diesem Browser-Tab gespeichert, mit Anmeldung in Ihrem Konto."
         : "Ihre Angaben und Antworten werden nur in diesem Browser-Tab gespeichert."}
-      {kiAnbieter && ` Ab der Auswertung sendet unser Server für KI-Erläuterungen und Beratung Ihre Angaben zu Kommune, Fachbereich und Funktion, Ihre Antworten und Ihre Nachrichten an den KI-Anbieter ${kiAnbieter}.${fortschritt} Bitte geben Sie keine vertraulichen oder personenbezogenen Daten ein.`}
+      {kiAnbieter && ` Sobald Sie die Auswertung oder direkt die Beratung starten, sendet unser Server Ihre Angaben zu Kommune, Ebene, Fachbereich und Funktion, Ihre Antworten und Ihre Nachrichten an den KI-Anbieter ${kiAnbieter}.${fortschritt} Bitte geben Sie keine vertraulichen oder personenbezogenen Daten ein.`}
       {verweis}
     </p>
   );

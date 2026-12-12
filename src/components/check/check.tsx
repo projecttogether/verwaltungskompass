@@ -6,12 +6,10 @@ import {
   KATEGORIEN,
   EBENEN,
   FRAGEBOGEN_VERSION,
-  berechneScore,
   getFrageText,
   generiereEinschaetzung,
   type Ebene,
   type Kategorie,
-  type ScoreResult,
 } from "@/lib/reifegrad-model";
 import ReactMarkdown from "react-markdown";
 import { einleitung, fortsetzbareAntwort, sichtbarerText } from "@/lib/beratung";
@@ -28,11 +26,9 @@ import { meldeNutzung } from "@/components/nutzung";
 import { ergebnisEreignis } from "@/lib/nutzung";
 import { DatenschutzHinweis, type DatenschutzAngaben } from "@/components/datenschutz-hinweis";
 import { LogoLink, useProduktname } from "@/components/marke";
-import type { BewertungStand } from "@/lib/bewertung";
+import { ergebnis, type BewertungStand, type BewertungPhase as Phase } from "@/lib/bewertung";
 import { kontoBrowser } from "@/lib/konto-browser";
 import type { Profil } from "@/lib/konten";
-
-type Phase = "kontext" | "assessment" | "ergebnis" | "chat";
 
 /** Account state from the server page. All of it is empty when accounts are disabled. */
 export interface KontoStart {
@@ -100,7 +96,6 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
   const [antworten, setAntworten] = useState<Record<string, number>>(initial?.antworten ?? {});
   const [aktuelleFrageIndex, setAktuelleFrageIndex] = useState(initial?.aktuelleFrage ?? 0);
   const [chatInput, setChatInput] = useState("");
-  const [scoreResult, setScoreResult] = useState<ScoreResult | null>(() => initial && ["ergebnis", "chat"].includes(initial.phase) ? berechneScore(initial.antworten, initial.kontext.ebene) : null);
   const [aufgeklappt, setAufgeklappt] = useState<Record<string, boolean>>({});
   const [gesamtOffen, setGesamtOffen] = useState(false);
   const melde = konto.aktiv ? meldeNutzung : undefined;
@@ -222,16 +217,17 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
     if (geladen && stand) speichereSitzung({ stand, bewertungId: speicher.bewertungId, revision: speicher.revision });
   }, [geladen, stand, speicher.bewertungId, speicher.revision]);
 
-  function starteFragebogen() {
+  function starten(ziel: "assessment" | "chat") {
+    if (!stand) return;
     melde?.("kontext");
     setNichtGeoeffnet(false);
-    setPhase("assessment");
-    if (!darfSpeichern || !stand) return;
+    goToPhase(ziel);
+    if (!darfSpeichern) return;
     // Members save automatically. The entered details become the profile for the next assessment.
     if (speicher.bewertungId) {
       void kontoBrowser.speichereProfil({ kommune: kommune.trim(), funktion: funktion.trim(), fachbereich: positionFachbereich.trim() }).catch(() => {});
     } else {
-      void speicher.erstelle({ ...stand, phase: "assessment" });
+      void speicher.erstelle({ ...stand, phase: ziel });
     }
   }
 
@@ -272,38 +268,41 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
       bewertungId={speicher.bewertungId} status={speicher.status} onSpeichern={speichern} kompakt={kompakt} />
   );
 
-  function goToPhase(newPhase: Phase) {
-    history.pushState({ phase: newPhase }, "");
-    setPhase(newPhase);
-  }
+  const hatAntworten = Object.keys(antworten).length > 0;
+  const scoreResult = phase === "ergebnis" && stand ? ergebnis(stand) : null;
 
-  useEffect(() => { history.replaceState({ phase }, ""); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Buttons and browser history must resume the same conversation with current evidence.
+  const goToPhase = useCallback((ziel: Phase, ausVerlauf = false) => {
+    if (!kommune.trim()) ziel = "kontext";
+    if (ziel === "ergebnis" && !hatAntworten) ziel = "assessment";
+    if (ziel === "ergebnis" || ziel === "chat") {
+      beratung.aktualisiereKontext({ orgName: kommune, orgTyp, funktion, positionFachbereich, ebene, antworten }, aiEnabled);
+      if (ziel === "chat") {
+        setMobileTab("chat");
+        beratung.start();
+      }
+    } else {
+      beratung.cancel();
+    }
+    if (!ausVerlauf) {
+      // Next can replace the initial history entry during hydration.
+      if (history.state?.phase !== phase) history.replaceState({ phase }, "");
+      history.pushState({ phase: ziel }, "");
+    }
+    setPhase(ziel);
+  }, [phase, beratung, antworten, hatAntworten, ebene, kommune, orgTyp, funktion, positionFachbereich, aiEnabled]);
+
   useEffect(() => {
     const onPopState = (e: PopStateEvent) => {
-      const ziel = e.state?.phase as Phase | undefined;
-      if (!ziel) return;
-      if (ziel === "ergebnis" || ziel === "chat") {
-        setScoreResult(berechneScore(antworten, ebene));
-        beratung.aktualisiereKontext({ orgName: kommune, orgTyp, funktion, positionFachbereich, ebene, antworten }, aiEnabled);
-      }
-      setPhase(ziel);
+      if (e.state?.phase) goToPhase(e.state.phase, true);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [beratung, antworten, ebene, kommune, orgTyp, funktion, positionFachbereich, aiEnabled]);
-
-  function weiterZuErgebnis() {
-    melde?.(ergebnisEreignis(beginn.current === null ? null : performance.now() - beginn.current));
-    beginn.current = null;
-    setScoreResult(berechneScore(antworten, ebene));
-    beratung.aktualisiereKontext({ orgName: kommune, orgTyp, funktion, positionFachbereich, ebene, antworten }, aiEnabled);
-    goToPhase("ergebnis");
-  }
+  }, [goToPhase]);
 
   function zurueckZuFragen() {
-    beratung.cancel();
     goToPhase("assessment");
-    setAktuelleFrageIndex(FRAGEN.length - 1);
+    setAktuelleFrageIndex(hatAntworten ? FRAGEN.length - 1 : 0);
   }
 
   function sendMessage(text?: string) {
@@ -396,20 +395,34 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
             </div>
             <div style={{ background: "rgba(100,210,180,0.12)", border: "1px solid rgba(100,210,180,0.3)", borderRadius: "4px", padding: "16px 18px", marginBottom: "28px" }}>
               <p style={{ fontSize: "13px", color: "#ffffff", lineHeight: 1.7, margin: 0 }}>
-                Hinweis: Die folgenden Fragen zur Bestimmung des Modernisierungsgrades sind bewusst allgemein gehalten, um möglichst viele Verwaltungsbereiche abzudecken. Manche Fragen zielen auf Themen ab, die Sie in Ihrer aktuellen Position möglicherweise nicht direkt beeinflussen können.
+                {aiEnabled
+                  ? "Mit dem Fragebogen erhalten Sie eine Einschätzung Ihres Modernisierungsgrades. Sie können auch direkt mit Ihrem Anliegen in die Beratung einsteigen und die Fragen später beantworten."
+                  : "Hinweis: Die folgenden Fragen zur Bestimmung des Modernisierungsgrades sind bewusst allgemein gehalten, um möglichst viele Verwaltungsbereiche abzudecken. Manche Fragen zielen auf Themen ab, die Sie in Ihrer aktuellen Position möglicherweise nicht direkt beeinflussen können."}
               </p>
             </div>
-            {/* The first AI request follows the questions, so this is shown before anything reaches the provider. */}
+            {/* Both paths show the notice before any provider request. */}
             <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
               style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)", lineHeight: 1.65, margin: "0 0 28px" }} />
-            <button
-              disabled={!bereit}
-              onClick={starteFragebogen}
-              className="btn-primary"
-              style={{ width: "100%", padding: "13px 24px", background: bereit ? "#64d2b4" : "rgba(255,255,255,0.1)", color: bereit ? "#00115a" : "rgba(255,255,255,0.3)", border: "none", borderRadius: "4px", fontSize: "15px", fontWeight: 700, cursor: bereit ? "pointer" : "not-allowed" }}
-            >
-              Fragebogen starten — 15 Fragen
-            </button>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
+              <button
+                disabled={!bereit}
+                onClick={() => starten("assessment")}
+                className="btn-primary"
+                style={{ flex: "1 1 250px", padding: "13px 12px", background: bereit ? "#64d2b4" : "rgba(255,255,255,0.1)", color: bereit ? "#00115a" : "rgba(255,255,255,0.3)", border: "none", borderRadius: "4px", fontSize: "15px", fontWeight: 700, cursor: bereit ? "pointer" : "not-allowed" }}
+              >
+                Fragebogen starten — {FRAGEN.length} Fragen
+              </button>
+              {aiEnabled && (
+                <button
+                  disabled={!bereit}
+                  onClick={() => starten("chat")}
+                  className="btn-ghost"
+                  style={{ flex: "1 1 190px", padding: "13px 12px", background: "none", border: "1px solid currentColor", borderRadius: "4px", color: bereit ? "#64d2b4" : "rgba(255,255,255,0.3)", fontSize: "15px", fontWeight: 700, cursor: bereit ? "pointer" : "not-allowed" }}
+                >
+                  {messages.length ? "Zurück zur Beratung" : "Direkt zur Beratung"}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -424,6 +437,19 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
     const istLetzte = aktuelleFrageIndex === FRAGEN.length - 1;
     const gewaehlteAntwort = antworten[frage.id];
     const beantwortet = gewaehlteAntwort !== undefined;
+    const beratungBegonnen = aiEnabled && messages.length > 0;
+    const alleUebersprungen = istLetzte && !hatAntworten;
+    function weiter() {
+      if (!istLetzte) setAktuelleFrageIndex((i) => i + 1);
+      else if (hatAntworten) {
+        melde?.(ergebnisEreignis(beginn.current === null ? null : performance.now() - beginn.current));
+        beginn.current = null;
+        goToPhase("ergebnis");
+      } else {
+        setAktuelleFrageIndex(0);
+        goToPhase("kontext");
+      }
+    }
 
     return (
       <div style={{ minHeight: "100vh", background: "#00115a", display: "flex", flexDirection: "column", fontFamily: "var(--font-rubik), sans-serif" }}>
@@ -471,8 +497,10 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                 );
               })}
             </div>
-            {/* Both buttons below lead to the results, which request explanations right away. */}
-            {istLetzte && hinweisWiederholen && (
+            {alleUebersprungen && (
+              <p style={{ fontSize: "14px", color: "#ffffff", marginBottom: "16px" }}>Für eine Auswertung beantworten Sie bitte mindestens eine Frage.</p>
+            )}
+            {(istLetzte || beratungBegonnen) && hinweisWiederholen && (
               <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
                 style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)", lineHeight: 1.65, margin: "0 0 24px" }} />
             )}
@@ -486,22 +514,28 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                   ← Zurück
                 </button>
                 <button
-                  onClick={() => { if (istLetzte) weiterZuErgebnis(); else setAktuelleFrageIndex((i) => i + 1); }}
+                  onClick={weiter}
                   className="btn-ghost"
                   style={{ padding: "8px 16px", background: "none", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "4px", color: "#64d2b4", fontSize: "13px", cursor: "pointer" }}
                 >
-                  Überspringen
+                  {alleUebersprungen ? "Zum Start" : "Überspringen"}
                 </button>
               </div>
               <button
                 disabled={!beantwortet}
-                onClick={() => { if (istLetzte) weiterZuErgebnis(); else setAktuelleFrageIndex((i) => i + 1); }}
+                onClick={weiter}
                 className="btn-primary"
                 style={{ padding: "10px 24px", background: beantwortet ? "#64d2b4" : "rgba(255,255,255,0.1)", color: beantwortet ? "#00115a" : "rgba(255,255,255,0.3)", border: "none", borderRadius: "4px", fontSize: "14px", fontWeight: 700, cursor: beantwortet ? "pointer" : "not-allowed", marginLeft: "auto" }}
               >
                 {istLetzte ? "Auswertung" : "Weiter"}
               </button>
             </div>
+            {beratungBegonnen && (
+              <button onClick={() => goToPhase("chat")} className="btn-text"
+                style={{ marginTop: "20px", background: "none", border: "none", padding: "8px 0", color: "#64d2b4", fontSize: "14px", cursor: "pointer" }}>
+                Zurück zur Beratung →
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -510,13 +544,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
 
   // ---- ERGEBNIS ----
   if (phase === "ergebnis" && scoreResult) {
-    const zurBeratung = () => {
-      goToPhase("chat");
-      beratung.start();
-      if (messages.length > 0 && !katalog && !katalogLoading) {
-        void beratung.refreshKatalog(); // returning to chat without katalog
-      }
-    };
+    const zurBeratung = () => goToPhase("chat");
     const beratungKnopfStil: React.CSSProperties = { padding: "12px 22px", background: "#64d2b4", color: "#00115a", border: "none", borderRadius: "4px", fontSize: "14px", fontWeight: 700, cursor: "pointer", flexShrink: 0 };
     return (
       <div style={{ minHeight: "100vh", background: "#00115a", fontFamily: "var(--font-rubik), sans-serif" }}>
@@ -940,13 +968,13 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
             })()}
 
             <div style={{ padding: "10px 16px 16px", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-              <div style={{ maxWidth: "580px", margin: "0 auto", display: "flex", gap: "8px", alignItems: "flex-end" }}>
+              <div style={{ maxWidth: "580px", margin: "0 auto", display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "flex-end" }}>
                 <button
-                  onClick={() => goToPhase("ergebnis")}
-                  className="btn-ghost"
+                  className={hatAntworten ? "btn-ghost" : "btn-ghost zu-fragen"}
+                  onClick={hatAntworten ? () => goToPhase("ergebnis") : zurueckZuFragen}
                   style={{ padding: "10px 14px", background: "none", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "4px", color: "#64d2b4", fontSize: "13px", cursor: "pointer", flexShrink: 0 }}
                 >
-                  ← Zurück
+                  {hatAntworten ? "← Zurück" : "← Zurück zu den Fragen"}
                 </button>
                 <ChatEingabe wert={chatInput} onAendern={setChatInput} onSenden={() => sendMessage()} maxLaenge={MAX_EINGABE} />
                 <button
@@ -1022,6 +1050,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
             .mobile-tabs { display: block !important; position: sticky !important; top: 0 !important; z-index: 20 !important; }
             .katalog-panel { width: 100% !important; border-left: none !important; }
             .mobile-hidden { display: none !important; }
+            .zu-fragen { flex-basis: 100%; }
             .suggestion-extra { display: none !important; }
             .resize-handle { display: none !important; }
             .chat-kopf-detail { display: none !important; }

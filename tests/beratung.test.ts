@@ -49,6 +49,71 @@ test("starting requests the first catalogue alongside the introduction and refre
   assert.equal(chats, 1);
 });
 
+test("direct advice waits for the conversation, survives reload and uses later answers without another introduction", async () => {
+  const direkt = { ...kontext, antworten: {} };
+  const meldungen: string[] = [];
+  const erklaerungen: string[] = [];
+  const kataloge: { ctx: BeratungKontext; verlauf: Nachricht[] }[] = [];
+  const alt = deferred<unknown>();
+  const chats: BeratungKontext[] = [];
+  const b = createBeratung({
+    erklaerung: async (_, kat) => { erklaerungen.push(kat); return "Text"; },
+    chat: async (ctx) => {
+      chats.push(ctx);
+      return fertig(chats.length === 1 ? "RÜCKFRAGE: Wo hakt es?\nOPTION_A: Wartezeit\nOPTION_B: Personal" : "Erster Schritt");
+    },
+    katalog: async (ctx, verlauf) => {
+      kataloge.push({ ctx, verlauf });
+      return kataloge.length === 1 ? alt.promise : katalog("Mit Antworten");
+    },
+  }, { melde: (aktion) => meldungen.push(aktion) });
+  b.setKontext(direkt, true);
+  b.start(); await settle();
+  const einstieg = b.getSnapshot().messages;
+  assert.ok(einstieg[1].rueckfrage);
+  b.restoreKontext(direkt, einstieg, null, true);
+  b.start(); await settle();
+  assert.deepEqual(erklaerungen, []);
+  assert.equal(chats.length, 1);
+  assert.equal(kataloge.length, 0);
+
+  const anfrage = b.sendMessage("Wartezeit");
+  await settle();
+  assert.equal(kataloge.length, 1);
+  assert.deepEqual(kataloge, [{ ctx: direkt, verlauf: b.getSnapshot().messages }]);
+  assert.equal(kataloge[0].verlauf[2].content, "Wartezeit");
+  assert.deepEqual(meldungen, ["beratung"]);
+  b.cancel();
+  b.aktualisiereKontext(kontext, true);
+  b.start();
+  alt.resolve(katalog("Ohne Antworten"));
+  await anfrage;
+  assert.deepEqual(erklaerungen, ["strategie"]);
+  assert.deepEqual(kataloge[1], { ctx: kontext, verlauf: kataloge[0].verlauf });
+  assert.equal(b.getSnapshot().katalog?.massnahmen[0].titel, "Mit Antworten");
+  assert.deepEqual(meldungen, ["beratung", "katalog"]);
+  assert.equal(chats.length, 2);
+  await b.sendMessage("Was nun?");
+  assert.deepEqual(chats, [direkt, direkt, kontext]);
+});
+
+test("a saved direct catalogue survives a detour through the questions without changes", async () => {
+  const direkt = { ...kontext, antworten: {} };
+  const bisher = katalog();
+  const verlauf: Nachricht[] = [{ role: "user", content: "Einstieg" }, { role: "assistant", content: "Antwort" }];
+  const aufrufe: string[] = [];
+  const b = createBeratung({
+    erklaerung: async () => { aufrufe.push("Erklärung"); return ""; },
+    chat: async () => { aufrufe.push("Chat"); return fertig("Neu"); },
+    katalog: async () => { aufrufe.push("Katalog"); return katalog("Neu"); },
+  });
+  b.restoreKontext(direkt, verlauf, bisher, false);
+  b.aktualisiereKontext(direkt, true);
+  b.start(); await settle();
+  assert.deepEqual(aufrufe, []);
+  assert.deepEqual(b.getSnapshot().katalog, bisher);
+});
+
 test("without a marker, every second complete advice reply refreshes the catalogue; follow-up questions do not count", async () => {
   let kataloge = 0;
   const antworten = [

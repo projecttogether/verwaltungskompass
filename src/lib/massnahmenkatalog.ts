@@ -130,7 +130,7 @@ export function erstelleKatalog(antwort: string, orgName: string, bisherige: Mas
     version: Date.now(),
     org_name: orgName,
     erstellt_am: new Date().toISOString(),
-    disclaimer: "KI-generierter Maßnahmenkatalog auf Basis Ihrer Selbsteinschätzung im Modernisierungs-Check. Die Maßnahmen können im Gespräch mit der KI-Beratung weiter vertieft, verfeinert und ergänzt werden.",
+    disclaimer: "KI-generierter Maßnahmenkatalog auf Basis Ihrer Angaben. Die Maßnahmen können im Gespräch mit der KI-Beratung weiter vertieft, verfeinert und ergänzt werden.",
     ausblick: {
       grundlage: grundlage ?? "Für diese Eingabe liegen keine amtlichen Gemeindedaten und keine lokale Vorausberechnung für 2040 vor.",
       // Invalid implications should not retry the whole catalogue or hide the evidence.
