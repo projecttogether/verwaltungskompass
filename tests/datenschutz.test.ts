@@ -66,6 +66,24 @@ test("legal texts are read at request time; missing or blank files hide their pa
   assert.doesNotMatch(fuss, /nutzungsbedingungen/);
 });
 
+test("operator footer links come before the legal links; only web links open a new tab", (t) => {
+  const betreiber = (fusszeilenLinks: { text: string; url: string }[]) =>
+    JSON.stringify({ name: "X", fusszeilenLinks });
+  const ordner = inhalte(t, { "betreiber.json": betreiber([
+    { text: "Kontakt", url: "mailto:kontakt@example.org" },
+    { text: "GitHub", url: "https://example.org/code" },
+  ]) });
+  const fuss = renderToStaticMarkup(createElement(Fusszeile));
+  assert.match(fuss, /<a href="mailto:kontakt@example.org" class="btn-text"[^>]*>Kontakt<\/a>/, "mail link without new tab");
+  assert.match(fuss, /<a href="https:\/\/example.org\/code" target="_blank" rel="noopener noreferrer"[^>]*>GitHub<\/a>/);
+  assert.doesNotMatch(fuss, /datenschutz/, "no privacy link without its text");
+
+  fs.writeFileSync(path.join(ordner, DATENSCHUTZ_DATEI), "# Datenschutz");
+  const mitDatenschutz = renderToStaticMarkup(createElement(Fusszeile));
+  const reihenfolge = ["Kontakt", "GitHub", "Datenschutz"].map((text) => mitDatenschutz.indexOf(`>${text}</a>`));
+  assert.ok(reihenfolge.every((stelle, i) => stelle > (reihenfolge[i - 1] ?? -1)), mitDatenschutz);
+});
+
 test("the consent version names each existing text with its SHA-256, so any edit changes it", (t) => {
   const ordner = inhalte(t, { [DATENSCHUTZ_DATEI]: "A", [BEDINGUNGEN_DATEI]: "B" });
   assert.equal(einwilligungsFassung(), `datenschutz.md:${sha16("A")} nutzungsbedingungen.md:${sha16("B")}`);

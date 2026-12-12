@@ -37,6 +37,7 @@ const nachrichtSchema = z.object({
   content: z.string().max(MAX_NACHRICHT_ZEICHEN),
   rueckfrage: z.object({ frage: z.string().max(MAX_NACHRICHT_ZEICHEN), optionen: z.array(z.string().max(MAX_NACHRICHT_ZEICHEN)).max(5) }).optional(),
   error: z.boolean().optional(),
+  unvollstaendig: z.boolean().optional(),
 });
 const standSchema = z.object({
   version: z.literal(1),
@@ -65,7 +66,7 @@ export function leseBewertungStand(input: unknown): BewertungStand {
     kontext,
     antworten: { ...(antworten as Record<string, number>) },
     // Client-side error notices are display state, not conversation.
-    nachrichten: nachrichten.filter((n) => !n.error).map(({ role, content, rueckfrage }) => (rueckfrage ? { role, content, rueckfrage } : { role, content })),
+    nachrichten: nachrichten.filter((n) => !n.error).map(({ role, content, rueckfrage, unvollstaendig }) => ({ role, content, ...(rueckfrage ? { rueckfrage } : {}), ...(unvollstaendig ? { unvollstaendig } : {}) })),
     katalog: katalog === null || katalog === undefined ? null : leseKatalog(katalog),
   };
 }

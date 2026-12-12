@@ -74,7 +74,7 @@ async function nutzerLauf(nummer) {
   await alle(KATEGORIEN.map((kategorie) => anfrage("erklaerung", "/api/erklaerung", { ...kontext, antworten, kategorie })));
   await warte(pause);
   // Starting the advice requests the first catalogue (before any message) and the first chat reply together.
-  const einstieg = { role: "user", content: "Ich bin Amtsleitung im Bereich Personal bei der Musterstadt. Ich bewerte die Ebene: Gesamtverwaltung. Ich möchte jetzt mit der Beratung starten." };
+  const einstieg = { role: "user", content: "Ich bin Amtsleitung im Bereich Personal. Meine Kommune: Musterstadt. Ich bewerte die Ebene: Gesamtverwaltung. Ich möchte jetzt mit der Beratung starten." };
   const [katalogText, antwort] = await alle([
     anfrage("katalog", "/api/katalog", { ...kontext, assessment, chatHistory: [], bisherigerKatalog: null, nurAktualisieren: false }),
     anfrage("chat", "/api/chat", { ...kontext, assessment, messages: [einstieg] }),

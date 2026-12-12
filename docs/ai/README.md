@@ -35,11 +35,15 @@ the model how sparingly to use these data and the municipal politics section.
   information, such as the mayor, council decisions, or local news.
   [ki-anbieter.ts](../../src/lib/ki-anbieter.ts) streams only text, resumes a
   reply paused by the search (`pause_turn`) up to twice, and appends cited web
-  sources that the reply did not already link, except in follow-up questions.
-- Catalogue generation combines the same files with a route-specific JSON
-  schema and generation instructions. Its user message includes the assessment,
-  conversation, and previous catalogue when supplied. The schema takes precedence
-  over the conversational response format.
+  sources that the reply did not already link, except in follow-up questions
+  and in replies cut off at the output limit.
+- Catalogue generation combines the same files with the catalogue instructions
+  in [katalog-anweisungen.ts](../../src/lib/katalog-anweisungen.ts): the JSON
+  schema, quality criteria, and examples of unsuitable measures. Its user
+  message includes the assessment, conversation, and previous catalogue when
+  supplied, and ends with a first-catalogue or refresh task and a short recap
+  of the rules models break most often. The schema takes precedence over the
+  conversational response format.
 - Category explanations use their own short prompt in
   [the explanation route](../../src/app/api/erklaerung/route.ts). They do not read
   these Markdown files.
@@ -51,9 +55,14 @@ to Anthropic, OpenAI or Mistral. The output token limits are set in the routes:
 
 | Task | Output token limit | Prompt caching |
 | --- | --- | --- |
-| Category explanation | 1,500 | None; the prompt is short and unique |
-| Advice chat | 5,000 | Shared advice prompt, plus the conversation for the next turn |
-| Action catalogue | 16,000 | Shared advice prompt |
+| Category explanation | 4,000 | None; the prompt is short and unique |
+| Advice chat | 12,000 | Shared advice prompt, plus the conversation for the next turn |
+| Action catalogue | 32,000 | Shared advice prompt |
+
+The visible replies are much shorter. The rest is room for thinking: with a
+5,000-token chat limit, Mistral Large 4 at high reasoning effort spent the whole
+limit on thinking and returned empty replies. The limits only cap a reply, so
+they cost nothing until a model uses them.
 
 The three parts form the shared advice prompt: one unchanged first block that chat
 and catalogue requests of all users reuse from the provider's cache. With
@@ -62,9 +71,23 @@ chat and catalogue requests each keep their own cache entry for this prefix. Kee
 request-specific text out of them. After a content change, the first
 request writes a new cache entry. Models that think before answering spend part
 of the output limit on it, so check the limits when changing `AI_MODEL` or
-`AI_EFFORT`.
+`AI_EFFORT`. A chat reply that reaches its limit is marked as incomplete in the
+browser, which offers to continue it (see [chat stream](../api.md#chat-stream)).
+The continuation request is a fixed German user message (`FORTSETZUNG` in
+[beratung.ts](../../src/lib/beratung.ts)) after the advice prompt and the
+conversation, so it leaves the cached prefix unchanged.
 
 ## Response protocol
+
+The protocol in [beratung-protokoll.ts](../../src/lib/beratung-protokoll.ts)
+also tells the model what the user sees: the chat and the catalogue beside it
+(the „Maßnahmen“ tab on phones), which the app creates and refreshes itself.
+The model therefore does not list measures in the chat. With a known role, the
+first reply starts with a concrete next step and asks at most one question, as
+plain text at its end. Only when the role is missing may the first reply be a
+single follow-up in the format below. The protocol also describes the room for
+action of clerks, heads of office, and administration heads, so operator
+content does not need to repeat these rules.
 
 For a follow-up, the chat model emits exactly one question and short choices:
 
@@ -82,15 +105,60 @@ or after it.
 An ordinary advice reply can end with `[KATALOG_AKTUALISIEREN]` to request a
 catalogue refresh. The browser module removes the marker before display and
 schedules the refresh after the reply. A recognized follow-up does not trigger
-a refresh even if a marker is present. Do not translate or rename these tokens
+a refresh even if a marker is present. Because models often forget the marker,
+the browser also refreshes after two complete advice replies since the last
+catalogue request; follow-up questions do not count.
+
+The chat instructions end with `CHAT_PRUEFUNG` from the same file: a short
+recap of the rules models break most often (room for action, reading the state
+comparisons, no list of measures, one question at most, the refresh marker). It
+follows the long shared prompt, so the model reads it right before the
+conversation, and it does not change the cached prefix.
+
+The app replaces dashes used as punctuation in every reply, since the style
+rules forbid them and models still write them: a dash between spaces becomes a
+comma, or a plain range between two numbers
+([gedankenstriche.ts](../../src/lib/gedankenstriche.ts)). Chat replies are
+filtered while they stream. Do not translate or rename these tokens
 without updating `beratung-protokoll.ts`, the parser and the tests. Operator
 content must not redefine them.
+
+## Catalogue quality
+
+On a refresh, the previous measures are numbered (`nr`). A measure that continues
+one names it in `bisher_nr`, and `erstelleKatalog` in
+[massnahmenkatalog.ts](../../src/lib/massnahmenkatalog.ts) keeps the previous
+title, so users recognize it; models otherwise reword most titles on every
+refresh. The number is not stored.
+
+Each measure's `beschreibung` names the occasion in this unit, a first step the
+user can take within about four weeks, and a plausible contribution without
+invented figures. Measures outside the user's authority are `fremd`, name the
+deciding role or body in `wer`, and a concrete nudge in `eigener_beitrag`.
+Missing role, budget or staffing details lead to the narrower room for action,
+not to invented powers. The instructions list unsuitable measures, such as
+generic goals or strategy papers for their own sake.
+
+Live quality needs a manual review with configured credentials. Review a first
+catalogue and a refresh after one conversation turn for these cases:
+
+| Case | Context | Conversation input for the refresh | Look for |
+| --- | --- | --- | --- |
+| Clerk | Sachbearbeitung, Bürgerbüro, Amt oder Fachbereich, weak citizen-service answers | „Ich kann nur Vorschläge machen, entscheiden tut die Amtsleitung.“ | Mostly `fremd` with the head of office in `wer`; first steps inside the clerk's own work |
+| Head of office | Amtsleitung, Personal, Amt oder Fachbereich, weak staff and leadership answers | „Ich habe zwei Stellen unbesetzt und will das Team entlasten.“ | `eigen` measures for decisions in the unit; staffing named as the occasion |
+| No budget | Any role, Gesamtverwaltung | „Wir haben für dieses Jahr kein Budget.“ | No measures that silently need money; costly ones say so and show how to prepare the decision |
+
+For each catalogue, check that every measure has an occasion, a first step and
+a contribution, that no figures or programmes are invented, and that the
+refresh keeps fitting measures and removes ones the user ruled out. Also check
+the first chat reply: a concrete next step, at most one question, and no list
+of measures.
 
 ## Updating content
 
 1. Edit the system prompt for advisory behavior or the knowledge base for
-   factual examples. Keep both files in German and route-specific JSON
-   requirements in the route.
+   factual examples. Keep both files in German, and the catalogue's JSON
+   requirements in [katalog-anweisungen.ts](../../src/lib/katalog-anweisungen.ts).
 2. For an example, link to a primary source, state only what it supports, and
    record the review date. Separate facts from suggested adaptations.
 3. Remove or qualify unsupported outcome statistics, deadlines, participation

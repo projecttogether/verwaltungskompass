@@ -73,7 +73,7 @@ search (Mistral offers it through its Agents and Conversations APIs). Advice wit
 Mistral, as with OpenAI, therefore answers without web search. Reasoning models' thinking is not shown.
 
 All three advice routes use the same model. Models that think or reason before
-answering spend part of the output token limit (1,500, 5,000 and 16,000 tokens) on
+answering spend part of the output token limit (4,000, 12,000 and 32,000 tokens) on
 it. After changing the model or effort, check explanations, follow-up questions
 and catalogues. Roll back by restoring the previous values and restarting.
 
@@ -148,7 +148,10 @@ are not runtime inputs.
 
 Every push to `main` that passes the checks also publishes the image as
 `ghcr.io/projecttogether/verwaltungskompass`, with the tags `main` and
-`sha-<commit>`. Pin the digest you tested in deployments.
+`sha-<commit>`. Each [release](#releases) `vX.Y.Z` adds the tag `X.Y.Z` to its
+commit's image. Pin the digest you tested in deployments: a release, for
+example `…/verwaltungskompass:1.2.3@sha256:<digest>`, for production; `main`
+suits test deployments.
 
 If packaging a standalone server outside Docker, include those static assets
 and `inhalte/` with the same relative paths. The reader returns an empty string
@@ -182,6 +185,24 @@ empty, and reports whether the optional privacy policy and terms are present. Th
 [route integration tests](development.md#tests) separately verify that both
 Markdown files reach chat and catalogue provider requests. Run both checks after
 moving content files; the health endpoint alone does not cover content loading.
+
+## Releases
+
+Releases are named `vX.Y.Z` ([semantic versioning](https://semver.org)) and
+made from `main`:
+
+1. Merge a pull request that sets the version in `package.json` and
+   `package-lock.json` (`npm version X.Y.Z --no-git-tag-version`).
+2. Publish the release on that commit:
+   `gh release create vX.Y.Z --target <full commit hash> --generate-notes`
+   (`--target` needs the full hash).
+3. The [release workflow](../.github/workflows/release.yml) publishes the image
+   that the checks built for the commit as `X.Y.Z`, with the same digest as
+   `sha-<commit>`. It waits up to 30 minutes for the checks to pass on `main`.
+
+Tags that are not `vX.Y.Z` or not on `main`, and pre-releases, publish nothing.
+**Actions → Release image → Run workflow** with a release tag publishes its
+image again.
 
 ## Hosting
 
@@ -271,8 +292,9 @@ in the container log, an error about an invalid AI reply can quote a short part
 of it, such as an unknown category name.
 Before sending, `src/lib/sentry-config.ts` removes SQL that Drizzle appends to
 query errors and replaces e-mail addresses with `[E-Mail]`. Of a `console.error`
-call only the text arguments go along. AI requests cancelled by the visitor are
-not reported.
+call only the text arguments go along; a call without an error object appears
+as an error titled `console.error: <text>`. AI requests cancelled by the visitor
+are not reported.
 
 Choose the Sentry region where the data may be stored, and name the error
 reporting service as a recipient in the privacy information (see

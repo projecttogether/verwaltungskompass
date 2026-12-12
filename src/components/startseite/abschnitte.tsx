@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
-import type { Link as InhaltLink, StartseitenAnsicht } from "@/lib/startseite";
+import { kartenSpalten, type Link as InhaltLink, type StartseitenAnsicht } from "@/lib/startseite";
 import { InhaltText } from "./inhalt-text";
 import { Sinnbild } from "./sinnbilder";
 import styles from "./startseite.module.css";
@@ -60,7 +60,11 @@ function Vertrauen({ vertrauen }: { vertrauen: NonNullable<StartseitenAnsicht["v
   return (
     <section aria-labelledby="startseite-vertrauen" className={styles.innen}>
       <Ueberschrift id="startseite-vertrauen" kennzeichen={vertrauen.kennzeichen}>{vertrauen.titel}</Ueberschrift>
-      <ul role="list" className={styles.raster}>
+      <ul
+        role="list"
+        className={`${styles.raster} ${styles.rasterKarten}`}
+        style={{ "--spalten": kartenSpalten(vertrauen.karten.length) } as CSSProperties}
+      >
         {vertrauen.karten.map(({ symbol, titel, text }, i) => (
           <li key={i} className={styles.karte}>
             <div className={styles.symbol}><Sinnbild name={symbol} /></div>

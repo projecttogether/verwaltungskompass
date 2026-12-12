@@ -61,3 +61,13 @@ test("every accepted measure appears once in both grouping and export", () => {
   assert.match(exported, /\*\*Entscheidet:\*\* Amtsleitung/);
   assert.match(exported, /\*\*Dein Beitrag:\*\* Vorschlag vorbereiten/);
 });
+
+test("a refreshed measure keeps the title of the previous measure it names, each title once", () => {
+  const bisherige = [katalog("Lernzeit vereinbaren").massnahmen[0], katalog("Formulare prüfen").massnahmen[0]];
+  const neu = (titel: string, bisher_nr?: unknown) => ({ ...katalog(titel).massnahmen[0], ...(bisher_nr === undefined ? {} : { bisher_nr }) });
+  const antwort = JSON.stringify({ massnahmen: [neu("Lernzeit fest einplanen", 1), neu("Formulare digital prüfen", "2"), neu("Noch einmal Lernzeit", 1), neu("Neue Maßnahme"), neu("Ungültig", 7), neu("Auch ungültig", 0)] });
+  const ergebnis = erstelleKatalog(antwort, "Testkommune", bisherige);
+  assert.deepEqual(ergebnis.massnahmen.map((m) => m.titel), ["Lernzeit vereinbaren", "Formulare prüfen", "Noch einmal Lernzeit", "Neue Maßnahme", "Ungültig", "Auch ungültig"]);
+  assert.ok(ergebnis.massnahmen.every((m) => !("bisher_nr" in m)), "the number is not stored");
+  assert.deepEqual(erstelleKatalog(antwort, "Testkommune").massnahmen.map((m) => m.titel).slice(0, 2), ["Lernzeit fest einplanen", "Formulare digital prüfen"], "a first catalogue keeps the model's titles");
+});

@@ -75,7 +75,25 @@ export function leseKatalog(value: unknown): Katalog {
   return { version: k.version, org_name: text(k.org_name), erstellt_am, disclaimer: text(k.disclaimer), massnahmen: leseMassnahmen(k.massnahmen) };
 }
 
-export function erstelleKatalog(antwort: string, orgName: string): Katalog {
+/**
+ * A refreshed measure that names the previous one it continues (bisher_nr, counted from 1)
+ * keeps that measure's title, so users recognize it; models tend to reword titles on every
+ * refresh. Each previous title is used once; an invalid number is ignored.
+ */
+function behalteTitel(massnahmen: unknown, bisherige: Massnahme[]): unknown {
+  if (!Array.isArray(massnahmen) || bisherige.length === 0) return massnahmen;
+  const vergeben = new Set<number>();
+  return massnahmen.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
+    const nr = Number((entry as Record<string, unknown>).bisher_nr);
+    if (!Number.isInteger(nr) || nr < 1 || nr > bisherige.length || vergeben.has(nr)) return entry;
+    vergeben.add(nr);
+    return { ...entry, titel: bisherige[nr - 1].titel };
+  });
+}
+
+/** The catalogue from a model's reply; `bisherige` are the measures of the catalogue it refreshes. */
+export function erstelleKatalog(antwort: string, orgName: string, bisherige: Massnahme[] = []): Katalog {
   const json = antwort.match(/\{[\s\S]*\}/)?.[0];
   if (!json) throw new Error("Kein JSON in Katalogantwort");
   const parsed = object(JSON.parse(json));
@@ -84,7 +102,7 @@ export function erstelleKatalog(antwort: string, orgName: string): Katalog {
     org_name: orgName,
     erstellt_am: new Date().toISOString(),
     disclaimer: "KI-generierter Maßnahmenkatalog auf Basis Ihrer Selbsteinschätzung im Modernisierungs-Check. Die Maßnahmen können im Gespräch mit der KI-Beratung weiter vertieft, verfeinert und ergänzt werden.",
-    massnahmen: parsed.massnahmen,
+    massnahmen: behalteTitel(parsed.massnahmen, bisherige),
   });
 }
 

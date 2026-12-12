@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InhaltText } from "../src/components/startseite/inhalt-text";
 import { FRAGEN } from "../src/lib/reifegrad-model";
-import { ablaufSchritte, leseStartseite, meldeStartseite, startseiteFuer, type Startseite } from "../src/lib/startseite";
+import { ablaufSchritte, kartenSpalten, leseStartseite, meldeStartseite, startseiteFuer, type Startseite } from "../src/lib/startseite";
 import { setzeEnv } from "./fixtures";
 
 /** Points KOMPASS_INHALTE_DIR at a temporary folder with these files. */
@@ -189,4 +189,9 @@ test("operator Markdown keeps text, lists and safe links and drops everything el
   assert.ok(html.includes("<li><a href=\"https://example.org\" target=\"_blank\" rel=\"noopener noreferrer\">Website</a></li>"), html);
   assert.ok(html.includes("<a href=\"mailto:a@example.org\">Mail</a>"), html);
   assert.ok(html.includes("Skript") && html.includes("Unsicher") && html.includes("Relativ"), html);
+});
+
+test("trust cards fill balanced rows of at most four", () => {
+  // Five cards: three and two, not four and one; seven: four and three.
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(kartenSpalten), [1, 2, 3, 4, 3, 3, 4, 4]);
 });

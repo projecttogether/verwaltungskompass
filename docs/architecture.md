@@ -12,14 +12,14 @@ job queue; a timer in the server process removes expired accounts.
 | Module | Responsibility |
 | --- | --- |
 | [reifegrad-model.ts](../src/lib/reifegrad-model.ts) | Questionnaire, categories, scoring, input validation, and evidence formatting |
-| [beratung.ts](../src/lib/beratung.ts) | Conversation state, explanations, follow-up parsing, and catalogue request ordering |
-| [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the three advice endpoints |
+| [beratung.ts](../src/lib/beratung.ts) | Conversation state, explanations, follow-up parsing, continuation of incomplete replies, and catalogue request ordering |
+| [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the three advice endpoints and the end of the chat stream |
 | [massnahmenkatalog.ts](../src/lib/massnahmenkatalog.ts) | Catalogue acceptance, metadata, grouping, and Markdown export |
 | [ai-config.ts](../src/lib/ai-config.ts) | AI provider, model and effort from the environment; request-time availability |
 | [ki-anfrage.ts](../src/lib/ki-anfrage.ts) | Fixed order of every advice request (settings, budget, body, provider slot, provider call, response), slot release on every path, advice prompt first |
 | [ki-anbieter.ts](../src/lib/ki-anbieter.ts) | Anthropic, OpenAI and Mistral calls, prompt caching of the shared advice prompt, token usage log |
 | [inhalte.ts](../src/lib/inhalte.ts) | Operator content: folder, prompt files, product name and footer, privacy policy and terms with their consent version, start log |
-| [fusszeile.tsx](../src/components/fusszeile.tsx), [rechtstext.tsx](../src/components/rechtstext.tsx) | Footer with operator lines and legal links; sanitized rendering of `/datenschutz` and `/nutzungsbedingungen` |
+| [fusszeile.tsx](../src/components/fusszeile.tsx), [rechtstext.tsx](../src/components/rechtstext.tsx) | Footer with operator lines, operator links and legal links; sanitized rendering of `/datenschutz` and `/nutzungsbedingungen` |
 | [datenschutz-hinweis.tsx](../src/components/datenschutz-hinweis.tsx) | Privacy notice on the start page, in `/check` before the first AI request, and under the chat input |
 | [startseite.ts](../src/lib/startseite.ts) | Home page sections from `startseite.json`: validation, AI variants, hidden sections, step graphic, start log |
 | [beratung-prompt.ts](../src/lib/beratung-prompt.ts) | Advice prompt: operator instructions, reply protocol, operator reference material |
@@ -140,6 +140,9 @@ Structure data from the Bertelsmann Stiftung's Wegweiser Kommune (CC0) add the
 demographic type, population change over five years, median age, the 2040
 projection, tax revenue and staff spending per capita, the SGB II rate, and
 broadband coverage, each with its year and, where meaningful, the state value.
+The prompt also says whether a value is higher than, lower than or about equal
+to the state value or state average, so the model does not have to work out the
+comparison; models misread such pairs.
 The portal has values only for municipalities with at least 5,000 inhabitants
 and for municipal associations. A smaller municipality uses its association's
 values, matched by the nine-digit regional key `verbandArs`, or else its
@@ -172,7 +175,28 @@ cities the six fetched pages cover only recent days; web search fills the gap.
 
 The model can return a structured follow-up or request a catalogue refresh with
 `[KATALOG_AKTUALISIEREN]`. The module removes the marker from displayed text.
+Models often forget the marker, so the catalogue also refreshes after two
+complete advice replies without one; follow-up questions do not count.
 See [AI content](ai/README.md) for the exact protocol and prompt composition.
+
+A reply is incomplete when the provider stopped at its output limit or the chat
+stream broke off before its [end status](api.md#chat-stream). `beratung.ts`
+keeps the received text, marks the message `unvollstaendig`, and shows it as the
+stream showed it, without interpreting a follow-up question in it. The chat
+shows a notice and offers to continue the last reply. Continuing sends the
+conversation with the reply cut at its last complete word, plus a fixed request
+to continue that never becomes part of the conversation, and appends the new
+text to the same message; a reply without a complete word is requested again.
+A failed continuation, or one that breaks off without new text, adds the usual
+error notice and leaves the reply as it was and continuable. An incomplete reply
+refreshes no catalogue: a refresh it requests, or one postponed for it, runs
+once the reply is complete, also after a reload. Catalogue requests leave an
+incomplete reply out of the conversation. Saved and tab state keep the mark, so
+the reply can be continued after a reload; returning to the conversation does
+not continue it automatically. A reply never grows past the per-message limit of
+later requests and saved assessments: longer text ends at its last whole word
+within the limit and stays incomplete, and a reply with less than 1,000
+characters of room left is not offered for continuation.
 
 The catalogue module accepts a nonempty list with nonblank titles and
 descriptions, canonical German category labels, and valid classifications. A
@@ -189,7 +213,9 @@ and the user's contribution in `eigener_beitrag`. These classifications form
 the four groups shared by display and export. The sidebar exports the catalogue
 as a PDF; the catalogue module also provides a Markdown export.
 
-The prompt asks for 8 to 12 measures and an approximate distribution across
+The catalogue instructions
+([katalog-anweisungen.ts](../src/lib/katalog-anweisungen.ts)) ask for 8 to 12
+measures, accept fewer when the context is thin, and prefer covering all four
 groups. Validation does not enforce that count or distribution. Invalid
 generated content fails the request. A failed refresh leaves the last accepted
 catalogue available and displays an error. Existing saved or tab data is read

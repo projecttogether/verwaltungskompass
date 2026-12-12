@@ -82,7 +82,9 @@ Nutze diese Angaben nur, wenn sie eine Empfehlung tatsächlich verändern, etwa 
 function schuldenZeile(g: Grunddaten): string | false {
   const s = g.schulden;
   if (s?.proKopf == null) return "Schulden pro Kopf: keine Angabe in der amtlichen Schuldenstatistik";
-  const vergleich = s.landProKopf != null ? ` (Durchschnitt der Kommunen in ${g.bundesland}: ${zahl(s.landProKopf)} €)` : "";
+  const vergleich = s.landProKopf != null
+    ? ` (Durchschnitt der Kommunen in ${g.bundesland}: ${zahl(s.landProKopf)} €; damit ${lage(s.proKopf, s.landProKopf, s.landProKopf * 0.05, "der Landesdurchschnitt")})`
+    : "";
   const veraenderung = s.veraenderungProzent != null ? `, Veränderung im Jahr ${daten.schulden.stand.slice(-4)}: ${s.veraenderungProzent > 0 ? "+" : ""}${zahl(s.veraenderungProzent, 1)} %` : "";
   return `Schulden pro Kopf: ${zahl(s.proKopf)} €${vergleich}${veraenderung}`;
 }
@@ -110,6 +112,26 @@ const datum = (iso: string) => iso.split("-").reverse().join(".");
 const mitVorzeichen = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${zahl(Math.abs(n), 1)}`;
 
 /**
+ * Spells out how a value compares with the state value, so the model does not have to work it
+ * out; models misread "8,4 % (Land: 11 %)" as a high value. Within the tolerance the values count
+ * as about equal.
+ */
+function lage(wert: number, vergleichswert: number, toleranz: number, bezeichnung: string) {
+  if (wert > vergleichswert + toleranz) return `höher als ${bezeichnung}`;
+  if (wert < vergleichswert - toleranz) return `niedriger als ${bezeichnung}`;
+  return `etwa so hoch wie ${bezeichnung}`;
+}
+
+// Differences to the state value that still count as about equal, per indicator.
+const TOLERANZ = {
+  entwicklung5Jahre: () => 0.5,
+  medianalter: () => 1,
+  steuernProKopf: (landwert: number) => landwert * 0.05,
+  sgb2Quote: () => 0.5,
+  breitband: () => 2,
+} satisfies Partial<Record<keyof Region["werte"], (landwert: number) => number>>;
+
+/**
  * Strukturdaten aus dem Wegweiser Kommune. Gemeinden unter 5.000 Einwohner:innen haben dort keine
  * eigenen Werte; dann gelten die des Gemeindeverbands oder, ohne Finanzwerte, die des Kreises.
  */
@@ -121,8 +143,12 @@ function strukturZeilen(g: Grunddaten): string | null {
   if (!r) return null;
   const land = regionen.laender[g.bundesland]?.werte ?? {};
   const w = r.werte;
-  const vergleich = (schluessel: keyof Region["werte"], format: (n: number) => string) =>
-    land[schluessel] ? `; ${g.bundesland}: ${format(land[schluessel][0])}` : "";
+  const vergleich = (schluessel: keyof typeof TOLERANZ, format: (n: number) => string) => {
+    const eigen = w[schluessel]?.[0];
+    const landwert = land[schluessel]?.[0];
+    if (eigen == null || landwert == null) return "";
+    return `; ${g.bundesland}: ${format(landwert)}; damit ${lage(eigen, landwert, TOLERANZ[schluessel](landwert), "der Landeswert")}`;
+  };
 
   const zeilen = [
     r.demografietyp && `Demografietyp ${r.demografietyp} der Bertelsmann Stiftung: ${wegweiser.demografietypen[String(r.demografietyp) as keyof typeof wegweiser.demografietypen]}`,

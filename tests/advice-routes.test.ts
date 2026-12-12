@@ -8,7 +8,9 @@ import { POST as erklaerung } from "../src/app/api/erklaerung/route";
 import { POST as katalogRoute } from "../src/app/api/katalog/route";
 import { beratungHttp } from "../src/lib/beratung-http";
 import { readAdvicePrompt } from "../src/lib/beratung-prompt";
-import { ANTWORTPROTOKOLL } from "../src/lib/beratung-protokoll";
+import { ANTWORTPROTOKOLL, CHAT_PRUEFUNG } from "../src/lib/beratung-protokoll";
+import { katalogAnweisungen, katalogAuftrag } from "../src/lib/katalog-anweisungen";
+import { EBENEN } from "../src/lib/reifegrad-model";
 import { katalog, kontext, setzeEnv } from "./fixtures";
 import { setzeKommunalpolitikFuerTests, type Kommunalpolitik } from "../src/lib/kommunalpolitik";
 
@@ -91,7 +93,7 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   const assessment = { antworten: kontext.antworten, score_prozent: 99, stufe: "5", kategorie_scores: {} };
   const response = await chat(request("chat", { ...kontext, assessment, messages: [{ role: "user", content: "Beratung" }] }));
   assert.equal(response.status, 200);
-  assert.equal(await response.text(), "Antwort");
+  assert.equal(await response.text(), "Antwort\0vollstaendig", "a finished reply ends with its end status");
   const chatBody = captured.at(-1)!;
   assert.equal(chatBody.model, "test-modell");
   assert.equal(chatBody.output_config, undefined, "no effort is sent unless AI_EFFORT is set");
@@ -104,6 +106,8 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   assert.match(chatSystem, /Für „Testkommune“ liegen keine amtlichen Grunddaten vor/);
   assert.match(chatSystem, /## Recherche im Web/);
   assert.deepEqual((chatBody.tools as { type: string }[]).map((tool) => tool.type), ["web_search_20260209"], "only chat may search the web");
+  assert.ok(chatBody.system![1].text.endsWith(CHAT_PRUEFUNG), "the rule recap ends the chat instructions");
+  assert.equal(chatBody.max_tokens, 12_000, "thinking models need room beyond the reply");
 
   const flensburg = await chat(request("chat", { ...kontext, orgName: "Flensburg, Stadt (Schleswig-Holstein)", assessment, messages: [{ role: "user", content: "Beratung" }] }));
   await flensburg.text();
@@ -121,7 +125,8 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   assert.equal(captured.at(-1)!.cache_control, undefined, "short one-off prompts are not cached");
   assert.equal(nutzung.at(-1)!.route, "erklaerung");
 
-  output = JSON.stringify({ massnahmen: katalog().massnahmen });
+  // A measure that names the previous one it continues keeps that title, here despite a reworded one.
+  output = JSON.stringify({ massnahmen: [{ ...katalog("Umformulierter Titel").massnahmen[0], bisher_nr: 1 }] });
   const accepted = await katalogRoute(request("katalog", { ...kontext, assessment, chatHistory: [{ role: "user", content: "Kein Budget" }], nurAktualisieren: true, bisherigerKatalog: katalog("Bewährte Maßnahme") }));
   assert.equal(accepted.status, 200);
   assert.equal(captured.at(-1)!.tools, undefined, "the catalogue does not search the web");
@@ -129,12 +134,14 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   const katalogSystem = assertCachedAdvicePrompt(katalogBody);
   assert.equal(katalogBody.system![0].text, chatBody.system![0].text, "chat and catalogue share one cache prefix");
   assert.equal(katalogBody.cache_control, undefined, "the unique catalogue request is not cached as a whole");
-  assert.equal((await accepted.json()).massnahmen.length, 1);
+  assert.deepEqual((await accepted.json()).massnahmen.map((m: { titel: string }) => m.titel), ["Bewährte Maßnahme"]);
   assert.match(katalogSystem, /Genau einer dieser Werte, wörtlich: Strategie und Wirkung \| Führung und Kultur \| Personal \| Bürger:innen im Mittelpunkt \| Offenheit, Zusammenarbeit, Demokratie/);
-  assert.equal(katalogBody.max_tokens, 16_000, "thinking models need room beyond the catalogue's JSON");
+  assert.equal(katalogBody.max_tokens, 32_000, "thinking models need room beyond the catalogue's JSON");
   assert.match(katalogBody.messages[0].content, /Kein Budget/);
   assert.match(katalogBody.messages[0].content, /Amtsleitung, Fachbereich Personal/);
-  assert.match(katalogBody.messages[0].content, /Bewährte Maßnahme/);
+  assert.match(katalogBody.messages[0].content, /\[\{"nr":1,"titel":"Bewährte Maßnahme"/, "previous measures are numbered for bisher_nr");
+  assert.equal(katalogBody.system![1].text, katalogAnweisungen({ orgTyp: kontext.orgTyp, ebeneLabel: EBENEN[kontext.ebene].label }), "catalogue instructions follow the cached advice prompt");
+  assert.ok(katalogBody.messages[0].content.includes(katalogAuftrag(true)), "a refresh asks to refine the previous catalogue");
   assert.equal(nutzung.at(-1)!.route, "katalog");
 
   process.env.AI_EFFORT = "low";
@@ -178,14 +185,14 @@ test("OpenAI receives the same cached advice prompt, the effort and the conversa
   const assessment = { antworten: kontext.antworten };
   const messages = [{ role: "user", content: "Beratung" }, { role: "assistant", content: "Rückfrage" }, { role: "user", content: "Antwort" }];
   const response = await chat(request("chat", { ...kontext, assessment, messages }));
-  assert.equal(await response.text(), "Antwort von OpenAI");
+  assert.equal(await response.text(), "Antwort von OpenAI\0vollstaendig");
   const chatBody = captured.at(-1)!;
   assert.equal(chatBody.model, "openai-test-modell");
   assert.equal(chatBody.store, false, "responses are not stored by the provider");
   assert.equal(chatBody.stream, true);
   assert.equal(chatBody.prompt_cache_key, "verwaltungskompass-beratung");
   assert.deepEqual(chatBody.reasoning, { effort: "medium" });
-  assert.equal(chatBody.max_output_tokens, 5000);
+  assert.equal(chatBody.max_output_tokens, 12_000);
   const [gemeinsam, anfrage, ...verlauf] = chatBody.input!;
   assert.deepEqual(gemeinsam, { role: "developer", content: readAdvicePrompt() });
   assert.equal(anfrage.role, "developer");
@@ -239,12 +246,12 @@ test("Mistral receives the cached advice prompt first, the effort and the conver
   const assessment = { antworten: kontext.antworten };
   const messages = [{ role: "user", content: "Beratung" }, { role: "assistant", content: "Rückfrage" }, { role: "user", content: "Antwort" }];
   const response = await chat(request("chat", { ...kontext, assessment, messages }));
-  assert.equal(await response.text(), "Antwort von Mistral");
+  assert.equal(await response.text(), "Antwort von Mistral\0vollstaendig");
   const chatBody = captured.at(-1)! as ProviderBody & { messages: { role: string; content: string }[] };
   assert.equal(chatBody.model, "mistral-test-modell");
   assert.equal(chatBody.stream, true);
   assert.equal(chatBody.reasoning_effort, "high");
-  assert.equal(chatBody.max_tokens, 5000);
+  assert.equal(chatBody.max_tokens, 12_000);
   assert.equal(chatBody.tools, undefined, "Mistral answers without web search");
   const [gemeinsam, anfrage, ...verlauf] = chatBody.messages;
   assert.deepEqual(gemeinsam, { role: "system", content: readAdvicePrompt() });
@@ -273,6 +280,94 @@ test("a Mistral stream without a finish reason never counts as a finished answer
   const response = await erklaerung(request("erklaerung", { ...kontext, kategorie: "strategie" }));
   assert.equal(response.status, 500, "partial text must not be returned as an explanation");
   assert.deepEqual(nutzung.at(-1), { ...nutzung.at(-1), anbieter: "mistral", ende: "fehler" });
+});
+
+/** Sends the browser transport's chat request to the route handler; provider calls still use the network. */
+function chatUeberRoute(t: { mock: { method: typeof import("node:test").mock.method } }) {
+  const netz = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (url: string | URL | Request, init?: RequestInit) => String(url) === "/api/chat"
+    ? chat(new NextRequest("http://localhost/api/chat", init as ConstructorParameters<typeof NextRequest>[1]))
+    : netz(url, init));
+}
+
+const anthropicStart = (text: string) => sse("message_start", { type: "message_start", message: { id: "msg_test", type: "message", role: "assistant", model: "test", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } })
+  + sse("content_block_start", { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } })
+  + sse("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } });
+
+test("a reply cut off at the output limit reaches the browser as incomplete from every provider", async (t) => {
+  const quelle = { type: "web_search_result_location", url: "https://example.org/rat", title: "Ratsbeschluss", encrypted_index: "x", cited_text: "Beschluss" };
+  const anthropic = await loopback(t, (_body, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    res.write(anthropicStart("Halbe\0 Antwort"));
+    res.write(sse("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "citations_delta", citation: quelle } }));
+    res.write(sse("content_block_stop", { type: "content_block_stop", index: 0 }));
+    res.write(sse("message_delta", { type: "message_delta", delta: { stop_reason: "max_tokens", stop_sequence: null }, usage: { output_tokens: 5000 } }));
+    res.write(sse("message_stop", { type: "message_stop" }));
+    res.end();
+  });
+  const openai = await loopback(t, (_body, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    const response = { id: "resp_test", object: "response", created_at: 0, model: "test", status: "in_progress", output: [], incomplete_details: null, error: null, usage: null };
+    res.write(sse("response.output_text.delta", { type: "response.output_text.delta", sequence_number: 1, item_id: "msg_test", output_index: 0, content_index: 0, delta: "Halbe Antwort", logprobs: [] }));
+    res.write(sse("response.incomplete", { type: "response.incomplete", sequence_number: 2, response: { ...response, status: "incomplete", incomplete_details: { reason: "max_output_tokens" } } }));
+    res.end();
+  });
+  const mistral = await loopback(t, (_body, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    res.write(mistralChunk({ content: "Halbe Antwort" }, "length"));
+    res.write("data: [DONE]\n\n");
+    res.end();
+  });
+  setzeEnv(t, { ANTHROPIC_BASE_URL: anthropic.url, OPENAI_BASE_URL: openai.url, MISTRAL_BASE_URL: mistral.url, ANTHROPIC_API_KEY: "test-only", OPENAI_API_KEY: "test-only", MISTRAL_API_KEY: "test-only", AI_PROVIDER: "anthropic", AI_MODEL: "test-modell", AI_EFFORT: undefined });
+  const nutzung = nutzungsLog(t);
+  chatUeberRoute(t);
+  const messages = [{ role: "user" as const, content: "Beratung" }];
+  for (const [anbieter, ende] of [["anthropic", "max_tokens"], ["openai", "max_output_tokens"], ["mistral", "length"]]) {
+    process.env.AI_PROVIDER = anbieter;
+    const response = await chat(request("chat", { ...kontext, assessment: { antworten: kontext.antworten }, messages }));
+    assert.equal(await response.text(), "Halbe Antwort\0abgeschnitten", `${anbieter}: the stop reason reaches the browser, and the end character only marks the end`);
+    assert.deepEqual(await beratungHttp.chat(kontext, messages, new AbortController().signal, () => {}), { text: "Halbe Antwort", vollstaendig: false }, anbieter);
+    assert.equal(nutzung.at(-1)!.ende, ende, anbieter);
+  }
+});
+
+test("a chat stream that breaks off without a finish reaches the browser as incomplete", async (t) => {
+  const { url } = await loopback(t, (_body, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    // The connection ends before the provider sends a stop reason.
+    res.end(anthropicStart("Halbe Antw"));
+  });
+  setzeEnv(t, { ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: "test-only", OPENAI_API_KEY: undefined, MISTRAL_API_KEY: undefined, AI_PROVIDER: undefined, AI_MODEL: "test-modell", AI_EFFORT: undefined });
+  const nutzung = nutzungsLog(t);
+  t.mock.method(console, "error", () => {});
+  chatUeberRoute(t);
+  const messages = [{ role: "user" as const, content: "Beratung" }];
+  const teile: string[] = [];
+  assert.deepEqual(await beratungHttp.chat(kontext, messages, new AbortController().signal, (teil) => teile.push(teil)), { text: "Halbe Antw", vollstaendig: false });
+  assert.equal(teile.at(-1), "Halbe Antw");
+  assert.equal(nutzung.at(-1)!.ende, "fehler");
+  assert.equal((await erklaerung(request("erklaerung", { ...kontext, kategorie: "strategie" }))).status, 500, "partial text must not be returned as an explanation");
+});
+
+test("browser transport treats a chat stream without its end as incomplete and still rejects cancellation", async (t) => {
+  let antwort = () => new Response("Ganze Antwort\0vollstaendig");
+  t.mock.method(globalThis, "fetch", async () => antwort());
+  const messages = [{ role: "user" as const, content: "Frage" }];
+  const signal = new AbortController().signal;
+  assert.deepEqual(await beratungHttp.chat(kontext, messages, signal, () => {}), { text: "Ganze Antwort", vollstaendig: true });
+  antwort = () => new Response("Halbe Antw");
+  assert.deepEqual(await beratungHttp.chat(kontext, messages, signal, () => {}), { text: "Halbe Antw", vollstaendig: false }, "a stream closed without its end");
+  const abbruch = new AbortController();
+  antwort = () => new Response(new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode("Halbe")); },
+    pull(controller) {
+      if (abbruch.signal.aborted) controller.error(new DOMException("abgebrochen", "AbortError"));
+      else controller.error(new TypeError("network error"));
+    },
+  }));
+  assert.deepEqual(await beratungHttp.chat(kontext, messages, signal, () => {}), { text: "Halbe", vollstaendig: false }, "a broken connection keeps the text received so far");
+  abbruch.abort();
+  await assert.rejects(beratungHttp.chat(kontext, messages, abbruch.signal, () => {}), "a cancelled request does not return text");
 });
 
 test("every advice request gives its provider slot back: finished, cancelled, failed or with invalid output", async (t) => {
@@ -311,7 +406,7 @@ test("every advice request gives its provider slot back: finished, cancelled, fa
     ({ modus, output } = vorher);
   }
 
-  assert.equal(await (await chatAnfrage()).text(), "Antwort");
+  assert.equal(await (await chatAnfrage()).text(), "Antwort\0vollstaendig");
   await slotFrei();
 
   modus = "haengt";

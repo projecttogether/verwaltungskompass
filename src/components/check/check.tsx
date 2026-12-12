@@ -14,11 +14,12 @@ import {
   type ScoreResult,
 } from "@/lib/reifegrad-model";
 import ReactMarkdown from "react-markdown";
-import { einleitung } from "@/lib/beratung";
+import { einleitung, fortsetzbareAntwort, sichtbarerText } from "@/lib/beratung";
 import { useBeratung } from "./use-beratung";
 import { KatalogSidebar } from "./katalog-sidebar";
 import { exportiereErgebnis, exportiereVollbericht } from "./pdf-export";
-import { KommuneInput } from "./kommune-input";
+import { KommuneInput, kurzName } from "./kommune-input";
+import { ChatEingabe } from "./chat-eingabe";
 import { ladeSitzung, loescheSitzung, speichereSitzung } from "./sitzungsspeicher";
 import { useBewertungSpeicher } from "./use-bewertung-speicher";
 import { SpeicherKnopf } from "./speicher-knopf";
@@ -153,9 +154,10 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Every step and every question starts at the top.
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [aktuelleFrageIndex]);
+    window.scrollTo(0, 0);
+  }, [phase, aktuelleFrageIndex]);
 
   // Pre-warm jsPDF when ergebnis phase loads so the first export doesn't trigger a cold chunk fetch
   useEffect(() => {
@@ -240,6 +242,13 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
   ) : null;
 
   const kontoLink = konto.aktiv ? <KontoLink angemeldet={!!konto.mitglied} weiter={kommune.trim() ? MIT_SPEICHERN : "/check"} /> : null;
+  // Narrow screens show municipality and level as one short line below the logo (globals.css).
+  const kopfSchmal = (
+    <div className="kopf-schmal" title={kommune || undefined}>
+      {kommune.trim() && <><span className="kopf-schmal-kommune">{kurzName(kommune)}</span><span aria-hidden="true">·</span></>}
+      <span style={{ color: "#64d2b4", fontWeight: 600 }}>{EBENEN[ebene].kurzLabel}</span>
+    </div>
+  );
   const speicherKnopf = (kompakt?: boolean) => (
     <SpeicherKnopf kontenAktiv={konto.aktiv} angemeldet={!!konto.mitglied} darfSpeichern={darfSpeichern}
       bewertungId={speicher.bewertungId} status={speicher.status} onSpeichern={speichern} kompakt={kompakt} />
@@ -399,14 +408,15 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
     return (
       <div style={{ minHeight: "100vh", background: "#00115a", display: "flex", flexDirection: "column", fontFamily: "var(--font-rubik), sans-serif" }}>
         {konfliktLeiste}
-        <div style={{ padding: "16px 32px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div className="check-kopf" style={{ padding: "16px 32px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <LogoLink />
           <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-            {kommune && <span style={{ fontSize: "13px", color: "rgba(255,255,255,0.7)" }}>{kommune}</span>}
-            <span style={{ fontSize: "12px", color: "#64d2b4", fontWeight: 600 }}>{EBENEN[ebene].kurzLabel}</span>
-            <span style={{ fontSize: "13px", color: "#ffffff" }}>{aktuelleFrageIndex + 1} / {FRAGEN.length}</span>
+            {kommune && <span className="kopf-breit" style={{ fontSize: "13px", color: "rgba(255,255,255,0.7)" }}>{kommune}</span>}
+            <span className="kopf-breit" style={{ fontSize: "12px", color: "#64d2b4", fontWeight: 600 }}>{EBENEN[ebene].kurzLabel}</span>
+            <span style={{ fontSize: "13px", color: "#ffffff", whiteSpace: "nowrap" }}>{aktuelleFrageIndex + 1} / {FRAGEN.length}</span>
             {kontoLink}
           </div>
+          {kopfSchmal}
         </div>
         <div style={{ height: "2px", background: "rgba(255,255,255,0.1)" }}>
           <div style={{ height: "100%", width: `${fortschritt}%`, background: "#64d2b4", transition: "width 0.3s ease" }} />
@@ -445,12 +455,12 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
               <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
                 style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)", lineHeight: 1.65, margin: "0 0 24px" }} />
             )}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
               <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
                 <button
                   onClick={() => aktuelleFrageIndex === 0 ? goToPhase("kontext") : setAktuelleFrageIndex((i) => i - 1)}
                   className="btn-ghost"
-                  style={{ padding: "8px 16px", background: "none", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "4px", color: "#64d2b4", fontSize: "13px", cursor: "pointer" }}
+                  style={{ padding: "8px 16px", background: "none", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "4px", color: "#64d2b4", fontSize: "13px", cursor: "pointer", whiteSpace: "nowrap" }}
                 >
                   ← Zurück
                 </button>
@@ -466,7 +476,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                 disabled={!beantwortet}
                 onClick={() => { if (istLetzte) weiterZuErgebnis(); else setAktuelleFrageIndex((i) => i + 1); }}
                 className="btn-primary"
-                style={{ padding: "10px 24px", background: beantwortet ? "#64d2b4" : "rgba(255,255,255,0.1)", color: beantwortet ? "#00115a" : "rgba(255,255,255,0.3)", border: "none", borderRadius: "4px", fontSize: "14px", fontWeight: 700, cursor: beantwortet ? "pointer" : "not-allowed" }}
+                style={{ padding: "10px 24px", background: beantwortet ? "#64d2b4" : "rgba(255,255,255,0.1)", color: beantwortet ? "#00115a" : "rgba(255,255,255,0.3)", border: "none", borderRadius: "4px", fontSize: "14px", fontWeight: 700, cursor: beantwortet ? "pointer" : "not-allowed", marginLeft: "auto" }}
               >
                 {istLetzte ? "Auswertung" : "Weiter"}
               </button>
@@ -479,19 +489,28 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
 
   // ---- ERGEBNIS ----
   if (phase === "ergebnis" && scoreResult) {
+    const zurBeratung = () => {
+      goToPhase("chat");
+      beratung.start();
+      if (messages.length > 0 && !katalog && !katalogLoading) {
+        void beratung.refreshKatalog(); // returning to chat without katalog
+      }
+    };
+    const beratungKnopfStil: React.CSSProperties = { padding: "12px 22px", background: "#64d2b4", color: "#00115a", border: "none", borderRadius: "4px", fontSize: "14px", fontWeight: 700, cursor: "pointer", flexShrink: 0 };
     return (
       <div style={{ minHeight: "100vh", background: "#00115a", fontFamily: "var(--font-rubik), sans-serif" }}>
         {konfliktLeiste}
-        <div style={{ padding: "16px 32px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div className="check-kopf" style={{ padding: "16px 32px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <LogoLink />
           <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-            {kommune && <span style={{ fontSize: "13px", color: "rgba(255,255,255,0.7)" }}>{kommune}</span>}
-            <span style={{ fontSize: "12px", color: "#64d2b4", fontWeight: 600 }}>{EBENEN[ebene].kurzLabel}</span>
+            {kommune && <span className="kopf-breit" style={{ fontSize: "13px", color: "rgba(255,255,255,0.7)" }}>{kommune}</span>}
+            <span className="kopf-breit" style={{ fontSize: "12px", color: "#64d2b4", fontWeight: 600 }}>{EBENEN[ebene].kurzLabel}</span>
             {kontoLink}
           </div>
+          {kopfSchmal}
         </div>
 
-        <div style={{ maxWidth: "660px", margin: "0 auto", padding: "40px 24px" }}>
+        <div className={aiEnabled ? "mit-beratung-leiste" : undefined} style={{ maxWidth: "660px", margin: "0 auto", padding: "40px 24px" }}>
           {hinweisWiederholen && (
             <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
               style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)", lineHeight: 1.65, margin: "0 0 28px" }} />
@@ -515,6 +534,13 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
               <div style={{ height: "6px", background: "rgba(255,255,255,0.1)", borderRadius: "3px" }}>
                 <div style={{ height: "100%", width: `${scoreResult.prozent}%`, background: gesamtFarbe.dot, borderRadius: "3px" }} />
               </div>
+              {/* The advice is the core of the tool: offer it before the details, not only at the end.
+                  Narrow and short screens show it in the bar fixed to the bottom edge instead (globals.css). */}
+              {aiEnabled && (
+                <button onClick={zurBeratung} className="btn-primary beratung-im-ergebnis" style={{ ...beratungKnopfStil, marginTop: "22px" }}>
+                  {messages.length > 0 ? "Zurück zur Beratung" : "Beratung & Maßnahmenkatalog starten"}
+                </button>
+              )}
             </div>
             <button
               onClick={() => setGesamtOffen(o => !o)}
@@ -658,17 +684,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
               <div style={{ fontSize: "15px", fontWeight: 700, color: "#ffffff", marginBottom: "6px" }}>Jetzt beraten lassen & Maßnahmenkatalog erstellen</div>
               <div style={{ fontSize: "13px", color: "#ffffff", lineHeight: 1.55 }}>Im Sparring mit der KI-Beratung erarbeiten Sie einen konkreten Maßnahmenkatalog — was Sie selbst anstoßen können, was andere braucht und wie Sie beides voranbringen.</div>
             </div>
-            <button
-              onClick={() => {
-                goToPhase("chat");
-                beratung.start();
-                if (messages.length > 0 && !katalog && !katalogLoading) {
-                  void beratung.refreshKatalog(); // returning to chat without katalog
-                }
-              }}
-              className="btn-primary"
-              style={{ padding: "12px 22px", background: "#64d2b4", color: "#00115a", border: "none", borderRadius: "4px", fontSize: "14px", fontWeight: 700, cursor: "pointer", flexShrink: 0 }}
-            >
+            <button onClick={zurBeratung} className="btn-primary" style={beratungKnopfStil}>
               {messages.length > 0 ? "Zurück zur Beratung" : "Zur Beratung"}
             </button>
           </div>
@@ -678,6 +694,13 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
             </p>
           )}
         </div>
+        {aiEnabled && (
+          <div className="beratung-leiste">
+            <button onClick={zurBeratung} className="btn-primary" style={{ ...beratungKnopfStil, width: "100%" }}>
+              {messages.length > 0 ? "Zurück zur Beratung" : "Beratung & Maßnahmenkatalog starten"}
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -685,7 +708,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
   // ---- CHAT ----
   if (phase === "chat") {
     return (
-      <div style={{ height: "100vh", background: "#00115a", display: "flex", flexDirection: "column", fontFamily: "var(--font-rubik), sans-serif" }}>
+      <div className="chat-seite" style={{ background: "#00115a", display: "flex", flexDirection: "column", fontFamily: "var(--font-rubik), sans-serif" }}>
         {konfliktLeiste}
         {/* Header */}
         <div style={{ padding: "12px 32px 10px", borderBottom: "1px solid rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
@@ -747,6 +770,8 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                   </div>
                 )}
                 {messages.map((m, i) => {
+                  // While an incomplete reply is continued, it is the last message and shows the stream.
+                  const wirdFortgesetzt = chatLaed && m.unvollstaendig && i === messages.length - 1;
                   if (m.role === "assistant") {
                     if (m.rueckfrage) {
                       const { frage, optionen } = m.rueckfrage;
@@ -791,15 +816,32 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                     {m.role === "assistant" && <HexAvatar />}
                     <div style={{ maxWidth: "85%", padding: "10px 14px", borderRadius: m.role === "user" ? "12px 12px 4px 12px" : "4px 12px 12px 12px", background: m.role === "user" ? "rgba(255,255,255,0.15)" : "rgba(160,135,255,0.12)", color: "#ffffff", fontSize: "12px", lineHeight: 1.6, border: m.role === "user" ? "1px solid rgba(255,255,255,0.4)" : "1px solid rgba(160,135,255,0.5)" }}>
                       {m.role === "assistant" ? (
-                        <div className="prose prose-sm" style={{ maxWidth: "none", fontSize: "12px", lineHeight: 1.6 }}>
-                          <ReactMarkdown>{m.content}</ReactMarkdown>
-                        </div>
-                      ) : m.content}
+                        <>
+                          <div className="prose prose-sm" style={{ maxWidth: "none", fontSize: "12px", lineHeight: 1.6 }}>
+                            <ReactMarkdown>{wirdFortgesetzt ? streamContent ?? sichtbarerText(m) : sichtbarerText(m)}</ReactMarkdown>
+                          </div>
+                          {m.unvollstaendig && (
+                            <div role="status" style={{ marginTop: "8px", paddingTop: "8px", borderTop: "1px solid rgba(255,255,255,0.15)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", color: "rgba(255,255,255,0.8)" }}>
+                              {wirdFortgesetzt ? <span>Die Antwort wird fortgesetzt …</span> : (
+                                <>
+                                  <span>Die Antwort ist unvollständig.</span>
+                                  {aiEnabled && !chatLaed && i === fortsetzbareAntwort(messages) && (
+                                    <button type="button" onClick={() => { void beratung.fortsetzen(); }} className="btn-ghost"
+                                      style={{ padding: "4px 10px", background: "none", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "4px", color: "#64d2b4", fontSize: "12px", cursor: "pointer" }}>
+                                      Antwort fortsetzen
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      ) : <span style={{ whiteSpace: "pre-wrap" }}>{m.content}</span>}
                     </div>
                   </div>
                   );
                 })}
-                {chatLaed && (
+                {chatLaed && !messages.at(-1)?.unvollstaendig && (
                   <div style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
                     <HexAvatar />
                     <div style={{ maxWidth: "85%", padding: "10px 14px", background: "rgba(160,135,255,0.12)", border: "1px solid rgba(160,135,255,0.5)", borderRadius: "4px 12px 12px 12px", color: "#ffffff", fontSize: "12px", lineHeight: 1.6 }}>
@@ -846,7 +888,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                 ];
               } else if (anzahl <= 5) {
                 vorschlaege = [
-                  "Schreibe mir einen Maßnahmenkatalog",
+                  "Was fehlt im Maßnahmenkatalog noch?",
                   "Gibt es bereits umgesetzte Lösungen die ich nachnutzen kann?",
                   "Wie erkenne ich ob eine Maßnahme wirklich wirkt?",
                 ];
@@ -872,7 +914,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
             })()}
 
             <div style={{ padding: "10px 16px 16px", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-              <div style={{ maxWidth: "580px", margin: "0 auto", display: "flex", gap: "8px" }}>
+              <div style={{ maxWidth: "580px", margin: "0 auto", display: "flex", gap: "8px", alignItems: "flex-end" }}>
                 <button
                   onClick={() => goToPhase("ergebnis")}
                   className="btn-ghost"
@@ -880,14 +922,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                 >
                   ← Zurück
                 </button>
-                <input
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
-                  placeholder="Frage stellen..."
-                  maxLength={MAX_EINGABE}
-                  style={{ flex: 1, padding: "10px 14px", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "4px", fontSize: "13px", background: "rgba(255,255,255,0.07)", outline: "none", color: "#ffffff" }}
-                />
+                <ChatEingabe wert={chatInput} onAendern={setChatInput} onSenden={() => sendMessage()} maxLaenge={MAX_EINGABE} />
                 <button
                   onClick={() => sendMessage()}
                   disabled={!chatInput.trim() || chatLaed}
@@ -945,6 +980,11 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
           .prose-sm ul { margin: 5px 0 !important; padding-left: 18px !important; }
           .prose-sm li { margin-bottom: 3px !important; }
           .prose-sm strong { font-weight: 700 !important; }
+          /* Mobile browsers count their toolbars into 100vh; dvh keeps the input row visible. */
+          .chat-seite { height: 100vh; height: 100dvh; }
+          /* Long links and words wrap in the bubbles and the catalogue; the input may shrink so the send button stays visible. */
+          .chat-panel, .katalog-panel { overflow-wrap: anywhere; }
+          .chat-panel input, .chat-panel textarea { min-width: 0; }
           @media (max-width: 767px) {
             .mobile-tabs { display: block !important; position: sticky !important; top: 0 !important; z-index: 20 !important; }
             .katalog-panel { width: 100% !important; border-left: none !important; }

@@ -1,9 +1,9 @@
 {
   "name": "VerwaltungsKompass",
   "fusszeile": [
-    {
-      "text": "Beispielinstallation mit neutralen Inhalten.",
-      "link": { "text": "Quellcode →", "url": "https://github.com/projecttogether/verwaltungskompass" }
-    }
+    { "text": "Beispielinstallation mit neutralen Inhalten." }
+  ],
+  "fusszeilenLinks": [
+    { "text": "Quellcode", "url": "https://github.com/projecttogether/verwaltungskompass" }
   ]
 }

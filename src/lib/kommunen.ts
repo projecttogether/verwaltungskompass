@@ -24,3 +24,9 @@ export function anzeigeText(kommune: Kommune): string {
   if (kreis) return `${nameAnzeige(kommune)}, ${kreis} (${kommune.bundesland})`;
   return `${nameAnzeige(kommune)} (${kommune.bundesland})`;
 }
+
+/** Kurzform für schmale Seitenköpfe: der Ortsname ohne Zusatz wie ", Stadt", ohne Kreis und Bundesland. */
+export function kurzAnzeige(kommune: Kommune): string {
+  const name = kommune.name.split(/,\s*/)[0];
+  return kommune.zusatz ? `${name} (${kommune.zusatz})` : name;
+}

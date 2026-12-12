@@ -72,20 +72,26 @@ const FARBE = new RegExp(`${String.fromCharCode(27)}\\[[\\d;]*m`, "g");
  * Next.js logs each error from rendering and route handlers as console.error("⨯", error);
  * onRequestError reports those as unhandled, with the route. Sentry reports an error object
  * only once, so the logged copy is skipped here rather than filtered later.
+ * A call without an error object is reported as an error named "console.error" with the
+ * call's text: Sentry would title a plain message after the function that logged it.
  */
 export function meldeKonsolenfehler(
-  melder: Pick<typeof Sentry, "captureException" | "captureMessage">,
+  melder: Pick<typeof Sentry, "captureException">,
   konsole: Pick<Console, "error"> = console,
 ): void {
   const ausgeben = konsole.error.bind(konsole);
-  konsole.error = (...argumente: unknown[]) => {
+  const melde = (...argumente: unknown[]) => {
     ausgeben(...argumente);
     const [erstes] = argumente;
     if (typeof erstes === "string" && erstes.replace(FARBE, "") === "⨯") return;
     const texte = argumente.filter((wert): wert is string => typeof wert === "string");
-    const fehler = argumente.find((wert) => wert instanceof Error);
-    const kontext = { level: "error" as const, extra: { arguments: texte } };
-    if (fehler) melder.captureException(fehler, kontext);
-    else melder.captureMessage(texte.join(" "), kontext);
+    let fehler = argumente.find((wert) => wert instanceof Error);
+    if (!fehler) {
+      fehler = new Error(texte.join(" "));
+      fehler.name = "console.error";
+      Error.captureStackTrace(fehler, melde);
+    }
+    melder.captureException(fehler, { level: "error", extra: { arguments: texte } });
   };
+  konsole.error = melde;
 }

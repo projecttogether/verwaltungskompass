@@ -30,8 +30,11 @@ const variante = (max: number) => z.union([
 type Variante = z.output<ReturnType<typeof variante>>;
 
 /** Icons the operator can pick for a trust card. */
-export const SYMBOLE = ["schloss", "schild", "server", "gebaeude", "personen", "ort", "dokument", "haken"] as const;
+export const SYMBOLE = ["schloss", "schild", "server", "gebaeude", "personen", "ort", "dokument", "haken", "quellcode", "europa"] as const;
 export type SymbolName = (typeof SYMBOLE)[number];
+
+/** Columns for trust cards, so rows stay balanced: five cards make rows of three and two, not four and one. */
+export const kartenSpalten = (anzahl: number) => (anzahl <= 4 ? Math.max(anzahl, 1) : Math.min(Math.ceil(anzahl / 2), 4));
 
 const startseiteSchema = z.strictObject({
   /** How it works: shown with the step graphic. */

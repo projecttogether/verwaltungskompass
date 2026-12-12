@@ -1,6 +1,13 @@
 import { waehleKiVerlauf } from "./ki-verlauf";
 import type { BeratungTransport, BeratungKontext, Nachricht } from "./beratung";
 
+/**
+ * A streamed chat reply ends with this character and how the provider ended it: `vollstaendig`,
+ * or `abgeschnitten` at the output limit. A stream without it broke off, so its text is
+ * incomplete as well. The server removes the character from the reply text.
+ */
+export const CHAT_ENDE = "\0";
+
 async function post(url: string, body: object, signal: AbortSignal): Promise<Record<string, unknown>> {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   if (!res.ok) throw new Error("KI-Beratung ist derzeit nicht verfügbar.");
@@ -26,13 +33,19 @@ export const beratungHttp: BeratungTransport = {
     if (!reader) throw new Error("Kein Stream");
     const dec = new TextDecoder();
     let full = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      full += dec.decode(value, { stream: true });
-      onChunk(full);
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        full += dec.decode(value, { stream: true });
+        onChunk(full.split(CHAT_ENDE)[0]);
+      }
+    } catch (error) {
+      // A broken connection keeps the text received so far as an incomplete reply.
+      if (signal.aborted) throw error;
     }
-    return full;
+    const [text, ende] = full.split(CHAT_ENDE);
+    return { text, vollstaendig: ende === "vollstaendig" };
   },
   async katalog(kontext, messages, signal, bisherigerKatalog) {
     const { messages: chatHistory, ...body } = payload(kontext, messages);

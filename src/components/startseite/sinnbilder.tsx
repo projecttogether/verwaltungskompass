@@ -38,6 +38,21 @@ const PFADE: Record<SymbolName | Ablaufschritt["symbol"], ReactNode> = {
       <path d="M8 12.5l2.7 2.7L16 9.8" />
     </>
   ),
+  quellcode: <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15" />,
+  // The ring of twelve stars from the European flag.
+  europa: (
+    <>
+      {Array.from({ length: 12 }, (_, i) => {
+        const mitte = (i * Math.PI) / 6;
+        const [x, y] = [12 + 8.3 * Math.sin(mitte), 12 - 8.3 * Math.cos(mitte)];
+        const zacken = Array.from({ length: 10 }, (_, j) => {
+          const [r, w] = [j % 2 === 0 ? 1.9 : 0.8, (j * Math.PI) / 5];
+          return `${(x + r * Math.sin(w)).toFixed(2)},${(y - r * Math.cos(w)).toFixed(2)}`;
+        });
+        return <polygon key={i} points={zacken.join(" ")} fill="currentColor" stroke="none" />;
+      })}
+    </>
+  ),
   fragen: (
     <>
       <rect x="4" y="3" width="16" height="18" rx="2" />

@@ -29,6 +29,9 @@ questionnaire are part of the code.
       "text": "Run by the example association.",
       "link": { "text": "Imprint", "url": "https://example.org/imprint" }
     }
+  ],
+  "fusszeilenLinks": [
+    { "text": "Kontakt", "url": "mailto:kontakt@example.org" }
   ]
 }
 ```
@@ -37,7 +40,8 @@ questionnaire are part of the code.
 | --- | --- |
 | `name` | Required, at most 60 characters. Shown in page titles, logo text, emails and PDFs |
 | `fusszeile` | Optional, at most six lines. Each has `text` and an optional `link` |
-| `link.url` | Must start with `https://` or `mailto:` |
+| `fusszeilenLinks` | Optional, at most four links with `text` and `url`, shown in one row before the links to the privacy policy and terms |
+| `link.url`, `fusszeilenLinks[].url` | Must start with `https://` or `mailto:` |
 
 Unknown fields, other link types, or invalid JSON make the file invalid. The app
 then uses the name `VerwaltungsKompass` and no footer, and logs the problem at start.
@@ -119,7 +123,9 @@ Rules:
   as plain text. Reference links must start with `https://`.
 - **Icons.** `symbol` is one of `schloss` (lock), `schild` (shield), `server`,
   `gebaeude` (public building), `personen` (people), `ort` (map pin),
-  `dokument` (document) and `haken` (check mark).
+  `dokument` (document), `haken` (check mark), `quellcode` (source code) and
+  `europa` (ring of stars). Up to eight cards fill balanced rows of at most
+  four: five cards make rows of three and two.
 - **Reference logos.** `logo` is a path below `/marke/` ending in `.svg`, `.png`,
   `.webp`, `.jpg` or `.jpeg`. Put the file into `public/marke/` (or the mounted
   `marke/` folder). Logos are shown on a white tile, 36 pixels high.
@@ -168,10 +174,11 @@ The files are read on each request, as the `node` user (UID 1000). Set
 `KOMPASS_INHALTE_DIR` to read another folder than `inhalte/` in the working
 directory.
 
-Build your own image on top of the published one. Pin a version you tested:
+Build your own image on top of the published one. Pin a
+[release](deployment.md#releases) you tested:
 
 ```dockerfile
-FROM ghcr.io/projecttogether/verwaltungskompass:main@sha256:<digest>
+FROM ghcr.io/projecttogether/verwaltungskompass:X.Y.Z@sha256:<digest>
 COPY --chown=node:node inhalte/ ./inhalte/
 COPY --chown=node:node marke/ ./public/marke/
 ```
@@ -195,6 +202,12 @@ The reply protocol is part of the code
 ([beratung-protokoll.ts](../src/lib/beratung-protokoll.ts)) and is always sent
 between the two Markdown files. Operator content does not need to describe it and
 must not contradict it. See [AI content](ai/README.md).
+
+The protocol tells the model that the catalogue appears beside the chat, that
+role, department, municipality and level are already known, and that the first
+reply starts with a next step. If your `system-prompt.md` asks the model to
+clarify the role first or to write measures in the chat, remove that, as in the
+example `inhalte/system-prompt.md`.
 
 ## Before you publish a deployment
 

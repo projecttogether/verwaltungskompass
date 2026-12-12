@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import kommunen from "../src/data/kommunen.json";
 import grunddaten from "../src/data/kommunen-grunddaten.json";
 import { anzeigeText, type Kommune } from "../src/lib/kommunen";
+import { kurzName } from "../src/components/check/kommune-input";
 import { findeGrunddaten, formatiereKommunaldaten, GRUNDDATEN_STAND } from "../src/lib/kommunaldaten";
 import { GET } from "../src/app/api/kommunaldaten/route";
 
@@ -10,6 +11,26 @@ test("every selectable municipality has a unique display text and official base 
   const texte = (kommunen as Kommune[]).map(anzeigeText);
   assert.equal(new Set(texte).size, texte.length, "display texts must identify one municipality");
   for (const text of texte) assert.ok(findeGrunddaten(text), `no base data for ${text}`);
+});
+
+test("narrow headers shorten catalogue municipalities and keep free text as typed", () => {
+  assert.equal(kurzName("Neustadt an der Weinstraße, Stadt, Neustadt an der Weinstraße, kreisfreie Stadt (Rheinland-Pfalz)"), "Neustadt an der Weinstraße");
+  assert.equal(kurzName("Münster (Hessen), Darmstadt-Dieburg (Hessen)"), "Münster (Hessen)", "a bracketed part of the name stays");
+  assert.equal(kurzName("Neuenkirchen (Amt Landhagen), Vorpommern-Greifswald (Mecklenburg-Vorpommern)"), "Neuenkirchen (Amt Landhagen)");
+  assert.equal(kurzName("Frankfurt (Oder)"), "Frankfurt (Oder)", "free text keeps its brackets");
+  assert.equal(kurzName("Stadt Musterhausen, Amt Nord"), "Stadt Musterhausen, Amt Nord", "free text keeps its commas");
+  assert.equal(kurzName("  Landkreis Harburg "), "Landkreis Harburg");
+  assert.equal(kurzName("Ebstorf,Klosterflecken, Uelzen (Niedersachsen)"), "Ebstorf", "a suffix after a comma without a space goes too");
+  assert.equal(kurzName("Garding, Stadt, Nordfriesland (Schleswig-Holstein)"), "Garding, Stadt", "same-named neighbours keep their suffix");
+  assert.equal(kurzName("Garding, Kirchspiel, Nordfriesland (Schleswig-Holstein)"), "Garding, Kirchspiel");
+  const proKreis = new Map<string, Set<string>>();
+  for (const kommune of kommunen as Kommune[]) {
+    const kurz = kurzName(anzeigeText(kommune));
+    assert.ok(kurz, anzeigeText(kommune));
+    const namen = proKreis.get(kommune.kreis) ?? new Set<string>();
+    assert.ok(!namen.has(kurz), `two municipalities in ${kommune.kreis} show as ${kurz}`);
+    proKreis.set(kommune.kreis, namen.add(kurz));
+  }
 });
 
 test("same-named municipalities in one district are told apart by their association", () => {
@@ -39,13 +60,23 @@ test("base data prompt cites source and date; free text and districts get no inv
   assert.ok(!/Einwohner:innen: \d/.test(landkreis));
 });
 
+test("comparisons with the state value are spelled out, within a tolerance as about equal", () => {
+  const flensburg = formatiereKommunaldaten("Flensburg, Stadt (Schleswig-Holstein)");
+  assert.match(flensburg, /Schulden pro Kopf: 6\.105 € \(Durchschnitt der Kommunen in Schleswig-Holstein: 4\.166 €; damit höher als der Landesdurchschnitt\)/);
+  assert.match(flensburg, /SGB-II-Quote, .*: 13,4 % \(2023; Schleswig-Holstein: 8,6 %; damit höher als der Landeswert\)/);
+  assert.match(flensburg, /Medianalter der Bevölkerung: 40,6 Jahre \(2023; Schleswig-Holstein: 47,3 Jahre; damit niedriger als der Landeswert\)/);
+  const rheine = formatiereKommunaldaten("Rheine, Stadt, Steinfurt (Nordrhein-Westfalen)");
+  assert.match(rheine, /SGB-II-Quote, .*: 8,4 % \(2023; Nordrhein-Westfalen: 11 %; damit niedriger als der Landeswert\)/);
+  assert.match(rheine, /Medianalter der Bevölkerung: 45,1 Jahre \(2023; Nordrhein-Westfalen: 44,8 Jahre; damit etwa so hoch wie der Landeswert\)/);
+});
+
 test("structure data come from the municipality, else its association, else its district without finances", () => {
   const prompt = (ags: string) => formatiereKommunaldaten(anzeigeText(grunddaten.gemeinden.find((g) => g.ags === ags)!));
 
   const flensburg = prompt("01001000");
   assert.match(flensburg, /Strukturdaten \(Wegweiser Kommune, Landeswerte zum Vergleich\):/);
   assert.match(flensburg, /- Demografietyp \d+ der Bertelsmann Stiftung: /);
-  assert.match(flensburg, /- Medianalter der Bevölkerung: \d+(,\d)? Jahre \(20\d\d; Schleswig-Holstein: \d+(,\d)? Jahre\)/);
+  assert.match(flensburg, /- Medianalter der Bevölkerung: \d+(,\d)? Jahre \(20\d\d; Schleswig-Holstein: \d+(,\d)? Jahre; damit (höher als|niedriger als|etwa so hoch wie) der Landeswert\)/);
   assert.match(flensburg, /- Vorausberechnung bis 2040: Bevölkerung [+−±]/);
   assert.match(flensburg, /- Steuereinnahmen pro Kopf/);
   assert.match(flensburg, /Bertelsmann Stiftung, Wegweiser Kommune, abgerufen am/);

@@ -3,18 +3,23 @@ import { leseBetreiber, rechtstexte } from "@/lib/inhalte";
 
 const linkStil = { color: "#64d2b4", textDecoration: "none" } as const;
 
+/** Web links open in a new tab; mail links open the mail program. */
+const neuerTab = (url: string) => (url.startsWith("https://") ? { target: "_blank", rel: "noopener noreferrer" } : {});
+
 /**
- * Footer with the operator's lines from betreiber.json and links to the privacy policy and
- * terms when their files exist. Renders nothing when there is neither. Server component.
+ * Footer with the operator's lines and links from betreiber.json, then links to the privacy
+ * policy and terms when their files exist. Renders nothing when there is none of these.
+ * Server component.
  */
 export function Fusszeile() {
-  const { fusszeile } = leseBetreiber();
+  const { fusszeile, fusszeilenLinks } = leseBetreiber();
   const texte = rechtstexte();
   const rechtliches = [
     texte.datenschutz && { href: "/datenschutz", text: "Datenschutz" },
     texte.nutzungsbedingungen && { href: "/nutzungsbedingungen", text: "Nutzungsbedingungen" },
   ].filter((eintrag) => !!eintrag);
-  if (fusszeile.length === 0 && rechtliches.length === 0) return null;
+  const hatLinks = fusszeilenLinks.length + rechtliches.length > 0;
+  if (fusszeile.length === 0 && !hatLinks) return null;
   return (
     <footer style={{
       padding: "32px",
@@ -26,18 +31,17 @@ export function Fusszeile() {
           {text}
           {link && " "}
           {link && (
-            <a
-              href={link.url}
-              {...(link.url.startsWith("https://") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              style={linkStil}
-            >
+            <a href={link.url} {...neuerTab(link.url)} style={linkStil}>
               {link.text}
             </a>
           )}
         </p>
       ))}
-      {rechtliches.length > 0 && (
-        <nav aria-label="Rechtliches" style={{ fontSize: "13px", margin: fusszeile.length > 0 ? "12px 0 0" : 0, display: "flex", justifyContent: "center", gap: "20px", flexWrap: "wrap" }}>
+      {hatLinks && (
+        <nav aria-label="Weitere Links" style={{ fontSize: "13px", margin: fusszeile.length > 0 ? "12px 0 0" : 0, display: "flex", justifyContent: "center", gap: "20px", flexWrap: "wrap" }}>
+          {fusszeilenLinks.map(({ text, url }, i) => (
+            <a key={`link-${i}`} href={url} {...neuerTab(url)} className="btn-text" style={linkStil}>{text}</a>
+          ))}
           {rechtliches.map(({ href, text }) => (
             <Link key={href} href={href} className="btn-text" style={linkStil}>{text}</Link>
           ))}

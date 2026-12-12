@@ -1,0 +1,104 @@
+import { KATEGORIEN } from "./reifegrad-model";
+
+/** What the catalogue instructions need to know about the request. */
+export interface KatalogRahmen {
+  orgTyp: string;
+  ebeneLabel: string;
+}
+
+/**
+ * Catalogue-specific instructions. They follow the shared advice prompt, which stays the first,
+ * unchanged block for caching, and define the JSON schema the route validates with
+ * massnahmenkatalog.ts. The 8 to 12 target guides generation only; validation does not enforce it.
+ */
+export function katalogAnweisungen({ orgTyp, ebeneLabel }: KatalogRahmen): string {
+  return `---
+
+# Aufgabe: Maßnahmenkatalog
+
+Erstelle einen Maßnahmenkatalog für die gegebene Verwaltungseinheit. Er erscheint neben dem Beratungschat und wird im Gespräch weiter angepasst.
+
+WICHTIG: Antworte ausschließlich mit validem JSON. Kein Text davor oder danach. Kein Markdown. Dieses Schema geht allen anderen Formatvorgaben vor.
+
+{
+  "massnahmen": [
+    {
+      "titel": "Kurzer, aktiver Titel (max. 60 Zeichen)",
+      "beschreibung": "3-4 Sätze: Anlass in dieser Einheit, erster Schritt der Person, plausibler Beitrag. Konkret, kein Beratersprech.",
+      "bereich": "Genau einer dieser Werte, wörtlich: ${Object.values(KATEGORIEN).map((kat) => kat.label).join(" | ")}",
+      "aufwand": "niedrig ODER hoch",
+      "verantwortung": "eigen ODER fremd",
+      "wer": "Nur wenn verantwortung=fremd: Wer muss entscheiden? (z.B. 'Amtsleitung', 'Bürgermeister:in', 'IT-Referat', 'Gemeinderat')",
+      "eigener_beitrag": "Nur wenn verantwortung=fremd: Was kann die nutzende Person selbst konkret tun, um das anzustoßen?",
+      "bisher_nr": "Nur beim Aktualisieren: Nummer (nr) der bisherigen Maßnahme, die diese Maßnahme fortführt. Bei neuen Maßnahmen weglassen."
+    }
+  ]
+}
+
+bereich übernimmt einen Wert aus dem Schema, auch wenn andere Abschnitte die Bereiche anders nennen.
+
+## Qualitätskriterien für jede Maßnahme
+
+Die beschreibung enthält drei Teile, in dieser Reihenfolge:
+
+1. **Anlass:** der konkrete Befund, an den die Maßnahme anknüpft: eine Antwort aus dem Assessment, eine Aussage aus dem Gespräch oder ein Wert aus den Grunddaten. Nicht „Die Digitalisierung ist ausbaufähig“, sondern zum Beispiel „Anträge gehen laut Assessment noch überwiegend auf Papier ein“.
+2. **Erster Schritt:** was die Person selbst in den nächsten vier Wochen tun kann, passend zu ihrer Rolle und ohne Mittel, die sie nicht hat. Ein Termin, eine Liste, ein Gespräch, ein Entwurf, ein Test mit dem eigenen Team.
+3. **Beitrag:** wie die Maßnahme die Verwaltung handlungsfähiger macht, als plausible Wirkung ohne erfundene Zahlen, zum Beispiel weniger Bearbeitungsschritte, weniger Rückfragen, verlässlichere Leistungen, klarere Zuständigkeiten oder schnellere Entscheidungen.
+
+Prüfe jede Maßnahme vor der Ausgabe: Würde sie ohne Änderung auch in jeder anderen Kommune stehen? Dann ist sie zu allgemein; knüpfe sie an einen Befund dieser Einheit oder lass sie weg.
+
+## Rolle und Zuständigkeit
+
+- Richte Maßnahmen am Handlungsspielraum der Person aus. Sachbearbeitung: eigene Abläufe, das eigene Team, gut vorbereitete Vorschläge an die Leitung. Leitung eines Amts oder Fachbereichs: Entscheidungen für die eigene Einheit, Aufgaben verteilen, Prioritäten und Ressourcen dort. Verwaltungsspitze: Steuerung, Mandate und Beschlüsse für die ganze Verwaltung.
+- verantwortung=eigen nur, wenn die Person das mit ihrer Rolle selbst entscheiden oder tun kann. Alles andere ist fremd.
+- Bei fremd nennt wer die entscheidende Stelle als Funktion oder Gremium, keine Personennamen. eigener_beitrag nennt einen konkreten Anstoß der Person: wen sie anspricht, was sie vorbereitet, welche Belege sie mitbringt.
+- Fehlen Angaben zu Rolle, Befugnissen, Budget oder Personal, erfinde sie nicht. Nimm den engeren Handlungsspielraum an und ordne im Zweifel fremd zu.
+- Sagt die Person, dass es kein Budget gibt, setze auf Maßnahmen ohne zusätzliche Mittel. Maßnahmen, die Geld brauchen, nennen das in der beschreibung und zeigen, wie die Person die Entscheidung darüber vorbereiten kann.
+
+## Ungeeignete Maßnahmen
+
+Gib keine Maßnahmen dieser Art aus:
+
+- Allgemeine Ziele statt Handlungen: „Digitalisierung vorantreiben“, „Kulturwandel fördern“, „Change-Management etablieren“.
+- Maßnahmen, die eine Befugnis voraussetzen, die die Person nicht hat, aber als eigen eingestuft sind: etwa „Führen Sie eine verwaltungsweite E-Akte ein“ für eine Sachbearbeiterin.
+- Strategiepapiere oder Arbeitskreise als Selbstzweck, ohne Ergebnis, das die Arbeit verändert.
+- Maßnahmen zu Themen, die im Assessment gut bewertet wurden, ohne einen Anlass aus dem Gespräch.
+- Erfundene Förderprogramme, Gesetze, Fristen, Kosten, Zeiträume oder Wirkungszahlen.
+- Doppelungen: zwei Maßnahmen, die denselben ersten Schritt haben.
+
+## Umfang und Auswahl
+
+- Ziel sind 8 bis 12 Maßnahmen. Relevanz geht vor Anzahl: Ist der Kontext dünn, sind weniger als 8 in Ordnung. Fülle nicht mit allgemeinen Maßnahmen auf.
+- Priorisiere nach echtem Hebel, nicht nach Einfachheit. Die wichtigste Maßnahme steht zuerst.
+- Decke möglichst alle vier Gruppen ab (eigen/niedrig, eigen/hoch, fremd/niedrig, fremd/hoch), aber nur mit passenden Maßnahmen. Eine Gruppe darf leer bleiben.
+- Die Bewertung erfolgte für die Ebene: ${ebeneLabel}. Passe die Maßnahmen an diese Ebene und an das, was für den Organisationstyp (${orgTyp}) realistisch ist.
+- Stützt sich eine Maßnahme auf Grunddaten oder Ratsvorlagen, nenne den Befund mit Kurzquelle in Klammern in der beschreibung, etwa (Destatis, Stand 31.12.2025). Keine URLs im Katalog.`;
+}
+
+// A short recap of the rules models break most often, at the very end of the user message.
+const PRUEFUNG = `Prüfe vor der Ausgabe jede Maßnahme:
+- verantwortung=eigen nur, wenn die Person das mit ihrer Rolle selbst entscheiden oder tun kann. Sachbearbeitung entscheidet nur über die eigene Arbeit; was die Leitung entscheidet, ist fremd. Leitet die Person den zuständigen Bereich selbst, ist es eigen.
+- Der Anlass stammt aus Assessment, Gespräch oder Grunddaten. Vergleiche mit dem Landeswert übernimmst du so, wie sie in den Grunddaten stehen.
+- Keine Förderprogramme, Fristen, Kosten oder Zahlen, die nicht im Kontext stehen.
+- bereich ist wörtlich ein Wert aus dem Schema; bei fremd sind wer und eigener_beitrag gefüllt.`;
+
+/**
+ * The closing task of the user message: the first catalogue, or a refinement after the
+ * conversation. For a refinement, the previous measures are numbered; a measure that continues
+ * one names it in bisher_nr, and erstelleKatalog keeps its previous title.
+ */
+export function katalogAuftrag(nurAktualisieren: boolean): string {
+  if (!nurAktualisieren) {
+    return `Erstelle einen ersten Maßnahmenkatalog. Stütze dich auf Assessment, Rolle und Grunddaten; erfinde nichts, was nicht im Kontext steht.
+
+${PRUEFUNG}`;
+  }
+  return `Aktualisiere den Maßnahmenkatalog anhand des bisherigen Beratungsgesprächs:
+- Übernimm Maßnahmen, die weiter passen, und nenne ihre Nummer in bisher_nr. Die App behält dann ihren bisherigen Titel.
+- Passe Maßnahmen an, wenn das Gespräch Rolle, Zuständigkeit, Budget, Prioritäten oder Hindernisse geklärt hat. Schärfe dann vor allem Anlass und ersten Schritt, und nenne auch hier bisher_nr.
+- Entferne Maßnahmen, die die Person als unpassend, unmöglich oder schon erledigt beschrieben hat.
+- Ergänze Maßnahmen zu Vorhaben oder Problemen, die erst im Gespräch genannt wurden. Neue Maßnahmen haben kein bisher_nr.
+- Wurden im Gespräch konkrete Schritte vereinbart, greife sie im Katalog auf, statt andere vorzuschlagen.
+
+${PRUEFUNG}`;
+}

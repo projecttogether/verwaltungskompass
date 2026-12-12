@@ -25,6 +25,8 @@ test("saved state is validated with the canonical answer and catalogue rules", (
   const gelesen = leseBewertungStand(JSON.parse(JSON.stringify(stand)));
   assert.deepEqual(gelesen.nachrichten.map((n) => n.content), ["Frage", "Antwort"], "error notices are not saved");
   assert.equal(gelesen.katalog?.massnahmen.length, 1);
+  const unterbrochen = leseBewertungStand({ ...stand, nachrichten: [{ role: "user", content: "Frage" }, { role: "assistant", content: "Halbe Antw", unvollstaendig: true }] });
+  assert.deepEqual(unterbrochen.nachrichten[1], { role: "assistant", content: "Halbe Antw", unvollstaendig: true }, "an incomplete reply can still be continued after a reload");
 
   for (const ungueltig of [
     { ...stand, antworten: { f1: 5 } },

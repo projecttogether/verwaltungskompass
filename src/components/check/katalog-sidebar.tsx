@@ -94,7 +94,7 @@ function KatalogInhalt({ katalog, loading, katalogRevision, onAktualisieren, cha
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       {/* Katalog-Header */}
       <div style={{ padding: "16px 20px 12px", borderBottom: "1px solid #f3f4f6", flexShrink: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "8px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
           <div>
             <p style={{ fontSize: "13px", fontWeight: 700, color: "#00125A", margin: 0 }}>Maßnahmenkatalog</p>
             <p style={{ fontSize: "11px", color: "rgba(0,18,90,0.38)", margin: 0 }}>{katalog.massnahmen.length} Maßnahmen</p>
@@ -108,12 +108,12 @@ function KatalogInhalt({ katalog, loading, katalogRevision, onAktualisieren, cha
                 Wird aktualisiert…
               </span>
             ) : chatHasMessages && (
-              <button onClick={onAktualisieren} className="katalog-btn-ghost" style={{ fontSize: "11px", padding: "4px 10px", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "6px", background: "#fff", cursor: "pointer", color: "#00875A" }}>
+              <button onClick={onAktualisieren} className="katalog-btn-ghost" style={{ fontSize: "11px", padding: "4px 10px", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "6px", background: "#fff", cursor: "pointer", color: "#00875A", whiteSpace: "nowrap" }}>
                 ↺ Aktualisieren
               </button>
             )}
             {onExportieren && (
-              <button disabled={exportLaed || loading} onClick={onExportieren} className="katalog-btn-ghost" style={{ fontSize: "11px", padding: "4px 10px", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "6px", background: "#fff", cursor: (exportLaed || loading) ? "wait" : "pointer", color: "#00875A", opacity: (exportLaed || loading) ? 0.6 : 1 }}>
+              <button disabled={exportLaed || loading} onClick={onExportieren} className="katalog-btn-ghost" style={{ fontSize: "11px", padding: "4px 10px", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "6px", background: "#fff", cursor: (exportLaed || loading) ? "wait" : "pointer", color: "#00875A", opacity: (exportLaed || loading) ? 0.6 : 1, whiteSpace: "nowrap" }}>
                 {exportLaed ? "Erstelle PDF…" : "↓ Exportieren"}
               </button>
             )}

@@ -39,6 +39,16 @@ export interface KiNutzung {
   ende: string | null;
 }
 
+/** How a reply ended: in full, or cut off before its end. A call that does not finish throws instead. */
+export type KiEnde = "vollstaendig" | "abgeschnitten";
+
+/**
+ * Stop reasons of a reply that is not finished: the output limit (Anthropic `max_tokens`, OpenAI
+ * `max_output_tokens`, Mistral `length`), the context window, and a web search still paused
+ * after the last resumption.
+ */
+const ABGESCHNITTEN = new Set(["max_tokens", "max_output_tokens", "length", "model_context_window_exceeded", "pause_turn"]);
+
 /** OpenAI routes requests with the same key and prefix to the same cache. */
 const OPENAI_CACHE_SCHLUESSEL = "verwaltungskompass-beratung";
 
@@ -92,7 +102,8 @@ async function* anthropicText(ki: KiEinstellungen, auftrag: KiAuftrag, nutzung: 
     verlauf = [...verlauf, { role: "assistant", content: antwort.content }];
   }
   // Follow-up questions end with answer options; there the sources stay as links in the text.
-  if (auftrag.websuche && !text.includes("RÜCKFRAGE:")) {
+  // A cut-off reply gets no list either, so its continuation can follow its last word.
+  if (auftrag.websuche && !text.includes("RÜCKFRAGE:") && !ABGESCHNITTEN.has(nutzung.ende ?? "")) {
     const anhang = quellenAnhang(text, zitate);
     if (anhang) yield anhang;
   }
@@ -184,8 +195,11 @@ async function* mistralText(ki: KiEinstellungen, auftrag: KiAuftrag, nutzung: Ki
 
 const ANBIETER = { anthropic: anthropicText, openai: openaiText, mistral: mistralText };
 
-/** Streams the answer text and logs token usage when the call ends, also after an abort. */
-export async function* streameKiText(ki: KiEinstellungen, auftrag: KiAuftrag): AsyncGenerator<string> {
+/**
+ * Streams the answer text, returns how it ended, and logs token usage when the call ends,
+ * also after an abort.
+ */
+export async function* streameKiText(ki: KiEinstellungen, auftrag: KiAuftrag): AsyncGenerator<string, KiEnde> {
   const start = Date.now();
   const nutzung: KiNutzung = { eingabeGesamt: null, cacheGelesen: null, cacheGeschrieben: null, ausgabe: null, ende: null };
   try {
@@ -194,6 +208,7 @@ export async function* streameKiText(ki: KiEinstellungen, auftrag: KiAuftrag): A
     nutzung.ende ??= auftrag.signal.aborted ? "abgebrochen" : "fehler";
     console.info(`KI-Nutzung ${JSON.stringify({ route: auftrag.route, anbieter: ki.anbieter, modell: ki.modell, ...nutzung, dauerMs: Date.now() - start })}`);
   }
+  return ABGESCHNITTEN.has(nutzung.ende) ? "abgeschnitten" : "vollstaendig";
 }
 
 export async function erzeugeKiText(ki: KiEinstellungen, auftrag: KiAuftrag): Promise<string> {

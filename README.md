@@ -105,6 +105,10 @@ configure keys only at runtime. Every passing push to `main` publishes the image
 docker run --rm --init --publish 127.0.0.1:3000:3000 ghcr.io/projecttogether/verwaltungskompass:main
 ```
 
+Each [release](docs/deployment.md#releases) `vX.Y.Z` also publishes its
+commit's image as `X.Y.Z`; pin a release in production and use `main` for
+tests.
+
 Use your own content with a small image on top or with mounted folders; see
 [operator content](docs/content.md). The [deployment guide](docs/deployment.md)
 covers settings, health checks, and session behavior during updates.

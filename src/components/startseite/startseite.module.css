@@ -120,6 +120,14 @@
   grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
 }
 
+/* At most --spalten columns; narrower screens still drop to fewer. */
+.rasterKarten {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(max(min(230px, 100%), calc((100% - (var(--spalten) - 1) * 20px) / var(--spalten))), 1fr)
+  );
+}
+
 .paar {
   gap: 48px 40px;
 }

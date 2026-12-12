@@ -58,7 +58,30 @@ test("chat offers web search, resumes a paused search and lists cited sources", 
   assert.equal((fortsetzung.content as { type: string }[])[0].type, "server_tool_use");
 
   assert.ok(text.startsWith("Der Rat hat 2026 eine Digitalisierungsstrategie beschlossen."));
-  assert.match(text, /\n\nQuellen:\n- \[Ratsinformation Flensburg\]\(https:\/\/www\.flensburg\.de\/rat\)$/);
+  assert.match(text, /\n\nQuellen:\n- \[Ratsinformation Flensburg\]\(https:\/\/www\.flensburg\.de\/rat\)\0vollstaendig$/, "the sources close the reply, before its end status");
+});
+
+test("a reply still paused by the search after the last resumption reaches the browser as cut off", async (t) => {
+  let anfragen = 0;
+  const server = createServer(async (req, res) => {
+    for await (const _ of req) void _;
+    anfragen++;
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    res.end(FORTGESETZT.replace('"end_turn"', '"pause_turn"'));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(async () => {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  setzeEnv(t, { ANTHROPIC_BASE_URL: `http://127.0.0.1:${address.port}`, ANTHROPIC_API_KEY: "websuche-test-only", AI_PROVIDER: "anthropic", AI_MODEL: "test-modell", AI_EFFORT: undefined });
+  t.mock.method(console, "info", () => {});
+
+  const body = { ...kontext, assessment: { antworten: kontext.antworten }, messages: [{ role: "user", content: "Gibt es bei uns einen Ratsbeschluss?" }] };
+  const text = await (await chat(new NextRequest("http://localhost/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }))).text();
+  assert.equal(anfragen, 3, "the reply is resumed twice");
+  assert.match(text, /beschlossen\.\0abgeschnitten$/, "no source list follows a reply that is not finished");
 });
 
 test("source list skips links already in the text", () => {

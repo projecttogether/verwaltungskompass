@@ -25,11 +25,13 @@ const betreiberSchema = z.strictObject({
   name: z.string().trim().min(1).max(60),
   /** Footer lines on the start page. */
   fusszeile: z.array(z.strictObject({ text: z.string().trim().min(1).max(300), link: link.optional() })).max(6).default([]),
+  /** Footer links on the start page, before the links to the privacy policy and terms. */
+  fusszeilenLinks: z.array(link).max(4).default([]),
 });
 
 export type Betreiber = z.output<typeof betreiberSchema>;
 
-const STANDARD: Betreiber = { name: "VerwaltungsKompass", fusszeile: [] };
+const STANDARD: Betreiber = { name: "VerwaltungsKompass", fusszeile: [], fusszeilenLinks: [] };
 
 /** KOMPASS_INHALTE_DIR, or inhalte/ in the working directory. */
 export function inhalteOrdner(): string {

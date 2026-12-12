@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createBeratung, einleitung, type BeratungTransport, type BeratungKontext, type Nachricht } from "../src/lib/beratung";
+import { createBeratung, einleitung, fortsetzbareAntwort, sichtbarerText, type BeratungTransport, type BeratungKontext, type ChatAntwort, type Nachricht } from "../src/lib/beratung";
 import { deferred, katalog, kontext, settle } from "./fixtures";
+import { MAX_KI_NACHRICHT_ZEICHEN, waehleKiVerlauf } from "../src/lib/ki-verlauf";
+
+/** A reply the provider finished. */
+const fertig = (text: string): ChatAntwort => ({ text, vollstaendig: true });
 
 function setup(overrides: Partial<BeratungTransport> = {}, enabled = true) {
-  const transport: BeratungTransport = { erklaerung: async () => "Einschätzung", chat: async () => "Antwort", katalog: async () => katalog(), ...overrides };
+  const transport: BeratungTransport = { erklaerung: async () => "Einschätzung", chat: async () => fertig("Antwort"), katalog: async () => katalog(), ...overrides };
   const beratung = createBeratung(transport);
   beratung.setKontext(kontext, enabled);
   return beratung;
@@ -13,7 +17,7 @@ function setup(overrides: Partial<BeratungTransport> = {}, enabled = true) {
 test("automatic refresh includes the question and the committed assistant reply", async () => {
   let history: Nachricht[] = [];
   const beratung = setup({
-    chat: async () => "Neue Antwort [KATALOG_AKTUALISIEREN] [KATALOG_AKTUALISIEREN]",
+    chat: async () => fertig("Neue Antwort [KATALOG_AKTUALISIEREN] [KATALOG_AKTUALISIEREN]"),
     katalog: async (_, messages) => { history = messages; return katalog(); },
   });
   await beratung.sendMessage("Neue Frage");
@@ -27,7 +31,7 @@ test("starting requests the first catalogue alongside the introduction and refre
   let chats = 0;
   const histories: Nachricht[][] = [];
   const beratung = setup({
-    chat: () => { chats++; return reply.promise; },
+    chat: () => { chats++; return reply.promise.then(fertig); },
     katalog: async (_, history) => { histories.push(history); return katalog(); },
   });
   beratung.start();
@@ -43,6 +47,26 @@ test("starting requests the first catalogue alongside the introduction and refre
   assert.match(histories[1][0].content, /Amtsleitung im Bereich Personal/);
   beratung.start();
   assert.equal(chats, 1);
+});
+
+test("without a marker, every second complete advice reply refreshes the catalogue; follow-up questions do not count", async () => {
+  let kataloge = 0;
+  const antworten = [
+    fertig("Erste Antwort"),
+    fertig("RÜCKFRAGE: Welche Rolle?\nOPTION_A: Leitung\nOPTION_B: Mitarbeitende"),
+    fertig("Zweite Antwort"),
+    fertig("Dritte Antwort [KATALOG_AKTUALISIEREN]"),
+    fertig("Vierte Antwort"),
+    fertig("Fünfte Antwort"),
+  ];
+  const beratung = setup({ chat: async () => antworten.shift()!, katalog: async () => { kataloge++; return katalog(); } });
+  const verlauf: number[] = [];
+  for (const frage of ["Eins", "Zwei", "Leitung", "Vier", "Fünf", "Sechs"]) {
+    await beratung.sendMessage(frage);
+    await settle();
+    verlauf.push(kataloge);
+  }
+  assert.deepEqual(verlauf, [0, 0, 1, 2, 2, 3], "a refresh by marker starts the count again");
 });
 
 test("newer catalogue request wins even when an aborted adapter resolves late", async () => {
@@ -72,7 +96,7 @@ test("a new message invalidates a catalogue being built from an older conversati
   let chats = 0;
   let calls = 0;
   const histories: Nachricht[][] = [];
-  const beratung = setup({ chat: () => ++chats === 1 ? Promise.resolve("Erste Antwort") : reply.promise, katalog: (_, history) => {
+  const beratung = setup({ chat: () => ++chats === 1 ? Promise.resolve(fertig("Erste Antwort")) : reply.promise.then(fertig), katalog: (_, history) => {
     histories.push(history);
     return ++calls === 1 ? older.promise : Promise.resolve(katalog("Aktuell"));
   } });
@@ -95,7 +119,7 @@ test("changed answers invalidate replies, explanations and catalogues from the o
   const signals: AbortSignal[] = [];
   const beratung = setup({
     erklaerung: (ctx, _, signal) => { signals.push(signal); return ctx.antworten.f1 === 4 ? explanation.promise : Promise.resolve("Neu"); },
-    chat: (_, __, signal) => { signals.push(signal); return reply.promise; },
+    chat: (_, __, signal) => { signals.push(signal); return reply.promise.then(fertig); },
     katalog: (_, __, signal) => { signals.push(signal); return oldCatalog.promise; },
   });
   const refresh = beratung.refreshKatalog();
@@ -134,7 +158,7 @@ test("failed refresh preserves the accepted catalogue and does not announce succ
 
 test("Rückfrage interpretation owns choices and suppresses automatic refresh", async () => {
   let calls = 0;
-  const beratung = setup({ chat: async () => "RÜCKFRAGE: Welche Rolle?\nOPTION_A: Leitung\nOPTION_B: Mitarbeitende\n[KATALOG_AKTUALISIEREN]", katalog: async () => { calls++; return katalog(); } });
+  const beratung = setup({ chat: async () => fertig("RÜCKFRAGE: Welche Rolle?\nOPTION_A: Leitung\nOPTION_B: Mitarbeitende\n[KATALOG_AKTUALISIEREN]"), katalog: async () => { calls++; return katalog(); } });
   await beratung.sendMessage("Hilfe");
   assert.deepEqual(beratung.getSnapshot().messages[1].rueckfrage, { frage: "Welche Rolle?", optionen: ["Leitung", "Mitarbeitende"] });
   assert.equal(calls, 0);
@@ -144,7 +168,7 @@ test("Rückfrage interpretation owns choices and suppresses automatic refresh", 
 test("a streaming reply shows no protocol lines, markers or half-received tokens", async () => {
   const reply = deferred<string>();
   let sende!: (partial: string) => void;
-  const beratung = setup({ chat: (_, __, ___, onChunk) => { sende = onChunk; return reply.promise; } });
+  const beratung = setup({ chat: (_, __, ___, onChunk) => { sende = onChunk; return reply.promise.then(fertig); } });
   const gesendet = beratung.sendMessage("Hilfe");
   const sichtbar = (partial: string) => { sende(partial); return beratung.getSnapshot().streamContent; };
   assert.equal(sichtbar("Guter Punkt."), "Guter Punkt.");
@@ -181,7 +205,7 @@ test("duplicate sends are blocked and error messages are not sent back to the mo
   const histories: Nachricht[][] = [];
   const beratung = setup({ chat: (_, messages) => {
     histories.push(messages);
-    return histories.length === 1 ? failure.promise : Promise.resolve("Antwort");
+    return histories.length === 1 ? failure.promise.then(fertig) : Promise.resolve(fertig("Antwort"));
   } });
   const first = beratung.sendMessage("Erste Frage");
   await beratung.sendMessage("Doppelter Klick");
@@ -193,9 +217,27 @@ test("duplicate sends are blocked and error messages are not sent back to the mo
   assert.deepEqual(histories[1].map((m) => m.content), ["Erste Frage", "Zweite Frage"]);
 });
 
+async function einstieg(werte: Partial<BeratungKontext>) {
+  const gesendet: Nachricht[][] = [];
+  const beratung = createBeratung({ erklaerung: async () => "Einschätzung", chat: async (_, messages) => { gesendet.push(messages); return fertig("Antwort"); }, katalog: async () => katalog() });
+  beratung.setKontext({ ...kontext, ...werte }, true);
+  beratung.start();
+  await settle();
+  return gesendet[0][0].content;
+}
+
+test("the introduction names the municipality without a fixed article and invents no role", async () => {
+  for (const orgName of ["Flensburg, Stadt", "Averlak", "Landkreis Harburg"]) {
+    assert.equal(await einstieg({ orgName }), `Ich bin Amtsleitung im Bereich Personal. Meine Kommune: ${orgName}. Ich bewerte die Ebene: Gesamtverwaltung. Ich möchte jetzt mit der Beratung starten.`);
+  }
+  assert.equal(await einstieg({ positionFachbereich: "" }), "Ich bin Amtsleitung. Meine Kommune: Testkommune. Ich bewerte die Ebene: Gesamtverwaltung. Ich möchte jetzt mit der Beratung starten.");
+  assert.equal(await einstieg({ funktion: " " }), "Ich arbeite im Bereich Personal. Meine Kommune: Testkommune. Ich bewerte die Ebene: Gesamtverwaltung. Ich möchte jetzt mit der Beratung starten.");
+  assert.equal(await einstieg({ funktion: "", positionFachbereich: "" }), "Meine Kommune: Testkommune. Ich bewerte die Ebene: Gesamtverwaltung. Ich möchte jetzt mit der Beratung starten.");
+});
+
 test("restoring sends no second introduction, but an assessment restored before advice can start it", async () => {
   let chats = 0;
-  const transport: BeratungTransport = { erklaerung: async () => "Einschätzung", chat: async () => { chats++; return "Antwort"; }, katalog: async () => katalog() };
+  const transport: BeratungTransport = { erklaerung: async () => "Einschätzung", chat: async () => { chats++; return fertig("Antwort"); }, katalog: async () => katalog() };
   const mitVerlauf = createBeratung(transport);
   mitVerlauf.restoreKontext(kontext, [{ role: "user", content: "Frage" }, { role: "assistant", content: "Antwort" }], katalog(), true);
   mitVerlauf.start();
@@ -215,7 +257,7 @@ test("a restored conversation resumes a missing catalogue only when AI is enable
   const messages: Nachricht[] = [{ role: "user", content: "Frage" }, { role: "assistant", content: "Antwort" }];
   const b = createBeratung({
     erklaerung: async () => "Einschätzung",
-    chat: async () => { chats++; return "Einstieg"; },
+    chat: async () => { chats++; return fertig("Einstieg"); },
     katalog: async (_, history) => { histories.push(history); return katalog(); },
   });
   b.restoreKontext(kontext, messages, null, false);
@@ -233,7 +275,7 @@ test("updated evidence preserves conversation, refreshes stale output, and ignor
   const seen: BeratungKontext[] = [];
   let calls = 0;
   const beratung = setup({
-    chat: (ctx) => { seen.push(ctx); return ++calls === 1 ? Promise.resolve("Einstieg") : calls === 2 ? oldReply.promise : Promise.resolve("Aktuelle Antwort"); },
+    chat: (ctx) => { seen.push(ctx); return ++calls === 1 ? Promise.resolve(fertig("Einstieg")) : calls === 2 ? oldReply.promise.then(fertig) : Promise.resolve(fertig("Aktuelle Antwort")); },
     katalog: async (ctx) => { seen.push(ctx); return katalog(`Antwort ${ctx.antworten.f1}`); },
   });
   beratung.start(); await settle();
@@ -260,7 +302,7 @@ test("returning after cancellation resumes missing output without a second intro
   let chats = 0;
   let kataloge = 0;
   const first = deferred<unknown>();
-  const b = setup({ chat: async () => { chats++; return "Einstieg"; }, katalog: async () => ++kataloge === 1 ? first.promise : katalog() });
+  const b = setup({ chat: async () => { chats++; return fertig("Einstieg"); }, katalog: async () => ++kataloge === 1 ? first.promise : katalog() });
   b.start(); await settle();
   b.cancel();
   b.aktualisiereKontext(kontext, true); b.start();
@@ -278,7 +320,7 @@ test("returning after a cancelled introduction resumes its reply without duplica
   const b = setup({ chat: (ctx, messages) => {
     contexts.push(ctx);
     histories.push(messages);
-    return histories.length === 1 ? oldReply.promise : newReply.promise;
+    return (histories.length === 1 ? oldReply.promise : newReply.promise).then(fertig);
   } });
   b.start(); await settle();
   const introduction = b.getSnapshot().messages[0];
@@ -304,11 +346,260 @@ test("restored unanswered turns resume their existing history", async () => {
     const b = createBeratung({
       erklaerung: async () => "Einschätzung",
       katalog: async () => katalog(),
-      chat: async (_, history) => { histories.push(history); return "Fortgesetzt"; },
+      chat: async (_, history) => { histories.push(history); return fertig("Fortgesetzt"); },
     });
     b.restoreKontext(kontext, messages, katalog(), true);
     b.start(); await settle();
     assert.deepEqual(histories, [messages]);
     assert.deepEqual(b.getSnapshot().messages, [...messages, { role: "assistant", content: "Fortgesetzt" }]);
   }
+});
+
+const halb = (text: string): ChatAntwort => ({ text, vollstaendig: false });
+
+test("an incomplete reply is kept and marked, and continuing appends to the same reply", async () => {
+  const antworten: ChatAntwort[] = [halb("Das braucht politische Rückendeckung und ei"), fertig(" ein klares Mandat.")];
+  const histories: Nachricht[][] = [];
+  let sende!: (partial: string) => void;
+  const fortsetzung = deferred<void>();
+  const beratung = setup({ chat: async (_, history, __, onChunk) => {
+    histories.push(history);
+    if (histories.length === 2) { sende = onChunk; await fortsetzung.promise; }
+    return antworten.shift()!;
+  } });
+  await beratung.sendMessage("Was brauche ich?");
+  const [frage, teil] = beratung.getSnapshot().messages;
+  assert.deepEqual(teil, { role: "assistant", content: "Das braucht politische Rückendeckung und ei", unvollstaendig: true });
+
+  const fortgesetzt = beratung.fortsetzen();
+  assert.equal(beratung.getSnapshot().chatLaed, true);
+  assert.equal(beratung.getSnapshot().messages.length, 2, "the incomplete reply stays while it is continued");
+  const [, , anweisung] = histories[1];
+  assert.deepEqual(histories[1].slice(0, 2), [frage, { role: "assistant", content: "Das braucht politische Rückendeckung und" }], "the model continues after the last complete word");
+  assert.equal(anweisung.role, "user");
+  assert.match(anweisung.content, /unterbrochen.*fort/);
+  sende(" ein klares");
+  assert.equal(beratung.getSnapshot().streamContent, "Das braucht politische Rückendeckung und ein klares", "the stream shows the whole reply");
+  fortsetzung.resolve();
+  await fortgesetzt;
+  assert.deepEqual(beratung.getSnapshot().messages, [frage, { role: "assistant", content: "Das braucht politische Rückendeckung und ein klares Mandat." }], "one complete reply, without the continuation request");
+  await beratung.fortsetzen();
+  assert.equal(histories.length, 2, "a complete reply is not continued");
+});
+
+test("a continued reply stays within the message limit, and a reply at the limit is not continued", async () => {
+  const woerter = (n: number) => "Wort ".repeat(n);
+  const antworten: ChatAntwort[] = [halb(woerter(3_000) + "hal"), fertig(woerter(2_000) + "Ende.")];
+  const histories: Nachricht[][] = [];
+  const beratung = setup({ chat: async (_, history) => { histories.push(history); return antworten.shift() ?? fertig("Weiter"); } });
+  await beratung.sendMessage("Bitte ausführlich");
+  assert.equal(fortsetzbareAntwort(beratung.getSnapshot().messages), 1);
+  await beratung.fortsetzen();
+  const antwort = beratung.getSnapshot().messages[1];
+  assert.ok(antwort.content.length <= MAX_KI_NACHRICHT_ZEICHEN, `${antwort.content.length} characters`);
+  assert.equal(antwort.unvollstaendig, true, "the cut text is marked even though the provider finished");
+  assert.match(antwort.content, /Wort$/, "cut after a whole word");
+  assert.equal(fortsetzbareAntwort(beratung.getSnapshot().messages), -1, "too little room is left to continue");
+  await beratung.fortsetzen();
+  assert.equal(histories.length, 2);
+  assert.doesNotThrow(() => waehleKiVerlauf(beratung.getSnapshot().messages), "later requests still accept the conversation");
+  await beratung.sendMessage("Danke");
+  assert.equal(beratung.getSnapshot().messages.at(-1)?.content, "Weiter");
+});
+
+test("an incomplete reply refreshes no catalogue; postponed and requested refreshes wait for the complete reply", async () => {
+  const laufend = deferred<unknown>();
+  let kataloge = 0;
+  const antworten: ChatAntwort[] = [fertig("Erste Antwort"), halb("Das braucht ein klares Mandat. [KATALOG_AKTUALISIEREN]"), halb("Und"), fertig("Zuerst die Leitung gewinnen.")];
+  const beratung = setup({
+    chat: async () => antworten.shift()!,
+    katalog: () => ++kataloge === 1 ? laufend.promise : Promise.resolve(katalog("Neu")),
+  });
+  await beratung.sendMessage("Erste Frage");
+  const alt = beratung.refreshKatalog();
+  await beratung.sendMessage("Zweite Frage");
+  laufend.resolve(katalog("Alt"));
+  await alt; await settle();
+  assert.equal(kataloge, 1, "neither the marker nor the postponed refresh runs for an incomplete reply");
+  assert.equal(beratung.getSnapshot().katalog, null);
+  assert.equal(beratung.getSnapshot().messages.at(-1)?.unvollstaendig, true);
+  await beratung.fortsetzen(); await settle();
+  assert.equal(kataloge, 1, "a continuation that stops again still waits");
+  await beratung.fortsetzen(); await settle();
+  assert.equal(kataloge, 2);
+  assert.equal(beratung.getSnapshot().katalog?.massnahmen[0].titel, "Neu");
+  assert.equal(beratung.getSnapshot().messages.at(-1)?.content, "Das braucht ein klares Mandat. Zuerst die Leitung gewinnen.", "a cut-off last word is written again");
+});
+
+test("a late continuation cannot update newer state, and the incomplete reply can be continued again", async () => {
+  const alteFortsetzung = deferred<ChatAntwort>();
+  let chats = 0;
+  let sende!: (partial: string) => void;
+  const beratung = setup({ chat: (_, __, ___, onChunk) => {
+    chats++;
+    if (chats === 1) return Promise.resolve(halb("Erster Teil und mehr"));
+    if (chats === 2) { sende = onChunk; return alteFortsetzung.promise; }
+    return Promise.resolve(fertig("mehr Text."));
+  } });
+  beratung.start(); await settle();
+  const [einstieg, teil] = beratung.getSnapshot().messages;
+  assert.equal(teil.unvollstaendig, true);
+  const alt = beratung.fortsetzen();
+  beratung.aktualisiereKontext({ ...kontext, antworten: { f1: 0 } }, true);
+  sende("Veraltet");
+  alteFortsetzung.resolve(fertig("Veraltet."));
+  await alt; await settle();
+  assert.equal(beratung.getSnapshot().streamContent, null);
+  assert.equal(beratung.getSnapshot().chatLaed, false);
+  assert.deepEqual(beratung.getSnapshot().messages[1], teil, "the stale continuation is ignored and the reply stays incomplete");
+  beratung.start(); await settle();
+  assert.equal(chats, 2, "returning to the conversation neither continues nor introduces again");
+  await beratung.fortsetzen();
+  assert.deepEqual(beratung.getSnapshot().messages, [einstieg, { role: "assistant", content: "Erster Teil und mehr Text." }]);
+});
+
+test("a failed continuation keeps the reply incomplete and can be tried again; a reply without a whole word is answered again", async () => {
+  const histories: Nachricht[][] = [];
+  const antworten: (ChatAntwort | Error)[] = [halb("Gute Antw"), new Error("offline"), fertig("Antwort."), halb("Gut"), fertig("Neu.")];
+  const beratung = setup({ chat: async (_, history) => {
+    histories.push(history);
+    const antwort = antworten.shift()!;
+    if (antwort instanceof Error) throw antwort;
+    return antwort;
+  } });
+  await beratung.sendMessage("Frage");
+  await beratung.fortsetzen();
+  const [, teil, fehler] = beratung.getSnapshot().messages;
+  assert.equal(teil.unvollstaendig, true);
+  assert.equal(fehler.error, true);
+  await beratung.fortsetzen();
+  assert.deepEqual(beratung.getSnapshot().messages, [{ role: "user", content: "Frage" }, { role: "assistant", content: "Gute Antwort." }], "the error notice of the failed attempt is dropped");
+
+  await beratung.sendMessage("Noch eine");
+  await beratung.fortsetzen();
+  assert.deepEqual(histories.at(-1)?.map((m) => m.content), ["Frage", "Gute Antwort.", "Noch eine"], "without a complete word the question is sent again");
+  assert.equal(beratung.getSnapshot().messages.at(-1)?.content, "Neu.");
+});
+
+test("an incomplete follow-up is not interpreted, and its visible text hides the protocol", async () => {
+  const beratung = setup({ chat: async () => halb("Gut.\nRÜCKFRAGE: Welche Rolle?\nOPTION_A: Leitung\nOPTION_B: Mitarb") });
+  await beratung.sendMessage("Hilfe");
+  const teil = beratung.getSnapshot().messages[1];
+  assert.equal(teil.rueckfrage, undefined);
+  assert.equal(sichtbarerText(teil), "Gut.");
+  assert.equal(fortsetzbareAntwort(beratung.getSnapshot().messages), 1);
+  assert.equal(fortsetzbareAntwort([...beratung.getSnapshot().messages, { role: "user", content: "Weiter" }]), -1);
+});
+
+test("catalogue requests leave out an incomplete reply, and a failed continuation keeps a queued refresh waiting", async () => {
+  const histories: Nachricht[][] = [];
+  const antworten: (ChatAntwort | Error)[] = [halb("Das braucht ein Mandat. [KATALOG_AKTUALISIEREN]"), new Error("offline"), fertig("Und Zeit.")];
+  const beratung = setup({
+    chat: async () => { const a = antworten.shift()!; if (a instanceof Error) throw a; return a; },
+    katalog: async (_, history) => { histories.push(history); return katalog(); },
+  });
+  await beratung.sendMessage("Frage");
+  await beratung.refreshKatalog();
+  assert.deepEqual(histories[0].map((m) => m.content), ["Frage"], "a manual refresh sends the conversation without the incomplete reply");
+  await beratung.fortsetzen(); await settle();
+  assert.equal(histories.length, 1, "the failed continuation does not release the requested refresh");
+  await beratung.fortsetzen(); await settle();
+  assert.equal(histories.length, 2);
+  assert.deepEqual(histories[1].map((m) => m.content), ["Frage", "Das braucht ein Mandat. Und Zeit."]);
+});
+
+test("a failed retry or a continuation without new text keeps the incomplete reply", async () => {
+  const antworten: (ChatAntwort | Error)[] = [halb("Gut"), new Error("offline"), halb("Ein Teil der Antw"), halb("")];
+  const beratung = setup({ chat: async () => { const a = antworten.shift()!; if (a instanceof Error) throw a; return a; } });
+  await beratung.sendMessage("Frage");
+  const kurz = beratung.getSnapshot().messages[1];
+  await beratung.fortsetzen();
+  assert.deepEqual(beratung.getSnapshot().messages[1], kurz, "a reply without a whole word stays when answering it again fails");
+  assert.equal(fortsetzbareAntwort(beratung.getSnapshot().messages), 1);
+
+  await beratung.sendMessage("Zweite Frage");
+  const teil = beratung.getSnapshot().messages.at(-1)!;
+  await beratung.fortsetzen();
+  const messages = beratung.getSnapshot().messages;
+  assert.deepEqual(messages.at(-2), teil, "a continuation that breaks off without text keeps the whole reply");
+  assert.equal(messages.at(-1)?.error, true);
+});
+
+test("a refresh requested at the end of an incomplete reply survives a reload", async () => {
+  let kataloge = 0;
+  const beratung = createBeratung({ erklaerung: async () => "Einschätzung", chat: async () => fertig("Mandat einholen."), katalog: async () => { kataloge++; return katalog("Neu"); } });
+  beratung.restoreKontext(kontext, [{ role: "user", content: "Frage" }, { role: "assistant", content: "Das braucht ein Mandat. [KATALOG_AKTUALISIEREN]", unvollstaendig: true }], katalog(), true);
+  await beratung.fortsetzen(); await settle();
+  assert.equal(beratung.getSnapshot().messages.at(-1)?.content, "Das braucht ein Mandat. Mandat einholen.");
+  assert.equal(kataloge, 1);
+});
+
+test("a refresh postponed for an incomplete reply survives a reload", async () => {
+  const laufend = deferred<unknown>();
+  const antworten: ChatAntwort[] = [fertig("Erste Antwort"), halb("Das braucht ein Mandat. ")];
+  const beratung = setup({ chat: async () => antworten.shift()!, katalog: () => laufend.promise });
+  await beratung.sendMessage("Erste Frage");
+  void beratung.refreshKatalog();
+  await beratung.sendMessage("Zweite Frage");
+  laufend.resolve(katalog("Alt")); await settle();
+  const gespeichert = beratung.getSnapshot().messages;
+  assert.equal(sichtbarerText(gespeichert.at(-1)!).trim(), "Das braucht ein Mandat.", "the kept refresh stays invisible");
+
+  let kataloge = 0;
+  const neu = createBeratung({ erklaerung: async () => "Einschätzung", chat: async () => fertig("Und Zeit."), katalog: async () => { kataloge++; return katalog("Neu"); } });
+  neu.restoreKontext(kontext, gespeichert, katalog("Alt"), true);
+  await neu.fortsetzen(); await settle();
+  assert.equal(neu.getSnapshot().messages.at(-1)?.content, "Das braucht ein Mandat. Und Zeit.");
+  assert.equal(kataloge, 1, "the refresh the new turn postponed runs for the complete reply");
+});
+
+test("a continuation that starts with a list keeps its line breaks", async () => {
+  const antworten: ChatAntwort[] = [halb("Drei Schritte helfen: "), fertig("\n\n1. Leitung gewinnen.")];
+  let sende!: (partial: string) => void;
+  const beratung = setup({ chat: async (_, __, ___, onChunk) => { sende = onChunk; return antworten.shift()!; } });
+  await beratung.sendMessage("Was tun?");
+  const fortgesetzt = beratung.fortsetzen();
+  sende("\n\n1. Leitung");
+  assert.equal(beratung.getSnapshot().streamContent, "Drei Schritte helfen: \n\n1. Leitung");
+  await fortgesetzt;
+  assert.equal(beratung.getSnapshot().messages.at(-1)?.content, "Drei Schritte helfen: \n\n1. Leitung gewinnen.");
+});
+
+test("a manual refresh during an incomplete reply keeps a postponed refresh for the complete reply", async () => {
+  const erste = deferred<ChatAntwort>();
+  const antworten = [() => erste.promise, async () => fertig("Und Zeit.")];
+  let kataloge = 0;
+  const beratung = setup({ chat: () => antworten.shift()!(), katalog: async () => { kataloge++; return katalog(); } });
+  const gesendet = beratung.sendMessage("Frage");
+  void beratung.refreshKatalog();
+  erste.resolve(halb("Das braucht ein Mandat. "));
+  await gesendet; await settle();
+  assert.equal(kataloge, 0, "the postponed refresh waits for the complete reply");
+  await beratung.refreshKatalog();
+  assert.equal(kataloge, 1);
+  await beratung.fortsetzen(); await settle();
+  assert.equal(kataloge, 2, "the postponed refresh still runs once the reply is complete");
+});
+
+test("a continuation that ends without text keeps the incomplete reply", async () => {
+  const antworten: ChatAntwort[] = [halb("Ein Teil der Antw"), fertig("")];
+  const beratung = setup({ chat: async () => antworten.shift()! });
+  await beratung.sendMessage("Frage");
+  const teil = beratung.getSnapshot().messages[1];
+  await beratung.fortsetzen();
+  assert.deepEqual(beratung.getSnapshot().messages[1], teil);
+  assert.equal(fortsetzbareAntwort(beratung.getSnapshot().messages), 1);
+});
+
+test("a reload does not revive the refresh of an older incomplete reply", async () => {
+  let kataloge = 0;
+  const beratung = createBeratung({ erklaerung: async () => "Einschätzung", chat: async () => fertig("Noch eine Antwort."), katalog: async () => { kataloge++; return katalog(); } });
+  beratung.restoreKontext(kontext, [
+    { role: "user", content: "Frage" },
+    { role: "assistant", content: "Teil. [KATALOG_AKTUALISIEREN]", unvollstaendig: true },
+    { role: "user", content: "Weiter" },
+    { role: "assistant", content: "Antwort." },
+  ], katalog(), true);
+  await beratung.sendMessage("Noch eine"); await settle();
+  assert.equal(kataloge, 0);
 });

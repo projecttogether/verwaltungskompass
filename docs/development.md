@@ -81,6 +81,7 @@ Tests use Node's built-in test runner with `tsx`; there is no browser test suite
 | [reifegrad.test.ts](../tests/reifegrad.test.ts) | Answer validation, scores, cutoffs, skips, and evidence |
 | [massnahmenkatalog.test.ts](../tests/massnahmenkatalog.test.ts) | Catalogue acceptance, grouping, and export |
 | [beratung.test.ts](../tests/beratung.test.ts) | Conversation flow, follow-ups and streamed reply display, failures, cancellation, and stale replies |
+| [chat-eingabe.test.ts](../tests/chat-eingabe.test.ts) | Chat input keys: Enter sends, Shift+Enter breaks the line, text composition (IME) never sends |
 | [advice-routes.test.ts](../tests/advice-routes.test.ts) | Real route handlers and SDK requests against a loopback model endpoint, full content loading from both Markdown files in `inhalte/`, the reply protocol, provider slot release on every path, and browser payloads |
 | [inhalte.test.ts](../tests/inhalte.test.ts) | Content folder, reply protocol, operator settings, defaults, and product name in emails |
 | [startseite.test.ts](../tests/startseite.test.ts) | Home page sections: example content, missing and invalid files, AI variants, hidden sections, privacy link, step graphic, and Markdown sanitizing |
@@ -108,7 +109,9 @@ Nothing may scroll sideways, AI may only appear with AI settings, and Tab must
 reach every link with a visible focus ring.
 
 For assessment or UI changes, check the affected flow on desktop and a narrow
-viewport:
+viewport. At 360 to 430 pixels nothing may scroll sideways, form fields need at
+least 16 px text (iOS Safari zooms into smaller ones), and every step and
+question opens at the top:
 
 1. Open `/check` with no keys. Enter a municipality, answer some questions, skip
    others, and inspect the score and completeness information.

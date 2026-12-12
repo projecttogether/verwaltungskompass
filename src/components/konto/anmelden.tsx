@@ -122,7 +122,7 @@ export function Anmelden({ weiter, erneut = null, rechtstexte, einwilligung = nu
             <form onSubmit={anmelden}>
               {hinweis && <p role="status" style={{ ...stil.text, marginBottom: "16px" }}>{hinweis}</p>}
               <label htmlFor="code" style={stil.label}>Code aus der E-Mail</label>
-              <input id="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus value={code}
+              <input id="code" className="code-eingabe" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="123456"
                 style={{ ...stil.eingabe, fontSize: "22px", letterSpacing: "8px", textAlign: "center" }} />
               <button type="submit" disabled={laed || !codeGueltig} className="btn-primary" style={{ ...stil.knopfPrimaer, width: "100%", marginTop: "20px", opacity: laed || !codeGueltig ? 0.5 : 1 }}>

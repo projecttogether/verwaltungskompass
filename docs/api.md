@@ -11,7 +11,7 @@ German field names and enum values are part of the current contract.
 | --- | --- | --- |
 | `GET /-/healthz` | Process liveness | `{ "status": "OK", "timestamp": "<ISO timestamp>" }` |
 | `POST /api/erklaerung` | Explain one assessment category | `{ "erklaerung": "<text>" }` |
-| `POST /api/chat` | Generate the next advice reply | Streamed `text/plain` reply |
+| `POST /api/chat` | Generate the next advice reply | Streamed `text/plain` reply with an [end status](#chat-stream) |
 | `POST /api/katalog` | Create or update an action catalogue | A validated `Katalog` object |
 | `GET /api/kommunaldaten?name=<display text>` | Official base data the advice uses for a picked municipality; no AI call. With AI enabled it also starts loading municipal politics data in the background | `{ gefunden: true, ags, kurzfassung, quelle }` or `{ gefunden: false }` |
 
@@ -110,6 +110,23 @@ Message roles are `user` and `assistant`. Responses remain German under the
 system prompt. The reply may contain the
 [follow-up or catalogue protocol](ai/README.md#response-protocol).
 
+### Chat stream
+
+The chat reply streams as UTF-8 text. When the provider ends the reply, the
+stream adds a NUL character (`\0`) and the end status: `vollstaendig`, or
+`abgeschnitten` when the provider stopped at the output limit (Anthropic
+`max_tokens`, OpenAI `max_output_tokens`, Mistral `length`), at the context
+window, or with a web search still paused. The server removes NUL characters from
+the reply text. A stream without this end broke off, for example after a
+provider error or a lost connection. `CHAT_ENDE` in
+[beratung-http.ts](../src/lib/beratung-http.ts) defines the character; the
+transport returns the text and whether the reply is complete.
+
+The browser keeps an incomplete reply and offers to continue it. Continuing
+sends the conversation with the reply cut at its last complete word, followed by
+a fixed German user message that asks the model to continue. The browser
+appends the new text to the same reply.
+
 `/api/katalog` takes the same context and assessment, with `chatHistory` instead
 of `messages`. Set `nurAktualisieren` to `false` for the initial catalogue. For
 an update, set it to `true` and send the previously accepted catalogue as
@@ -134,7 +151,7 @@ category scores, and question wording do not override canonical definitions.
 | 413 | Request body exceeds the route byte limit, or a save exceeds the account's storage (`SPEICHER_VOLL`) |
 | 429 | AI, save, or sign-in code limit reached; AI and save limits answer `RATE_LIMITED` with `Retry-After` |
 | 503 | Incomplete AI settings (provider key or `AI_MODEL`), with `AI_UNAVAILABLE` in `code` |
-| 500 | Advice provider failure or invalid generated catalogue content; the message is generic |
+| 500 | Advice provider failure or invalid generated catalogue content; the message is generic. A chat provider failure after the reply has started breaks off the stream instead |
 
 Error responses normally contain `error`.
 

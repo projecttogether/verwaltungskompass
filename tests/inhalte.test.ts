@@ -21,7 +21,12 @@ function inhalte(t: Kontext, dateien: Record<string, string>) {
   return ordner;
 }
 
-const BETREIBER = { name: "Test & Söhne", fusszeile: [{ text: "Hinweis", link: { text: "Kontakt", url: "mailto:a@example.org" } }] };
+const BETREIBER = {
+  name: "Test & Söhne",
+  fusszeile: [{ text: "Hinweis", link: { text: "Kontakt", url: "mailto:a@example.org" } }],
+  fusszeilenLinks: [{ text: "GitHub", url: "https://example.org/code" }],
+};
+const NEUTRAL = { name: "VerwaltungsKompass", fusszeile: [], fusszeilenLinks: [] };
 
 test("the content folder in the repository is complete", (t) => {
   setzeEnv(t, { KOMPASS_INHALTE_DIR: undefined });
@@ -41,7 +46,7 @@ test("operator content replaces the texts but never the reply protocol", (t) => 
 
 test("missing content is reported at start and leaves neutral defaults", (t) => {
   const ordner = inhalte(t, { "system-prompt.md": "  \n" });
-  assert.deepEqual(leseBetreiber(), { name: "VerwaltungsKompass", fusszeile: [] });
+  assert.deepEqual(leseBetreiber(), NEUTRAL);
   assert.ok(readAdvicePrompt().includes(ANTWORTPROTOKOLL));
   const warnungen: string[] = [];
   t.mock.method(console, "warn", (text: string) => { warnungen.push(text); });
@@ -52,9 +57,14 @@ test("missing content is reported at start and leaves neutral defaults", (t) => 
 
 test("invalid operator settings are rejected as a whole", (t) => {
   const zeile = (url: string) => JSON.stringify({ name: "X", fusszeile: [{ text: "T", link: { text: "L", url } }] });
-  for (const datei of [zeile("javascript:alert(1)"), zeile("http://example.org"), zeile("//example.org"), '{"name":""}', '{"name":"X","unbekannt":1}', "{"]) {
+  const links = (...urls: string[]) => JSON.stringify({ name: "X", fusszeilenLinks: urls.map((url) => ({ text: "L", url })) });
+  for (const datei of [
+    zeile("javascript:alert(1)"), zeile("http://example.org"), zeile("//example.org"),
+    links("javascript:alert(1)"), links("/datenschutz"), links(...Array(5).fill("https://example.org")),
+    '{"name":""}', '{"name":"X","unbekannt":1}', "{",
+  ]) {
     inhalte(t, { "system-prompt.md": "A", "knowledge-base.md": "B", "betreiber.json": datei });
-    assert.deepEqual(leseBetreiber(), { name: "VerwaltungsKompass", fusszeile: [] }, datei);
+    assert.deepEqual(leseBetreiber(), NEUTRAL, datei);
     assert.equal(fehlendeInhalte().length, 1, datei);
   }
 });

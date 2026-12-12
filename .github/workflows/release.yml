@@ -1,0 +1,70 @@
+name: Release image
+
+# A published release vX.Y.Z publishes the image that the checks built for its
+# commit on main (sha-<commit>) as X.Y.Z, unchanged: same digest, no new build
+# (docs/deployment.md, "Releases"). "Run workflow" with a release tag publishes
+# it again, for example for a release made before this workflow existed.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (vX.Y.Z)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  image:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - name: Find the release's commit on main
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ $TAG =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::$TAG is not a release tag (vX.Y.Z)."
+            exit 1
+          fi
+          version=${BASH_REMATCH[1]}
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...main" --jq .status)
+          if [ "$status" != identical ] && [ "$status" != ahead ]; then
+            echo "::error::$TAG ($sha) is not a commit on main."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish the commit's image as the version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ steps.release.outputs.sha }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # The checks publish sha-<commit> once they pass on main. A release
+          # published right after a merge waits for them, up to 30 minutes.
+          for _ in $(seq 60); do
+            docker buildx imagetools inspect "$IMAGE:sha-$SHA" >/dev/null 2>&1 && break
+            sleep 30
+          done
+          if ! docker buildx imagetools inspect "$IMAGE:sha-$SHA" >/dev/null 2>&1; then
+            echo "::error::$IMAGE:sha-$SHA does not exist: the checks have not passed on main for $TAG. Run this workflow again once they have."
+            exit 1
+          fi
+          # --prefer-index=false copies the manifest as it is, so the digest stays.
+          docker buildx imagetools create --prefer-index=false --tag "$IMAGE:$VERSION" "$IMAGE:sha-$SHA"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
+          [ "$digest" = "$(docker buildx imagetools inspect "$IMAGE:sha-$SHA" --format '{{.Manifest.Digest}}')" ]
+          echo "$IMAGE:$VERSION@$digest" >> "$GITHUB_STEP_SUMMARY"

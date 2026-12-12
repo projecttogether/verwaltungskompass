@@ -2,10 +2,33 @@
 
 import React, { useState, useRef, useEffect, useCallback, useId } from "react";
 import kommunenDaten from "@/data/kommunen.json";
-import { anzeigeText, kreisAnzeige, nameAnzeige, type Kommune as Eintrag } from "@/lib/kommunen";
+import { anzeigeText, kreisAnzeige, kurzAnzeige, nameAnzeige, type Kommune as Eintrag } from "@/lib/kommunen";
 
 const KOMMUNEN = kommunenDaten as Eintrag[];
-const ANZEIGETEXTE = new Set(KOMMUNEN.map(anzeigeText));
+const NACH_ANZEIGETEXT = new Map(KOMMUNEN.map((k) => [anzeigeText(k), k]));
+
+// Kurzformen, die zwei Gemeinden eines Kreises teilen, etwa "Garding, Stadt" und "Garding, Kirchspiel".
+const kreisUndKurz = (k: Eintrag) => `${k.kreis}|${kurzAnzeige(k)}`;
+const KURZ_DOPPELT = (() => {
+  const gesehen = new Set<string>();
+  const doppelt = new Set<string>();
+  for (const k of KOMMUNEN) {
+    const schluessel = kreisUndKurz(k);
+    if (gesehen.has(schluessel)) doppelt.add(schluessel);
+    gesehen.add(schluessel);
+  }
+  return doppelt;
+})();
+
+/**
+ * Name für schmale Seitenköpfe: eine Gemeinde aus dem Verzeichnis gekürzt, außer die Kurzform
+ * wäre im selben Kreis doppelt; Freitext so, wie er eingegeben wurde.
+ */
+export function kurzName(text: string): string {
+  const kommune = NACH_ANZEIGETEXT.get(text.trim());
+  if (!kommune) return text.trim();
+  return KURZ_DOPPELT.has(kreisUndKurz(kommune)) ? nameAnzeige(kommune) : kurzAnzeige(kommune);
+}
 
 function normalize(s: string) {
   return s.toLowerCase().replace(/,\s*/g, " ").trim();
@@ -28,7 +51,7 @@ type Grunddaten = { gefunden: true; kurzfassung: string; quelle: string } | { ge
 
 // Zeigt die amtlichen Grunddaten, die die Beratung zur gewählten Gemeinde verwendet.
 function GrunddatenHinweis({ value }: { value: string }) {
-  const gewaehlt = ANZEIGETEXTE.has(value);
+  const gewaehlt = NACH_ANZEIGETEXT.has(value);
   const [daten, setDaten] = useState<{ name: string; grunddaten: Grunddaten } | null>(null);
 
   useEffect(() => {

@@ -66,6 +66,40 @@
 .katalog-btn-ghost { transition: background 0.15s, border-color 0.15s; }
 .katalog-btn-ghost:hover { background: rgba(100,210,180,0.1) !important; }
 
+/* Chat input in /check on wide screens; the rule below raises it to 16px on narrow ones. */
+.chat-eingabe { font-size: 13px; }
+
+/* /check headers: narrow screens move municipality and level to one short line below the logo. */
+.kopf-schmal { display: none; }
+
+@media (max-width: 767px) {
+  /* iOS Safari zooms into a focused field whose text is smaller than 16px. */
+  input, select, textarea { font-size: 16px !important; }
+  .code-eingabe { font-size: 22px !important; }
+
+  .check-kopf { flex-wrap: wrap; row-gap: 6px; }
+  .kopf-breit { display: none; }
+  /* Only the municipality shortens with an ellipsis; the level always stays whole. */
+  .kopf-schmal {
+    display: flex; gap: 0.4em; flex-basis: 100%; min-width: 0;
+    white-space: nowrap; font-size: 12px; color: rgba(255,255,255,0.7);
+  }
+  .kopf-schmal-kommune { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* /check results: narrow and short screens (phones in either orientation) show the advice button in a
+   bar fixed to the bottom edge, so it is visible without scrolling and covers nothing. */
+.beratung-leiste { display: none; }
+@media (max-width: 767px), (max-height: 500px) {
+  .beratung-im-ergebnis { display: none !important; }
+  .beratung-leiste {
+    display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: #00115a; border-top: 1px solid rgba(255,255,255,0.15);
+  }
+  .mit-beratung-leiste { padding-bottom: calc(120px + env(safe-area-inset-bottom)) !important; }
+}
+
 /* Privacy policy and terms from the operator's content folder (/datenschutz, /nutzungsbedingungen) */
 .rechtstext { font-size: 15px; line-height: 1.7; overflow-wrap: break-word; }
 @media (max-width: 640px) { .rechtstext { hyphens: auto; } }
