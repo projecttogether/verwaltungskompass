@@ -86,3 +86,36 @@ test("a refreshed measure keeps the title of the previous measure it names, each
   assert.ok(ergebnis.massnahmen.every((m) => !("bisher_nr" in m)), "the number is not stored");
   assert.deepEqual(erstelleKatalog(antwort, "Testkommune").massnahmen.map((m) => m.titel).slice(0, 2), ["Lernzeit fest einplanen", "Formulare digital prüfen"], "a first catalogue keeps the model's titles");
 });
+
+test("only selected sources from this request appear, with trusted metadata and previous titles", () => {
+  const alt = katalog("Lernzeit vereinbaren");
+  const quelle = { art: "Projekt", titel: "Lernen [vor Ort]", url: "https://stadt.example/lernen(1)", datum: "2025-12-04" } as const;
+  const web = { art: "Web", titel: "Netzwerk", url: "https://netz.example/fortbildung", datum: "2026-01-02" } as const;
+  const m = alt.massnahmen[0];
+  const neu = erstelleKatalog(JSON.stringify({ massnahmen: [
+    { ...m, titel: "Neuer Titel", bisher_nr: 1, quellen: [web.url, quelle.url, quelle.url, "https://erfunden.example/", { ...quelle, titel: "Fälschung" }] },
+    { ...m, quellen: ["javascript:alert(1)", "https://erfunden.example/"] },
+  ] }), "Testkommune", [m], { quellen: [quelle, web] });
+
+  assert.deepEqual(neu.massnahmen[0], { ...m, quellen: [quelle, web] });
+  assert.deepEqual(neu.massnahmen[1].quellen, []);
+  assert.deepEqual(leseKatalog(neu), neu);
+  const markdown = exportiereKatalog(neu);
+  assert.ok(markdown.includes("[Projekt · Lernen \\[vor Ort\\] (Stand 04.12.2025)](<https://stadt.example/lernen(1)>)"));
+  assert.match(markdown, /Netzwerk \(abgerufen am 02\.01\.2026\)/);
+  assert.match(markdown, /Keine passende Quelle gefunden/);
+  assert.doesNotMatch(markdown, /erfunden|javascript|Fälschung/);
+  const mitLink = { ...m, beschreibung: "Siehe [Projekt](https://erfunden.example/)" };
+  assert.throws(() => erstelleKatalog(JSON.stringify({ massnahmen: [mitLink] }), "Testkommune"), /Links nur in den Quellen/);
+});
+
+test("older catalogues need no sources, but stored links and dates pass the same validation", () => {
+  const alt = katalog();
+  delete alt.massnahmen[0].quellen;
+  assert.deepEqual(leseKatalog(alt), alt);
+  assert.match(exportiereKatalog(alt), /Keine passende Quelle gefunden/);
+  const quelle = { art: "Förderung", titel: "Förderdatenbank", url: "https://bund.example/", datum: "2025-01-01" };
+  for (const quellen of [null, ["https://bund.example/"], [{ ...quelle, datum: "2025-02-29" }], [{ ...quelle, url: "javascript:alert(1)" }]]) {
+    assert.throws(() => leseKatalog({ ...alt, massnahmen: [{ ...alt.massnahmen[0], quellen }] }));
+  }
+});

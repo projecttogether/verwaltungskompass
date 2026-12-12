@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import type { KiEinstellungen } from "./ai-config";
-import { WEBSUCHE, WEBSUCHE_ANLEITUNG, MAX_FORTSETZUNGEN, quellenAnhang } from "./websuche";
+import { WEBSUCHE, WEBSUCHE_ANLEITUNG, KATALOG_WEBSUCHE, MAX_FORTSETZUNGEN, quellenAnhang } from "./websuche";
 
 // Provider calls for the advice routes. Both adapters put the shared advice prompt first,
 // unchanged, so the provider can serve it from its prompt cache across requests, routes
@@ -23,7 +23,7 @@ export interface KiAuftrag {
    * Anthropic's server-side web search with its instructions. OpenAI and Mistral requests
    * ignore it and answer without searching.
    */
-  websuche?: boolean;
+  websuche?: "chat" | { katalogTreffer: Map<string, string | null> };
   signal: AbortSignal;
 }
 
@@ -57,10 +57,12 @@ async function* anthropicText(ki: KiEinstellungen, auftrag: KiAuftrag, nutzung: 
   const system: Anthropic.TextBlockParam[] = [];
   if (auftrag.gemeinsameAnweisungen?.trim()) system.push({ type: "text", text: auftrag.gemeinsameAnweisungen, cache_control: { type: "ephemeral" } });
   if (auftrag.anweisungen?.trim()) system.push({ type: "text", text: auftrag.anweisungen });
-  if (auftrag.websuche) system.push({ type: "text", text: WEBSUCHE_ANLEITUNG });
+  const { websuche } = auftrag;
+  if (websuche) system.push({ type: "text", text: websuche === "chat" ? WEBSUCHE_ANLEITUNG : KATALOG_WEBSUCHE });
   let verlauf: Anthropic.MessageParam[] = auftrag.nachrichten;
   let text = "";
-  const zitate = new Map<string, string | null>();
+  const katalogTreffer = typeof websuche === "object" ? websuche.katalogTreffer : undefined;
+  const zitate = katalogTreffer ?? new Map<string, string | null>();
   const summe = { eingabe: 0, gelesen: 0, geschrieben: 0, ausgabe: 0 };
   // A reply paused by the web search (pause_turn) continues with the content so far.
   for (let runde = 0; runde <= (auftrag.websuche ? MAX_FORTSETZUNGEN : 0); runde++) {
@@ -98,12 +100,20 @@ async function* anthropicText(ki: KiEinstellungen, auftrag: KiAuftrag, nutzung: 
     }
     summe.ausgabe += ausgabeRunde;
     const antwort = await stream.finalMessage();
+    // JSON selections can refer to search hits even without inline text citations.
+    if (katalogTreffer) {
+      for (const block of antwort.content) {
+        if (block.type !== "web_search_tool_result" || !Array.isArray(block.content)) continue;
+        for (const hit of block.content) katalogTreffer.set(hit.url, hit.title);
+      }
+    }
     if (antwort.stop_reason !== "pause_turn") break;
     verlauf = [...verlauf, { role: "assistant", content: antwort.content }];
   }
+  if (katalogTreffer && ABGESCHNITTEN.has(nutzung.ende ?? "")) throw new Error("Unvollständige Katalogantwort");
   // Follow-up questions end with answer options; there the sources stay as links in the text.
   // A cut-off reply gets no list either, so its continuation can follow its last word.
-  if (auftrag.websuche && !text.includes("RÜCKFRAGE:") && !ABGESCHNITTEN.has(nutzung.ende ?? "")) {
+  if (websuche === "chat" && !text.includes("RÜCKFRAGE:") && !ABGESCHNITTEN.has(nutzung.ende ?? "")) {
     const anhang = quellenAnhang(text, zitate);
     if (anhang) yield anhang;
   }

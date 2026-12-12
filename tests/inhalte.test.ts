@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { readAdvicePrompt } from "../src/lib/beratung-prompt";
 import { ANTWORTPROTOKOLL } from "../src/lib/beratung-protokoll";
-import { fehlendeInhalte, inhalteOrdner, leseBetreiber, meldeInhalte } from "../src/lib/inhalte";
+import { fehlendeInhalte, inhalteOrdner, leseBetreiber, leseKatalogQuellen, meldeInhalte, QUELLEN_DATEI } from "../src/lib/inhalte";
 import { leseKontoEinstellungen } from "../src/lib/konto-config";
 import { anmeldecodeMail, loeschcodeMail } from "../src/lib/mail";
 import { setzeEnv } from "./fixtures";
@@ -32,6 +32,28 @@ test("the content folder in the repository is complete", (t) => {
   setzeEnv(t, { KOMPASS_INHALTE_DIR: undefined });
   assert.equal(inhalteOrdner(), path.resolve("inhalte"));
   assert.deepEqual(fehlendeInhalte(), []);
+  assert.ok(leseKatalogQuellen()?.length);
+});
+
+test("catalogue sources are optional, validated as a whole and read again on every request", (t) => {
+  const ordner = inhalte(t, {});
+  const datei = path.join(ordner, QUELLEN_DATEI);
+  assert.equal(leseKatalogQuellen(), null);
+  assert.ok(!fehlendeInhalte().some((name) => name.includes(QUELLEN_DATEI)));
+  const quelle = { titel: "Schulungsangebot", url: "https://stadt.example/lernen", datum: "2024-02-29", art: "Partner" };
+  for (const roh of [
+    "{", "{}", JSON.stringify([quelle, quelle]),
+    ...[{ datum: "2025-02-29" }, { datum: "2999-01-01" }, { titel: " " }, { art: "Web" }, { extra: true },
+      { url: "http://stadt.example" }, { url: "javascript:alert(1)" }, { url: "https://stadt.example@host.example/" },
+      { url: "https://localhost" }, { url: "https://127.0.0.1/" }, { url: "https://stadt.example/\nabc" },
+    ].map((fehler) => JSON.stringify([quelle, { ...quelle, url: "https://andere.example/", ...fehler }])),
+  ]) {
+    fs.writeFileSync(datei, roh);
+    assert.equal(leseKatalogQuellen(), null, roh);
+    assert.ok(fehlendeInhalte().some((name) => name.includes(QUELLEN_DATEI)));
+  }
+  fs.writeFileSync(datei, JSON.stringify([quelle]));
+  assert.deepEqual(leseKatalogQuellen(), [quelle]);
 });
 
 test("operator content replaces the texts but never the reply protocol", (t) => {

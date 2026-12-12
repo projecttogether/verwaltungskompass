@@ -7,6 +7,7 @@ image serves any organization. The repository contains neutral examples.
 | --- | --- |
 | `inhalte/system-prompt.md` | Instructions for the advice model, in German |
 | `inhalte/knowledge-base.md` | Examples and references for recommendations, in German |
+| `inhalte/katalog-quellen.json` | Optional list of dated sources for individual catalogue measures |
 | `inhalte/betreiber.json` | Product name and start page footer |
 | `inhalte/datenschutz.md` | Privacy policy at `/datenschutz`, in German; optional |
 | `inhalte/nutzungsbedingungen.md` | Terms of use at `/nutzungsbedingungen`, in German; optional |
@@ -18,6 +19,29 @@ image serves any organization. The repository contains neutral examples.
 Both logos need a viewBox ratio of 856:384; the PDF draws them at that ratio.
 Brand colors, the start text above "Jetzt starten", the step graphic and the
 questionnaire are part of the code.
+
+## katalog-quellen.json
+
+The [example list](../inhalte/katalog-quellen.json) uses public sources. Replace
+it with up to 100 entries. Give each a descriptive German title that names the
+topic and, where relevant, the municipality or region.
+
+| Field | Rule |
+| --- | --- |
+| `art` | `Projekt`, `Programm` (including policy documents), `Förderung` or `Partner` |
+| `titel` | One line, 1 to 200 characters, without control characters or angle brackets |
+| `url` | Unique HTTPS link to a public domain, up to 1,000 characters, without credentials or a custom port |
+| `datum` | Date you checked the source, in `YYYY-MM-DD` format, no future dates |
+
+Check that each link works and covers the stated topic. Review funding deadlines
+and eligibility regularly. Only include public information. Every catalogue
+request sends the list to the provider. The app never visits the links to test
+them. A missing file or `[]` supplies no entries. Invalid JSON, an unknown field,
+or one invalid entry disables the whole list and triggers a warning at startup.
+
+All providers prefer these entries. Anthropic can also search for gaps. The
+app adds the link, title and date to each selected reference and says when
+there is no match. See [catalogue quality](ai/README.md#catalogue-quality).
 
 ## betreiber.json
 

@@ -22,7 +22,7 @@ export interface KiAufgabe {
   /** Also cache the conversation so the next chat turn can reuse it. */
   verlaufCachen?: boolean;
   /** Let the model search the web; only Anthropic supports it, other providers answer without. */
-  websuche?: boolean;
+  websuche?: KiAuftrag["websuche"];
 }
 
 export interface KiRouteAuftrag<S extends z.ZodType> {

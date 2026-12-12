@@ -137,7 +137,10 @@ The catalogue response has `version`, `org_name`, `erstellt_am`, `disclaimer`,
 and a nonempty `massnahmen` array. Each measure has `titel`, `beschreibung`,
 `bereich`, `aufwand`, and `verantwortung`. External responsibility also requires
 `wer` and `eigener_beitrag`. `bereich` uses the exact German label from
-`KATEGORIEN`, not its category ID. See the
+`KATEGORIEN`, not its category ID. Each new measure includes `quellen`, an
+array of up to three [source objects](content.md#katalog-quellenjson). For a
+web result, `art` is `Web` and `datum` is the search date in UTC. An empty
+array means no matching source. Older measures can omit this field. See the
 [catalogue model](../src/lib/massnahmenkatalog.ts) for types and validation.
 
 New catalogues include `ausblick` with the server's dated `grundlage` and

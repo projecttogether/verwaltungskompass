@@ -26,8 +26,8 @@ COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/src/app/fonts/OFL-*.txt ./public/fonts/
-# The operator's content, read at request time: advice texts, betreiber.json and the
-# optional datenschutz.md and nutzungsbedingungen.md. Replace it in an image of your
+# The operator's content, including optional catalogue sources and legal pages,
+# is read at request time. Replace it in an image of your
 # own or mount a folder here (docs/content.md).
 COPY --from=builder --chown=node:node /app/inhalte ./inhalte
 # SQL migrations, applied at server start when member accounts are configured.

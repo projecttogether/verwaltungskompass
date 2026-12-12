@@ -4,6 +4,7 @@ import { adminSeite } from "@/lib/konto-seite";
 import { ergebnis } from "@/lib/bewertung";
 import { EBENEN, KATEGORIEN, type Kategorie } from "@/lib/reifegrad-model";
 import { gruppiereKatalog } from "@/lib/massnahmenkatalog";
+import { KatalogQuellen } from "@/components/katalog-quellen";
 import { formatiereDatumZeit } from "@/lib/konto-browser";
 import { AdminRahmen, AktionKnopf, kopfzelle, zelle } from "@/components/konto/admin-teile";
 import * as stil from "@/components/konto/stil";
@@ -80,7 +81,12 @@ export default async function AdminBewertungSeite({ params }: { params: Promise<
           <div key={g.id}>
             <div style={{ fontSize: "13px", fontWeight: 700, marginBottom: "6px" }}>{g.label}</div>
             <ul style={{ margin: 0, paddingLeft: "18px" }}>
-              {g.massnahmen.map((m) => <li key={m.titel} style={{ fontSize: "13px", lineHeight: 1.6 }}><strong>{m.titel}</strong> · {m.beschreibung}</li>)}
+              {g.massnahmen.map((m) => (
+                <li key={m.titel} style={{ fontSize: "13px", lineHeight: 1.6 }}>
+                  <strong>{m.titel}</strong> · {m.beschreibung}
+                  <KatalogQuellen quellen={m.quellen} />
+                </li>
+              ))}
             </ul>
           </div>
         ))}

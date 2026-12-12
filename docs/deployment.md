@@ -166,7 +166,7 @@ After building the image above, check the content files as the image's default
 ```bash
 docker run --rm --network none --entrypoint node verwaltungskompass:local -e '
   const fs = require("node:fs");
-  for (const name of ["system-prompt.md", "knowledge-base.md", "betreiber.json", "startseite.json"]) {
+  for (const name of ["system-prompt.md", "knowledge-base.md", "katalog-quellen.json", "betreiber.json", "startseite.json"]) {
     const file = "/app/inhalte/" + name;
     if (!fs.readFileSync(file, "utf8").trim()) throw new Error("Empty content file: " + file);
     console.log("Readable and nonempty: " + file);
@@ -180,8 +180,9 @@ docker run --rm --network none --entrypoint node verwaltungskompass:local -e '
 '
 ```
 
-The command fails if one of the four required files is missing, unreadable, or
-empty, and reports whether the optional privacy policy and terms are present. The
+The command checks the five example files in the repository image, including
+the source list that operators can omit. It also reports whether the optional
+privacy policy and terms are present. The
 [route integration tests](development.md#tests) separately verify that both
 Markdown files reach chat and catalogue provider requests. Run both checks after
 moving content files; the health endpoint alone does not cover content loading.
@@ -312,14 +313,14 @@ in the browser's `sessionStorage` under `kompass_sitzung`. A reload in the same 
 restores them; closing the tab discards them. Deployments do not affect them.
 
 AI requests send municipal context, official base data, and assessment evidence to
-the configured provider, Anthropic, OpenAI or Mistral. With Anthropic, the chat model may
-also run Anthropic's web search with queries it derives from the conversation,
-usually naming the municipality. The server itself requests public municipal
+the configured provider, Anthropic, OpenAI or Mistral. With Anthropic, chat and
+catalogue requests can also run Anthropic's web search, which may incur search
+charges. Queries can name the municipality. The server itself requests public municipal
 politics data from Wikidata and, for municipalities with an OParl system, from
 their council information system; these requests contain only the municipality
 key or the system's paper list URL. Chat and catalogue requests also send
-conversation content; catalogue updates include the previously accepted
-catalogue. OpenAI requests set `store: false`, so responses are not kept for
+conversation content. Catalogue requests include the operator's source list
+and any previous measures without their sources. OpenAI requests set `store: false`, so responses are not kept for
 retrieval through the API. Application memory behavior does not describe the
 provider's retention policies. With `SENTRY_DSN` set, the server also sends
 [error reports](#error-reports) to Sentry.

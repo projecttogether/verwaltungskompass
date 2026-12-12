@@ -2,6 +2,7 @@
 
 import { KATEGORIEN, FRAGEN, getFrageText, generiereEinschaetzung, type Kategorie } from "@/lib/reifegrad-model";
 import { ausblickZeilen, gruppiereKatalog } from "@/lib/massnahmenkatalog";
+import { quellenZeilen } from "@/lib/katalog-quellen";
 import { ergebnis, type BewertungStand } from "@/lib/bewertung";
 
 /**
@@ -305,7 +306,12 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
         const descLines: string[] = doc.splitTextToSize(m.beschreibung, CW - 9);
         const beitragLines: string[] = (m.verantwortung === "fremd" && m.eigener_beitrag)
           ? doc.splitTextToSize(`Eigener Beitrag: ${m.eigener_beitrag}`, CW - 9) : [];
-        const h = titelLines.length * 4.8 + descLines.length * 4.3 + beitragLines.length * 4.3 + 8;
+        doc.setFontSize(8.5);
+        const quellen = quellenZeilen(m.quellen).flatMap(({ text, url }) => {
+          const zeilen: string[] = doc.splitTextToSize(url ? `Quelle: ${text} · ${new URL(url).hostname}` : text, CW - 9);
+          return zeilen.map((zeile) => ({ zeile, url }));
+        });
+        const h = titelLines.length * 4.8 + descLines.length * 4.3 + beitragLines.length * 4.3 + quellen.length * 4.3 + 8;
         needBreak(h);
 
         const [r, g, b] = h2rgb(gc);
@@ -324,6 +330,13 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
           doc.setFontSize(8.5); setC("#6b7280");
           doc.text(beitragLines, M + 6, my + 1);
           my += beitragLines.length * 4.3;
+        }
+        doc.setFontSize(8.5);
+        for (const { zeile, url } of quellen) {
+          setC(url ? "#15498c" : "#6b7280");
+          if (url) doc.textWithLink(zeile, M + 6, my + 1, { url });
+          else doc.text(zeile, M + 6, my + 1);
+          my += 4.3;
         }
         y = my + 6;
       }

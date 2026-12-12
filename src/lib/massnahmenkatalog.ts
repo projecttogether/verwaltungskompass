@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { KATEGORIEN } from "./reifegrad-model";
+import { massnahmenQuellen, quellenZeilen, waehleQuellen, type KatalogQuelle } from "./katalog-quellen";
 
 type MassnahmeInhalt = {
   titel: string;
   beschreibung: string;
   bereich: string;
   aufwand: "niedrig" | "hoch";
+  quellen?: KatalogQuelle[];
 };
 export type Massnahme = MassnahmeInhalt & (
   | { verantwortung: "eigen" }
@@ -67,6 +69,7 @@ function leseMassnahmen(value: unknown): Massnahme[] {
     const bereich = leseBereich(m.bereich);
     if (m.aufwand !== "niedrig" && m.aufwand !== "hoch") throw new Error("Ungültiger Aufwand");
     const inhalt: MassnahmeInhalt = { titel: text(m.titel), beschreibung: text(m.beschreibung), bereich, aufwand: m.aufwand };
+    if (m.quellen !== undefined) inhalt.quellen = massnahmenQuellen.parse(m.quellen);
     if (m.verantwortung === "fremd") {
       return { ...inhalt, verantwortung: "fremd", wer: text(m.wer), eigener_beitrag: text(m.eigener_beitrag) };
     }
@@ -104,11 +107,25 @@ function behalteTitel(massnahmen: unknown, bisherige: Massnahme[]): unknown {
   });
 }
 
+interface KatalogOptionen {
+  grundlage?: string | null;
+  quellen?: KatalogQuelle[];
+}
+
 /** The catalogue from a model's reply; `bisherige` are the measures of the catalogue it refreshes. */
-export function erstelleKatalog(antwort: string, orgName: string, bisherige: Massnahme[] = [], { grundlage }: { grundlage?: string | null } = {}): Katalog {
+export function erstelleKatalog(antwort: string, orgName: string, bisherige: Massnahme[] = [], { grundlage, quellen = [] }: KatalogOptionen = {}): Katalog {
   const json = antwort.match(/\{[\s\S]*\}/)?.[0];
   if (!json) throw new Error("Kein JSON in Katalogantwort");
   const parsed = object(JSON.parse(json));
+  if (!Array.isArray(parsed.massnahmen)) throw new Error("Ungültiger Maßnahmenkatalog");
+  const massnahmen = parsed.massnahmen.map((eintrag) => {
+    const m = object(eintrag);
+    // A link in prose would bypass source matching, especially in the Markdown export.
+    for (const wert of [m.titel, m.beschreibung, m.wer, m.eigener_beitrag]) {
+      if (typeof wert === "string" && /https?:\/\/|\]\(|<a\s/i.test(wert)) throw new Error("Links nur in den Quellen erlaubt");
+    }
+    return { ...m, quellen: waehleQuellen(m.quellen, quellen) };
+  });
   return leseKatalog({
     version: Date.now(),
     org_name: orgName,
@@ -119,7 +136,7 @@ export function erstelleKatalog(antwort: string, orgName: string, bisherige: Mas
       // Invalid implications should not retry the whole catalogue or hide the evidence.
       folgen: grundlage ? folgen.safeParse(parsed.ausblick).data ?? null : null,
     },
-    massnahmen: behalteTitel(parsed.massnahmen, bisherige),
+    massnahmen: behalteTitel(massnahmen, bisherige),
   });
 }
 
@@ -147,6 +164,11 @@ export function exportiereKatalog(katalog: Katalog): string {
     for (const m of gruppe.massnahmen) {
       lines.push(`### ${m.titel}`, `**Bereich:** ${m.bereich}`, "", m.beschreibung);
       if (m.verantwortung === "fremd") lines.push(`**Entscheidet:** ${m.wer}`, `**Dein Beitrag:** ${m.eigener_beitrag}`);
+      lines.push("", "**Quellen**");
+      for (const { text, url } of quellenZeilen(m.quellen)) {
+        const label = text.replace(/[\\[\]*_`&]/g, "\\$&");
+        lines.push(url ? `- [${label}](<${url.replaceAll("&", "&amp;")}>)` : text);
+      }
       lines.push("");
     }
   }

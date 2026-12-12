@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { KatalogQuellen } from "@/components/katalog-quellen";
 
 const GEDANKEN = [
   "Lese Ihre Reifegradbewertung …",
@@ -10,6 +11,7 @@ const GEDANKEN = [
   "Unterscheide eigen umsetzbare von externen Maßnahmen …",
   "Schätze Aufwand und Realisierbarkeit ein …",
   "Formuliere konkrete Handlungsempfehlungen …",
+  "Prüfe passende Quellen für die Maßnahmen …",
   "Verteile Maßnahmen auf die Modernisierungsbereiche …",
   "Überprüfe Vollständigkeit und Stimmigkeit …",
   "Finalisiere den Katalog …",
@@ -173,6 +175,7 @@ function KatalogInhalt({ katalog, loading, katalogRevision, onAktualisieren, cha
                             {m.eigener_beitrag && <p style={{ fontSize: "11px", color: "rgba(0,18,90,0.55)", margin: "4px 0" }}><strong style={{ color: "#1a2e5a" }}>Ihr Beitrag:</strong> {m.eigener_beitrag}</p>}
                           </>
                         )}
+                        <KatalogQuellen quellen={m.quellen} />
                       </div>
                     )}
                   </div>
