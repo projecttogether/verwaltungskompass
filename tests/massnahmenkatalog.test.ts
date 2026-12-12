@@ -31,6 +31,21 @@ test("invalid catalogue entries are rejected without silently changing classific
   assert.equal(leseKatalog({ ...valid, massnahmen: Array.from({ length: 15 }, () => item) }).massnahmen.length, 15);
 });
 
+test("the outlook survives storage and export, without accepting model figures or invalidating legacy catalogues", () => {
+  const massnahmen = katalog().massnahmen;
+  const folgen = { personal: "Vertretungen einarbeiten.", leistungen: "Terminbedarf prüfen.", digitalisierung: "Anträge online vorprüfen." };
+  const erstellen = (ausblick: unknown) => erstelleKatalog(JSON.stringify({ ausblick, massnahmen }), "Testkommune", [], { grundlage: "Datierte Grundlage" });
+  const gespeichert = leseKatalog(erstellen(folgen));
+  assert.deepEqual(gespeichert.ausblick, { grundlage: "Datierte Grundlage", folgen });
+  assert.match(exportiereKatalog(gespeichert), /## Ausblick 2040[\s\S]*Datierte Grundlage[\s\S]*Personal: Vertretungen[\s\S]*Leistungen: Terminbedarf[\s\S]*Digitalisierung: Anträge/);
+  assert.equal(leseKatalog({ ...gespeichert, ausblick: undefined }).ausblick, undefined);
+  for (const unbrauchbar of [undefined, {}, { ...folgen, personal: "15 Stellen fehlen." }, { ...folgen, leistungen: " " }]) {
+    const sicher = erstellen(unbrauchbar);
+    assert.deepEqual(sicher.ausblick, { grundlage: "Datierte Grundlage", folgen: null });
+    assert.deepEqual(sicher.massnahmen, massnahmen);
+  }
+});
+
 test("a longer name of an area becomes its label; other names are rejected with the name", () => {
   const item = katalog().massnahmen[0];
   for (const [name, label] of [

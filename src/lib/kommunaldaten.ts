@@ -1,6 +1,6 @@
 import daten from "@/data/kommunen-grunddaten.json";
 import wegweiser from "@/data/kommunen-wegweiser.json";
-import { anzeigeText, type Kommune } from "./kommunen";
+import { anzeigeText, kurzAnzeige, type Kommune } from "./kommunen";
 
 // Amtliche Grunddaten je Gemeinde, erzeugt mit scripts/kommunen-aktualisieren.py,
 // ergänzt um Strukturdaten aus dem Wegweiser Kommune (scripts/wegweiser-aktualisieren.py).
@@ -131,15 +131,40 @@ const TOLERANZ = {
   breitband: () => 2,
 } satisfies Partial<Record<keyof Region["werte"], (landwert: number) => number>>;
 
-/**
- * Strukturdaten aus dem Wegweiser Kommune. Gemeinden unter 5.000 Einwohner:innen haben dort keine
- * eigenen Werte; dann gelten die des Gemeindeverbands oder, ohne Finanzwerte, die des Kreises.
- */
-function strukturZeilen(g: Grunddaten): string | null {
+function strukturRegion(g: Grunddaten) {
   const eigene = regionen.gemeinden[g.ags];
   const verband = !eigene && g.verbandArs ? regionen.verbaende[g.verbandArs] : undefined;
   const kreis = !eigene && !verband ? regionen.kreise[g.ags.slice(0, 5)] : undefined;
-  const r = eigene ?? verband ?? kreis;
+  const gebiet = verband ? `${g.verbandArt} ${g.verband}` : kreis ? `${g.kreisArt ?? "Kreis"} ${g.kreis}` : null;
+  return { region: eigene ?? verband ?? kreis, gebiet, kreis };
+}
+
+function vorausberechnung(w: Region["werte"], gebiet?: string | null) {
+  const werte = [
+    w.entwicklungBis2040?.[1] === 2040 && `Bevölkerung ${mitVorzeichen(w.entwicklungBis2040[0])} % gegenüber 2020`,
+    w.medianalter2040?.[1] === 2040 && `Medianalter der Bevölkerung ${zahl(w.medianalter2040[0], 1)} Jahre`,
+  ].filter(Boolean);
+  return werte.length ? `Vorausberechnung bis 2040${gebiet ? ` (nur ${gebiet})` : ""}: ${werte.join(", ")}` : null;
+}
+
+/** Identical evidence for the catalogue prompt and the visible outlook. Free text has no local data. */
+export function ausblickGrundlage(orgName: string): string | null {
+  const g = findeGrunddaten(orgName);
+  if (!g) return null;
+  const { region, gebiet } = strukturRegion(g);
+  const prognose = region && vorausberechnung(region.werte, gebiet);
+  const alter = !gebiet && region?.werte.medianalter;
+  return [
+    g.einwohner != null && `In ${kurzAnzeige(g)} lebten ${zahl(g.einwohner)} Menschen (Destatis, Stand ${daten.datenstand}).`,
+    alter && `Das Medianalter lag bei ${zahl(alter[0], 1)} Jahren (Wegweiser Kommune, ${alter[1]}).`,
+    (gebiet || !prognose) && "Für die Gemeinde liegt keine eigene Vorausberechnung für 2040 vor.",
+    prognose && `${prognose} (${wegweiser.quelle}, abgerufen am ${datum(wegweiser.abgerufenAm)}).`,
+  ].filter(Boolean).join(" ");
+}
+
+/** Smaller municipalities use association or district data, without district finances. */
+function strukturZeilen(g: Grunddaten): string | null {
+  const { region: r, gebiet, kreis } = strukturRegion(g);
   if (!r) return null;
   const land = regionen.laender[g.bundesland]?.werte ?? {};
   const w = r.werte;
@@ -154,16 +179,13 @@ function strukturZeilen(g: Grunddaten): string | null {
     r.demografietyp && `Demografietyp ${r.demografietyp} der Bertelsmann Stiftung: ${wegweiser.demografietypen[String(r.demografietyp) as keyof typeof wegweiser.demografietypen]}`,
     w.entwicklung5Jahre && `Bevölkerungsentwicklung der letzten fünf Jahre: ${mitVorzeichen(w.entwicklung5Jahre[0])} % (${w.entwicklung5Jahre[1]}${vergleich("entwicklung5Jahre", (n) => `${mitVorzeichen(n)} %`)})`,
     w.medianalter && `Medianalter der Bevölkerung: ${zahl(w.medianalter[0], 1)} Jahre (${w.medianalter[1]}${vergleich("medianalter", (n) => `${zahl(n, 1)} Jahre`)})`,
-    (w.entwicklungBis2040 || w.medianalter2040) && `Vorausberechnung bis 2040: ${[
-      w.entwicklungBis2040 && `Bevölkerung ${mitVorzeichen(w.entwicklungBis2040[0])} % gegenüber 2020`,
-      w.medianalter2040 && `Medianalter der Bevölkerung ${zahl(w.medianalter2040[0], 1)} Jahre`,
-    ].filter(Boolean).join(", ")}`,
+    vorausberechnung(w),
     !kreis && w.steuernProKopf && `Steuereinnahmen pro Kopf, Mittel der letzten vier Jahre: ${zahl(w.steuernProKopf[0])} € (${w.steuernProKopf[1]}${vergleich("steuernProKopf", (n) => `${zahl(n)} €`)})`,
     !kreis && w.personalProKopf && `Personalausgaben pro Kopf: ${zahl(w.personalProKopf[0])} € (${w.personalProKopf[1]}). Sie hängen stark davon ab, welche Aufgaben selbst erledigt, ausgelagert oder vom Gemeindeverband oder Kreis übernommen werden; vergleiche sie nur vorsichtig.`,
     w.sgb2Quote && `SGB-II-Quote, Anteil der unter 65-Jährigen mit Bürgergeld: ${zahl(w.sgb2Quote[0], 1)} % (${w.sgb2Quote[1]}${vergleich("sgb2Quote", (n) => `${zahl(n, 1)} %`)})`,
     w.breitband && `Haushalte mit mindestens 100 Mbit/s: ${zahl(w.breitband[0], 1)} % (${w.breitband[1]}${vergleich("breitband", (n) => `${zahl(n, 1)} %`)})`,
   ].filter(Boolean);
-  const kopf = eigene ? "Strukturdaten (Wegweiser Kommune, Landeswerte zum Vergleich):"
-    : `Strukturdaten (Wegweiser Kommune): Für Gemeinden unter 5.000 Einwohner:innen gibt es dort keine eigenen Werte. Die folgenden gelten für ${verband ? `${g.verbandArt} ${g.verband}` : `${g.kreisArt ?? "Kreis"} ${g.kreis}`}, nicht für die Gemeinde allein:`;
+  const kopf = !gebiet ? "Strukturdaten (Wegweiser Kommune, Landeswerte zum Vergleich):"
+    : `Strukturdaten (Wegweiser Kommune): Für Gemeinden unter 5.000 Einwohner:innen gibt es dort keine eigenen Werte. Die folgenden gelten für ${gebiet}, nicht für die Gemeinde allein:`;
   return `${kopf}\n${zeilen.map((z) => `- ${z}`).join("\n")}`;
 }

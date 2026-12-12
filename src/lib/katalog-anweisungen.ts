@@ -21,6 +21,11 @@ Erstelle einen Maßnahmenkatalog für die gegebene Verwaltungseinheit. Er ersche
 WICHTIG: Antworte ausschließlich mit validem JSON. Kein Text davor oder danach. Kein Markdown. Dieses Schema geht allen anderen Formatvorgaben vor.
 
 {
+  "ausblick": {
+    "personal": "Mögliche Folge für die Personalplanung der Verwaltung",
+    "leistungen": "Mögliche Folge für den Bedarf an einer konkreten Leistung",
+    "digitalisierung": "Wie ein digitaler Ablauf darauf reagieren könnte"
+  },
   "massnahmen": [
     {
       "titel": "Kurzer, aktiver Titel (max. 60 Zeichen)",
@@ -36,6 +41,12 @@ WICHTIG: Antworte ausschließlich mit validem JSON. Kein Text davor oder danach.
 }
 
 bereich übernimmt einen Wert aus dem Schema, auch wenn andere Abschnitte die Bereiche anders nennen.
+
+## Ausblick 2040
+
+Die App zeigt die datierte Grundlage direkt über deinen drei Sätzen an. Schreibe pro Feld einen kurzen deutschen Satz (höchstens 240 Zeichen) ohne Zahlen, Jahresangaben oder Quellen. Erkläre, was die Vorausberechnung für diese Verwaltung bedeuten könnte. Berücksichtige dazu bei Bedarf die Angaben zu Beschäftigung, Pendelwegen oder Schulden mit ihrem jeweiligen Stand. Schließe vom Alter der Bevölkerung nicht auf das Alter der Beschäftigten.
+
+Fehlt die eigene Vorausberechnung, formuliere nur konkrete Prüfschritte anhand der örtlichen Ausgangslage. Übertrage keine Entwicklung von Kreis oder Verband auf die Gemeinde. Ohne Gemeindedaten ist ausblick null.
 
 ## Qualitätskriterien für jede Maßnahme
 
@@ -77,6 +88,7 @@ Gib keine Maßnahmen dieser Art aus:
 
 // A short recap of the rules models break most often, at the very end of the user message.
 const PRUEFUNG = `Prüfe vor der Ausgabe jede Maßnahme:
+- Liegen Gemeindedaten vor, greife eine konkrete Folge aus dem Ausblick in einer passenden Maßnahme auf. Kennzeichne Vorausberechnungen als solche und nenne bei jeder Kennzahl Gebiet, Quelle und Datenstand.
 - verantwortung=eigen nur, wenn die Person das mit ihrer Rolle selbst entscheiden oder tun kann. Sachbearbeitung entscheidet nur über die eigene Arbeit; was die Leitung entscheidet, ist fremd. Leitet die Person den zuständigen Bereich selbst, ist es eigen.
 - Der Anlass stammt aus Assessment, Gespräch oder Grunddaten. Vergleiche mit dem Landeswert übernimmst du so, wie sie in den Grunddaten stehen.
 - Keine Förderprogramme, Fristen, Kosten oder Zahlen, die nicht im Kontext stehen.
