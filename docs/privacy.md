@@ -11,7 +11,7 @@ advice. The [operator tasks](#operator-tasks) at the end are outside the code.
 | Setting | Effect |
 | --- | --- |
 | AI provider key and `AI_MODEL` | AI features send assessment data to that provider ([AI provider](#ai-provider)). Without them nothing leaves the server for AI |
-| Account settings (`DATABASE_URL`, `BETTER_AUTH_SECRET`, mail) | Enable sign-in, saving and the [database](#database) and [mail provider](#mail-provider). Without them there is no database and no cookie |
+| Account settings (`DATABASE_URL`, `BETTER_AUTH_SECRET`, mail) | Enable sign-in, saving, [daily usage counts](#daily-usage-counts), the [database](#database) and [mail provider](#mail-provider). Without them there is no database and no cookie |
 | `KONTO_EINWILLIGUNG=1` | Sign-in requires consent to the privacy policy and terms; consent is stored per text version ([consent](#consent-at-sign-in)) |
 | `KONTO_SITZUNG_IP_UA=1` | Sessions also store the IP address and user agent. Off by default |
 | `SENTRY_DSN` | The server sends [error reports](#error-reports) to Sentry. Without it nothing is reported |
@@ -24,16 +24,18 @@ advice. The [operator tasks](#operator-tasks) at the end are outside the code.
 | --- | --- | --- |
 | Municipality, department, role and level; answers, current phase and question; conversation, with a flag on a reply that was cut off; action catalogue; questionnaire version; for members the saved assessment's ID and revision | `sessionStorage` key `kompass_sitzung` | Until the tab is closed (a browser may restore it when a closed tab is reopened). Signing out clears it in that tab |
 | Category explanations, a reply while it streams | Page memory | Until reload or leaving the page |
+| Start time of a fresh check, only when accounts are enabled | Page memory | Until the first result, reload or leaving the check |
 | Session token | HttpOnly cookie `better-auth.session_token` (`__Secure-` prefix over HTTPS), only after sign-in | 30 days, renewed at most daily while the member uses member pages; deleted at sign-out |
 
-There are no other cookies, no `localStorage`, no analytics or tracking, and no
-external scripts. Fonts and logos are served by the application. The content
+There are no other cookies, no `localStorage` entries and no external scripts.
+Fonts and logos are served by the application. The content
 security policy only allows images from the application itself.
 
 ## Requests from the browser
 
 | Request | Data sent to the server | When |
 | --- | --- | --- |
+| `POST /api/nutzung` | One fixed event name, including a duration range for results | Only with accounts enabled, on a page view or action |
 | `GET /api/kommunaldaten` | Municipality name as typed or picked | While picking a municipality, only with AI enabled |
 | `POST /api/erklaerung`, `/api/chat`, `/api/katalog` | Context, answers, recent conversation (at most 40 messages), accepted catalogue | From the results page on, only with AI enabled |
 | `/api/auth/*`, `/api/konto*`, `/api/bewertungen*` | Email address, sign-in code, consent version, profile, assessments | Only with accounts, when signing in or saving |
@@ -42,6 +44,34 @@ The application does not store request bodies outside the database tables
 below. The start page and the first step of `/check` tell users, before the
 first AI request, that their progress stays in the tab and what AI features
 send to which provider ([datenschutz-hinweis.tsx](../src/components/datenschutz-hinweis.tsx)).
+
+## Daily usage counts
+
+With account settings configured, the browser reports views of the home,
+check, sign-in, member, comparison and legal pages to this application.
+It also reports a fresh check, submitting the context, the first answer to
+each question (number only), showing results from the questionnaire, starting
+advice, creating a catalogue, exporting a PDF and completing sign-in.
+It sends no entered data, selected answers, URLs with parameters or identifiers
+in the event. The referrer is limited to the origin. No analytics service,
+additional cookie or browser storage is used.
+
+The browser groups elapsed time from a fresh start to the first result into
+under 5, 5 to under 15, 15 to under 30 or at least 30 minutes. This includes
+idle time. A resumed check or another evaluation has no duration.
+
+As with other requests, the server receives ordinary HTTP headers and any
+existing session cookie. It checks the session without renewing it to select
+the signed-in or anonymous counter. Each accepted event increments one
+PostgreSQL counter for that calendar day in Europe/Berlin. The application
+keeps no event log, IP address, user agent, exact time, account ID, session
+ID or free text for analytics. The request limit also uses no identifiers.
+Operators should check their own proxy and access log settings.
+
+Only admins can see the last 14 days at `/admin/nutzung`. Counts describe
+actions and cannot link steps to a person or session. Skips, repeated actions,
+checks spanning days and dropped requests affect completion ratios. Account
+deletion leaves shared counts unchanged.
 
 ## AI provider
 
@@ -96,6 +126,7 @@ window ends ([limiter.ts](../src/lib/limiter.ts)); Better Auth prunes its own.
 | Client IP address (IPv6 per /64) or account ID, with a request count | AI request limits | 15 minutes |
 | Email address (lower case), with a count | Sign-in codes per address | 10 minutes and 24 hours |
 | Account ID, with a count | Saves and deletion codes per account | 15 and 10 minutes |
+| One shared count per server process | Usage reporting limit | 1 minute |
 | Client IP address and request path, with a count | Better Auth request limits | 1 to 10 minutes |
 | Requests waiting for or using a provider slot | AI concurrency | During the request (at most 90 s waiting, 120 s provider call) |
 | Public municipal politics data | Cache without accounts | 24 hours |
@@ -119,6 +150,7 @@ codes: they are keyed by email address and expire after 10 minutes.
 | `bewertung` | Saved assessments: context, answers, phase, conversation (with the cut-off flag), catalogue, questionnaire version, revision, times | Until the member or an admin deletes it, or the account is removed |
 | `einwilligung` | Account ID, text version, time of first consent to that version | Until the account is removed |
 | `kommunal_cache` | Public data per municipality key; no user data | Replaced after 24 hours |
+| `nutzung` | Calendar day, fixed event name (including the result duration range), signed-in yes/no, count | No automatic expiry |
 
 A member deletes their account with an emailed code. All sessions end at once,
 and the account with everything above is removed 30 days later, unless the
@@ -187,7 +219,7 @@ and processes:
 
 - The privacy policy text in `inhalte/datenschutz.md`, the terms in
   `inhalte/nutzungsbedingungen.md`, and an imprint (for example as a footer link).
-- The legal basis for accounts, and whether consent at sign-in is needed.
+- The legal basis for accounts and usage counts, retention of the counts, and whether consent is needed.
 - Whether storing the assessment in `sessionStorage` needs consent under § 25 TDDDG.
 - Data processing agreements with the hosting, mail, AI and error reporting
   providers, and any transfers to third countries.

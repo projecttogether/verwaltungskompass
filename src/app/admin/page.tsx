@@ -19,6 +19,7 @@ export default async function AdminSeite({ searchParams }: { searchParams: Promi
   return (
     <AdminRahmen email={mitglied.email}>
       <h1 style={stil.titel}>Verwaltung</h1>
+      <a href="/admin/nutzung" className="btn-text" style={stil.textLink}>Nutzungsstatistik →</a>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px", margin: "20px 0 32px" }}>
         {[
           ["Konten", zahlen.konten],

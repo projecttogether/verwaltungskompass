@@ -133,8 +133,12 @@ function interpretiereAntwort(raw: string) {
   };
 }
 
+export interface BeratungOptionen {
+  melde?: (aktion: "beratung" | "katalog") => void;
+}
+
 // Callers submit intentions. This module owns the conversation and request ordering.
-export function createBeratung(transport: BeratungTransport) {
+export function createBeratung(transport: BeratungTransport, optionen: BeratungOptionen = {}) {
   let stand = leererStand();
   let kontext: BeratungKontext | null = null;
   let enabled = false;
@@ -246,7 +250,11 @@ export function createBeratung(transport: BeratungTransport) {
         }
       }
       if (!success) throw lastError;
-      if (isCurrent()) publish({ katalog, katalogRevision: stand.katalogRevision + 1 });
+      if (isCurrent()) {
+        const neu = !stand.katalog;
+        publish({ katalog, katalogRevision: stand.katalogRevision + 1 });
+        if (neu) optionen.melde?.("katalog");
+      }
     } catch {
       if (isCurrent()) publish({ katalogError: "Der Maßnahmenkatalog konnte nicht erstellt werden. Bitte später erneut versuchen." });
     } finally {
@@ -396,6 +404,7 @@ export function createBeratung(transport: BeratungTransport) {
         return;
       }
       gestartet = true;
+      optionen.melde?.("beratung");
       // No article before the name, which may be "Flensburg, Stadt" or "Landkreis Harburg", and no
       // invented role when the field is blank.
       const funktion = kontext.funktion.trim();

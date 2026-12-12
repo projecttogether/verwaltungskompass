@@ -1,0 +1,30 @@
+.kennzahlen, .spalten {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+  font-variant-numeric: tabular-nums;
+}
+.kennzahlen dd { font-size: 24px; font-weight: 700; }
+.spalten { grid-template-columns: 1fr; gap: 32px; margin-top: 32px; }
+.spalten section { min-width: 0; scroll-margin-top: 20px; }
+.spalten table + h2 { margin-top: 32px !important; }
+.auswahl { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.auswahl select { flex: 1 1 220px; min-width: 0; }
+.auswahl select:focus-visible { outline: 2px solid var(--reform-mint) !important; }
+.tabelle { width: 100%; font-size: 13px; margin-bottom: 10px; }
+.tabelle td, .tabelle th { padding: 8px 4px; text-align: right; border-bottom: 1px solid #ffffff20; }
+.tabelle th:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
+.tabelle th:not(:first-child) { width: 1%; white-space: nowrap; padding-left: 10px; }
+.tabelle tbody th { font-weight: 400; }
+.tabelle th:nth-child(2) { color: var(--reform-mint); }
+.tabelle th:nth-child(3) { color: #bcaaff; }
+.tabelle td:last-child { font-weight: 700; }
+.balken { display: flex; height: 4px; background: #ffffff10; margin-top: 4px; border-radius: 2px; overflow: hidden; }
+@media (min-width: 850px) {
+  .kennzahlen { grid-template-columns: repeat(4, 1fr); }
+  .spalten { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; }
+}
+@media (max-width: 430px) {
+  .tabelle { font-size: 12px; }
+}

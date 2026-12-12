@@ -91,6 +91,7 @@ Tests use Node's built-in test runner with `tsx`; there is no browser test suite
 | [konten.test.ts](../tests/konten.test.ts) | Code sign-in through Better Auth, session length, per-address code limits per 10 minutes and per day, deletion codes, restore window, removal, and the MailerSend payload |
 | [konto-routes.test.ts](../tests/konto-routes.test.ts) | Ownership checks, origin checks, account and admin routes, admin re-sign-in, overview lists, storage budget, assessment limit under parallel saves, save rate limit, disabled accounts, and AI rate limits |
 | [anfragen.test.ts](../tests/anfragen.test.ts) | Streamed body limits, request schemas, proxy trust, IPv6 /64 identities, exact origins, limiter cleanup, provider history, concurrency and shared budgets |
+| [nutzung.test.ts](../tests/nutzung.test.ts) | Daily aggregates, sign-in split, duration ranges, trend boundaries, input limits and outages |
 | [datenschutz.test.ts](../tests/datenschutz.test.ts) | Legal texts read at request time, hidden pages and links without them, sanitized Markdown, privacy notice wording, consent at sign-in per text version, sessions without IP address and user agent |
 | [sicherheitsheader.test.ts](../tests/sicherheitsheader.test.ts) | Security headers and Content-Security-Policy in `next.config.js` |
 

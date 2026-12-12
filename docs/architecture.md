@@ -43,6 +43,7 @@ job queue; a timer in the server process removes expired accounts.
 | [konten.ts](../src/lib/konten.ts) | Profile, deletion codes, the 30-day restore window, and final removal |
 | [bewertungen.ts](../src/lib/bewertungen.ts) | Saved assessments, always scoped to the owning user |
 | [admin.ts](../src/lib/admin.ts) | Admin read models and assessment removal |
+| [nutzung.ts](../src/lib/nutzung.ts), [nutzungsstatistik.ts](../src/lib/nutzungsstatistik.ts) | Fixed usage events, duration ranges, daily counters and [admin trends](privacy.md#daily-usage-counts) |
 | [sitzungsspeicher.ts](../src/components/check/sitzungsspeicher.ts) | Tab state in `sessionStorage`, including the previous format |
 | [bewertung-speicher.ts](../src/lib/bewertung-speicher.ts) | Creating and auto-saving a member's assessment: debounce, revisions, conflicts, retries |
 | [use-bewertung-speicher.ts](../src/components/check/use-bewertung-speicher.ts) | React binding for auto-save: current state, page visibility, status |

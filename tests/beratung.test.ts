@@ -603,3 +603,29 @@ test("a reload does not revive the refresh of an older incomplete reply", async 
   await beratung.sendMessage("Noch eine"); await settle();
   assert.equal(kataloge, 0);
 });
+
+test("usage reports only a real advice start and the first accepted catalogue", async () => {
+  const meldungen: string[] = [];
+  const spaet = deferred<unknown>();
+  let aufrufe = 0;
+  const beratung = createBeratung({
+    erklaerung: async () => "",
+    chat: async () => fertig("Antwort"),
+    katalog: async () => ++aufrufe === 1 ? spaet.promise : katalog(),
+  }, { melde: (aktion) => meldungen.push(aktion) });
+  beratung.setKontext(kontext, false);
+  beratung.start();
+  assert.deepEqual(meldungen, []);
+  beratung.setKontext(kontext, true);
+  beratung.start();
+  await settle();
+  assert.deepEqual(meldungen, ["beratung"]);
+  await beratung.refreshKatalog();
+  spaet.resolve(katalog("Veraltet"));
+  await settle();
+  await beratung.refreshKatalog();
+  const stand = beratung.getSnapshot();
+  beratung.restoreKontext(kontext, stand.messages, stand.katalog, true);
+  beratung.start();
+  assert.deepEqual(meldungen, ["beratung", "katalog"]);
+});

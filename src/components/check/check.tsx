@@ -24,6 +24,8 @@ import { ladeSitzung, loescheSitzung, speichereSitzung } from "./sitzungsspeiche
 import { useBewertungSpeicher } from "./use-bewertung-speicher";
 import { SpeicherKnopf } from "./speicher-knopf";
 import { KontoLink } from "@/components/konto/seitenkopf";
+import { meldeNutzung } from "@/components/nutzung";
+import { ergebnisEreignis } from "@/lib/nutzung";
 import { DatenschutzHinweis, type DatenschutzAngaben } from "@/components/datenschutz-hinweis";
 import { LogoLink, useProduktname } from "@/components/marke";
 import type { BewertungStand } from "@/lib/bewertung";
@@ -100,7 +102,17 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
   const [scoreResult, setScoreResult] = useState<ScoreResult | null>(() => initial && ["ergebnis", "chat"].includes(initial.phase) ? berechneScore(initial.antworten, initial.kontext.ebene) : null);
   const [aufgeklappt, setAufgeklappt] = useState<Record<string, boolean>>({});
   const [gesamtOffen, setGesamtOffen] = useState(false);
-  const { beratung, messages, chatLaed, streamContent, katalog, katalogLoading, katalogError, katalogUpdated, katalogRevision, erklaerungen, erklaerungLaed } = useBeratung(initial, aiEnabled);
+  const melde = konto.aktiv ? meldeNutzung : undefined;
+  const { beratung, messages, chatLaed, streamContent, katalog, katalogLoading, katalogError, katalogUpdated, katalogRevision, erklaerungen, erklaerungLaed } = useBeratung(initial, aiEnabled, { melde });
+
+  // Only a fresh check has a known start. Reloads and saved assessments resume without a timer.
+  const beginn = useRef<number | null>(null);
+  useEffect(() => {
+    if (browser && melde && !initial && beginn.current === null) {
+      beginn.current = performance.now();
+      melde("start");
+    }
+  }, [browser, melde, initial]);
 
   const [streamAnzeige, setStreamAnzeige] = useState({ nachrichten: -1, text: "" });
   const streamLaenge = useRef({ nachrichten: -1, laenge: 0 });
@@ -206,6 +218,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
   }, [geladen, stand, speicher.bewertungId, speicher.revision]);
 
   function starteFragebogen() {
+    melde?.("kontext");
     setNichtGeoeffnet(false);
     setPhase("assessment");
     if (!darfSpeichern || !stand) return;
@@ -275,6 +288,8 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
   }, [beratung, antworten, ebene, kommune, orgTyp, funktion, positionFachbereich, aiEnabled]);
 
   function weiterZuErgebnis() {
+    melde?.(ergebnisEreignis(beginn.current === null ? null : performance.now() - beginn.current));
+    beginn.current = null;
     setScoreResult(berechneScore(antworten, ebene));
     beratung.aktualisiereKontext({ orgName: kommune, orgTyp, funktion, positionFachbereich, ebene, antworten }, aiEnabled);
     goToPhase("ergebnis");
@@ -438,6 +453,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                     key={idx}
                     onClick={() => {
                       if (antworten[frage.id] === idx) return;
+                      if (antworten[frage.id] === undefined) melde?.(`frage:${frage.nummer}`);
                       beratung.verwerfeAuswertung();
                       setAntworten((p) => ({ ...p, [frage.id]: idx }));
                     }}
@@ -661,7 +677,12 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
               onClick={async () => {
                 setExportFehler(null);
                 setExportLaed(true);
-                try { if (stand) await exportiereErgebnis(stand, erklaerungen, produktname); }
+                try {
+                  if (stand) {
+                    await exportiereErgebnis(stand, erklaerungen, produktname);
+                    melde?.("export");
+                  }
+                }
                 catch { setExportFehler("PDF konnte nicht erstellt werden. Bitte versuchen Sie es erneut."); }
                 finally { setExportLaed(false); }
               }}
@@ -959,7 +980,10 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
               onExportieren={stand ? async () => {
                 setExportFehler(null);
                 setExportLaed(true);
-                try { await exportiereVollbericht(stand, erklaerungen, produktname); }
+                try {
+                  await exportiereVollbericht(stand, erklaerungen, produktname);
+                  melde?.("export");
+                }
                 catch { setExportFehler("PDF konnte nicht erstellt werden. Bitte versuchen Sie es erneut."); }
                 finally { setExportLaed(false); }
               } : undefined}
