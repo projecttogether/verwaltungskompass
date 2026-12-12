@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { meldeNutzung } from "@/components/nutzung";
 import { Seitenkopf } from "./seitenkopf";
 import * as stil from "./stil";
 
@@ -80,6 +81,7 @@ export function Anmelden({ weiter, erneut = null, rechtstexte, einwilligung = nu
         : error.status === 429 ? "Zu viele Versuche. Bitte warten Sie einige Minuten." : "Der Code ist nicht korrekt oder abgelaufen.");
       return;
     }
+    meldeNutzung("anmeldung");
     // Full navigation so server-rendered pages see the new session.
     window.location.assign(weiter);
   }

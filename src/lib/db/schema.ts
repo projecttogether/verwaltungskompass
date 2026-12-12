@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, jsonb, index, integer, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, date, text, timestamp, boolean, jsonb, index, integer, primaryKey } from "drizzle-orm/pg-core";
 import type { BewertungStand } from "../bewertung";
 
 const zeit = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -91,4 +91,12 @@ export const kommunalCache = pgTable("kommunal_cache", {
   abgerufenAm: zeit("abgerufen_am").notNull(),
 });
 
-export const schema = { user, session, account, verification, mitglied, bewertung, einwilligung, kommunalCache };
+/** Daily counters only. A result event includes its coarse duration range. */
+export const nutzung = pgTable("nutzung", {
+  tag: date("tag").notNull(),
+  ereignis: text("ereignis").notNull(),
+  angemeldet: boolean("angemeldet").notNull(),
+  anzahl: integer("anzahl").notNull(),
+}, (t) => [primaryKey({ columns: [t.tag, t.ereignis, t.angemeldet] })]);
+
+export const schema = { user, session, account, verification, mitglied, bewertung, einwilligung, kommunalCache, nutzung };

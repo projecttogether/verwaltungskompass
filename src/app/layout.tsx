@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { MarkeProvider } from "@/components/marke";
+import { Seitenaufruf } from "@/components/nutzung";
+import { getKontoCapabilities } from "@/lib/konto-config";
 import { getAiCapabilities } from "@/lib/ai-config";
 import { leseBetreiber } from "@/lib/inhalte";
 import "./globals.css";
@@ -42,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="de">
       <body className={`${rubik.variable} ${fraunces.variable}`} style={{ fontFamily: "var(--font-rubik), sans-serif" }}>
         <MarkeProvider name={leseBetreiber().name}>{children}</MarkeProvider>
+        {getKontoCapabilities().konten && <Seitenaufruf />}
       </body>
     </html>
   );

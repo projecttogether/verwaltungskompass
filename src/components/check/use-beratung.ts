@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { BewertungStand } from "@/lib/bewertung";
 import type { Katalog } from "@/lib/massnahmenkatalog";
-import { createBeratung } from "@/lib/beratung";
+import { createBeratung, type BeratungOptionen } from "@/lib/beratung";
 import { beratungHttp } from "@/lib/beratung-http";
 
 function restore(beratung: ReturnType<typeof createBeratung>, initial: BewertungStand, aiEnabled: boolean) {
@@ -12,10 +12,10 @@ function restore(beratung: ReturnType<typeof createBeratung>, initial: Bewertung
   if (initial.phase === "chat") beratung.start();
 }
 
-export function useBeratung(initial?: BewertungStand, aiEnabled = false) {
+export function useBeratung(initial?: BewertungStand, aiEnabled = false, optionen: BeratungOptionen = {}) {
   const [start] = useState(initial);
   const [beratung] = useState(() => {
-    const b = createBeratung(beratungHttp);
+    const b = createBeratung(beratungHttp, optionen);
     if (initial) restore(b, initial, false);
     return b;
   });

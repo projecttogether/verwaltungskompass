@@ -10,6 +10,7 @@ German field names and enum values are part of the current contract.
 | Method and path | Purpose | Success response |
 | --- | --- | --- |
 | `GET /-/healthz` | Process liveness | `{ "status": "OK", "timestamp": "<ISO timestamp>" }` |
+| `POST /api/nutzung` | Increment a [daily usage count](privacy.md#daily-usage-counts) | 204 with no body |
 | `POST /api/erklaerung` | Explain one assessment category | `{ "erklaerung": "<text>" }` |
 | `POST /api/chat` | Generate the next advice reply | Streamed `text/plain` reply with an [end status](#chat-stream) |
 | `POST /api/katalog` | Create or update an action catalogue | A validated `Katalog` object |
@@ -29,6 +30,17 @@ and 40,000 characters total, with 20,000 characters per message. Chat requires a
 nonempty history ending with a user message. The browser selects recent provider
 context without discarding the full saved conversation, and does not duplicate
 catalogue history under a second JSON key.
+
+## Usage counts
+
+`POST /api/nutzung` accepts a single JSON string up to 64 bytes, such as
+`"start"`, `"frage:1"` or `"ergebnis:unter5"`. The server accepts only the
+[listed events](../src/lib/nutzung.ts) and canonical question numbers. It
+determines the date and sign-in state itself. Unknown values, sign-in events
+without a session, disabled accounts and database failures return 204 without
+counting. Invalid JSON returns 400 and oversized requests return 413. With
+accounts enabled, the configured public origin must match (403). A separate
+process-wide limit of 1,200 requests per minute returns 429 with `Retry-After`.
 
 ## Account routes
 
