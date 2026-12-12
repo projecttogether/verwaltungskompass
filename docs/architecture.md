@@ -149,8 +149,18 @@ values, matched by the nine-digit regional key `verbandArs`, or else its
 district's values without the finance figures; the prompt says which unit the
 values describe. `scripts/wegweiser-aktualisieren.py` writes
 `src/data/kommunen-wegweiser.json` from the portal's REST interface.
-How the model should use all municipal data (sparingly, and only to support a
-recommendation) is part of the operator's system prompt.
+The operator's system prompt guides how sparingly the model uses these data
+for recommendations.
+
+The advice catalogue opens with “Ausblick 2040”. `ausblickGrundlage` supplies
+the same dated evidence to the model and the reader. It separates observations
+from the Wegweiser projection relative to 2020 and identifies any association
+or district projection as regional. Missing local projections are explicit.
+The catalogue request also generates the implications for staff, services and
+digitalisation. This adds no request and leaves the chat introduction unchanged.
+The outlook travels with the catalogue through storage, refresh and export.
+Older catalogues gain it on their next successful refresh.
+
 `scripts/kommunen-aktualisieren.py` generates both `src/data/kommunen.json` (picker list, bundled for the browser)
 and `src/data/kommunen-grunddaten.json` (server only) from one file, so their
 display texts stay identical. Same-named municipalities in one district get a

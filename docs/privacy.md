@@ -52,7 +52,11 @@ Only with AI enabled. The server sends each request to the configured provider
 | --- | --- |
 | Category explanations | Role, department, municipality, the category's answers with their wording, official base data of the municipality |
 | Chat | The [advice prompt](ai/README.md) (operator texts), municipality, role, department and level, official base and structure data, public municipal politics data, assessment evidence, the recent conversation. To continue a cut-off reply, its text up to the last whole word and a fixed instruction to continue it |
-| Catalogue | As chat, but the conversation without an incomplete reply or continuation request, plus the last accepted catalogue |
+| Catalogue | As chat, but the conversation without an incomplete reply or continuation request, plus the last accepted measures and the dated municipal evidence for the 2040 outlook |
+
+The outlook is part of the catalogue in the browser tab and in saved
+assessments. On refresh the server rebuilds its evidence from the municipal
+data and omits the previous outlook from the provider request.
 
 With Anthropic, the chat model can run Anthropic's web search with queries it
 derives from the conversation, usually naming the municipality. OpenAI requests
