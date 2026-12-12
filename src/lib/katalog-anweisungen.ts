@@ -89,7 +89,7 @@ Gib keine Maßnahmen dieser Art aus:
 - Ziel sind 8 bis 12 Maßnahmen. Relevanz geht vor Anzahl: Ist der Kontext dünn, sind weniger als 8 in Ordnung. Fülle nicht mit allgemeinen Maßnahmen auf.
 - Priorisiere nach echtem Hebel, nicht nach Einfachheit. Die wichtigste Maßnahme steht zuerst.
 - Decke möglichst alle vier Gruppen ab (eigen/niedrig, eigen/hoch, fremd/niedrig, fremd/hoch), aber nur mit passenden Maßnahmen. Eine Gruppe darf leer bleiben.
-- Die Bewertung erfolgte für die Ebene: ${ebeneLabel}. Passe die Maßnahmen an diese Ebene und an das, was für den Organisationstyp (${orgTyp}) realistisch ist.
+- Gewählte Ebene: ${ebeneLabel}. Passe die Maßnahmen an diese Ebene und an das, was für den Organisationstyp (${orgTyp}) realistisch ist.
 - Stützt sich eine Maßnahme auf Grunddaten oder Ratsvorlagen, nenne den Befund mit Kurzquelle in Klammern in der beschreibung, etwa (Destatis, Stand 31.12.2025). URLs nur im Feld quellen.`;
 }
 
@@ -108,7 +108,7 @@ const PRUEFUNG = `Prüfe vor der Ausgabe jede Maßnahme:
  */
 export function katalogAuftrag(nurAktualisieren: boolean): string {
   if (!nurAktualisieren) {
-    return `Erstelle einen ersten Maßnahmenkatalog. Stütze dich auf Assessment, Rolle und Grunddaten; erfinde nichts, was nicht im Kontext steht.
+    return `Erstelle einen ersten Maßnahmenkatalog. Nutze das Gespräch, die Angaben zur Person, Grunddaten und vorhandene Assessment-Antworten. Erfinde nichts, was nicht im Kontext steht.
 
 ${PRUEFUNG}`;
   }

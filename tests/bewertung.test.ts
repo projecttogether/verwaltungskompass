@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { FRAGEN, EBENEN, FRAGEBOGEN_VERSION } from "../src/lib/reifegrad-model";
-import { gespeicherteForm, kanonisch, leseBewertungStand, uebersicht, vergleiche } from "../src/lib/bewertung";
+import { ergebnis, gespeicherteForm, kanonisch, leseBewertungStand, uebersicht, vergleiche } from "../src/lib/bewertung";
 import { beispielStand } from "./konto-fixtures";
 import { katalog } from "./fixtures";
 
@@ -49,6 +49,19 @@ test("overview recomputes scores from answers instead of trusting stored values"
   assert.equal(u.prozent, 100);
   assert.equal(u.stufe, "1", "absolute cutoffs apply to partial assessments");
   assert.equal(u.beantworteteFragen, 2);
+});
+
+test("direct advice has no result until an answer is given, even a zero-point answer", () => {
+  const direkt = leseBewertungStand(beispielStand({ phase: "chat", antworten: {}, katalog: katalog() }));
+  const u = uebersicht(direkt);
+  assert.equal(ergebnis(direkt), null);
+  assert.deepEqual([u.phase, u.massnahmen, u.beantworteteFragen, u.gesamtFragen], ["chat", 1, 0, FRAGEN.length]);
+  assert.deepEqual([u.prozent, u.stufe, u.stufeLabel], [null, null, null]);
+  const beantwortet = { ...direkt, antworten: { f1: 0 } };
+  assert.equal(uebersicht(beantwortet).prozent, 0);
+  assert.equal(uebersicht(beantwortet).stufe, "1");
+  assert.ok(vergleiche(direkt, beantwortet).zeilen.every((z) => z.a === null && z.differenz === null));
+  assert.equal(leseBewertungStand({ ...direkt, phase: "ergebnis" }).phase, "assessment");
 });
 
 test("comparison shows per-category differences and notes on limited comparability", () => {

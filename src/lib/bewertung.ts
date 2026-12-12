@@ -60,9 +60,11 @@ export function leseBewertungStand(input: unknown): BewertungStand {
   const parsed = standSchema.safeParse(input);
   if (!parsed.success) throw new Error("Ungültiger Bewertungsstand");
   const { kontext, antworten, nachrichten, katalog, ...rest } = parsed.data;
-  leseReifegrad(antworten, kontext.ebene);
+  const score = leseReifegrad(antworten, kontext.ebene);
   return {
     ...rest,
+    // Older tabs could reach the results after skipping every question.
+    phase: rest.phase === "ergebnis" && !score.beantworteteFragen ? "assessment" : rest.phase,
     kontext,
     antworten: { ...(antworten as Record<string, number>) },
     // Client-side error notices are display state, not conversation.
@@ -106,8 +108,9 @@ export function neuerBewertungStand(kontext: BewertungKontext): BewertungStand {
   return { version: 1, fragebogenVersion: FRAGEBOGEN_VERSION, phase: "assessment", aktuelleFrage: 0, kontext, antworten: {}, nachrichten: [], katalog: null };
 }
 
-export function ergebnis(stand: Pick<BewertungStand, "antworten" | "kontext">): ScoreResult {
-  return berechneScore(stand.antworten, stand.kontext.ebene);
+export function ergebnis(stand: Pick<BewertungStand, "antworten" | "kontext">): ScoreResult | null {
+  const score = berechneScore(stand.antworten, stand.kontext.ebene);
+  return score.beantworteteFragen ? score : null;
 }
 
 export interface BewertungUebersicht {
@@ -116,9 +119,9 @@ export interface BewertungUebersicht {
   ebeneLabel: string;
   phase: BewertungPhase;
   fragebogenVersion: number;
-  prozent: number;
-  stufe: string;
-  stufeLabel: string;
+  prozent: number | null;
+  stufe: string | null;
+  stufeLabel: string | null;
   beantworteteFragen: number;
   gesamtFragen: number;
   massnahmen: number;
@@ -133,11 +136,11 @@ export function uebersicht(stand: BewertungStand): BewertungUebersicht {
     ebeneLabel: EBENEN[stand.kontext.ebene].label,
     phase: stand.phase,
     fragebogenVersion: stand.fragebogenVersion,
-    prozent: score.prozent,
-    stufe: score.stufe,
-    stufeLabel: score.stufeLabel,
-    beantworteteFragen: score.beantworteteFragen,
-    gesamtFragen: score.gesamtFragen,
+    prozent: score?.prozent ?? null,
+    stufe: score?.stufe ?? null,
+    stufeLabel: score?.stufeLabel ?? null,
+    beantworteteFragen: score?.beantworteteFragen ?? 0,
+    gesamtFragen: FRAGEN.length,
     massnahmen: stand.katalog?.massnahmen.length ?? 0,
     nachrichten: stand.nachrichten.length,
   };
@@ -175,11 +178,11 @@ export function vergleiche(a: BewertungStand, b: BewertungStand): Vergleich {
   const zeile = (kategorie: VergleichZeile["kategorie"], label: string, pa: number | null, pb: number | null): VergleichZeile =>
     ({ kategorie, label, a: pa, b: pb, differenz: pa === null || pb === null ? null : pb - pa });
   const zeilen = [
-    zeile("gesamt", "Gesamt", ea.beantworteteFragen ? ea.prozent : null, eb.beantworteteFragen ? eb.prozent : null),
+    zeile("gesamt", "Gesamt", ea?.prozent ?? null, eb?.prozent ?? null),
     ...(Object.keys(KATEGORIEN) as Kategorie[]).map((k) => {
-      const ka = ea.kategorieScores[k];
-      const kb = eb.kategorieScores[k];
-      return zeile(k, KATEGORIEN[k].label, ka.beantwortet ? ka.prozent : null, kb.beantwortet ? kb.prozent : null);
+      const ka = ea?.kategorieScores[k];
+      const kb = eb?.kategorieScores[k];
+      return zeile(k, KATEGORIEN[k].label, ka?.beantwortet ? ka.prozent : null, kb?.beantwortet ? kb.prozent : null);
     }),
   ];
   const hinweise: string[] = [];
@@ -189,7 +192,7 @@ export function vergleiche(a: BewertungStand, b: BewertungStand): Vergleich {
   if (a.kontext.ebene !== b.kontext.ebene) {
     hinweise.push(`Die Bewertungen betreffen unterschiedliche Ebenen (${EBENEN[a.kontext.ebene].label} und ${EBENEN[b.kontext.ebene].label}).`);
   }
-  if (ea.beantworteteFragen < ea.gesamtFragen || eb.beantworteteFragen < eb.gesamtFragen) {
+  if (!ea || !eb || ea.beantworteteFragen < ea.gesamtFragen || eb.beantworteteFragen < eb.gesamtFragen) {
     hinweise.push("Mindestens eine Bewertung ist unvollständig. Prozentwerte beziehen sich nur auf beantwortete Fragen.");
   }
   return { zeilen, hinweise };

@@ -125,7 +125,7 @@ test("the privacy notice names the AI provider only with AI, and links the priva
     assert.match(mitKi, /Titel und Status ausgewählter Maßnahmen.*Notizen bleiben im Konto/);
     assert.match(mitKi, /href="\/datenschutz"/);
   }
-  assert.match(html({ variante: "ausfuehrlich", kiAnbieter: "Mistral AI", konten: false, datenschutzSeite: false }), /Ab der Auswertung.*Antworten.*Nachrichten.*Mistral AI/);
+  assert.match(html({ variante: "ausfuehrlich", kiAnbieter: "Mistral AI", konten: false, datenschutzSeite: false }), /Auswertung oder direkt die Beratung.*Antworten.*Nachrichten.*Mistral AI/);
   assert.equal(html({ variante: "chat", kiAnbieter: null, konten: true, datenschutzSeite: true }), "");
   assert.match(html({ variante: "chat", kiAnbieter: "OpenAI", konten: false, datenschutzSeite: false }), /OpenAI/);
 });

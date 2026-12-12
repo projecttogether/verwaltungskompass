@@ -7,7 +7,7 @@ import type { BewertungKontext } from "@/lib/bewertung";
 import { auswahl, gleicheMassnahme, passtZumKontext, STATUS } from "@/lib/fortschritt";
 
 const GEDANKEN = [
-  "Lese Ihre Reifegradbewertung …",
+  "Lese Ihre Angaben …",
   "Identifiziere Stärken und Entwicklungsfelder …",
   "Prüfe Handlungsspielräume Ihrer Verwaltung …",
   "Priorisiere Maßnahmen nach Wirkungshebel …",
@@ -97,8 +97,8 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision
   if (!katalog) {
     return (
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "32px", textAlign: "center" }}>
-        <div style={{ fontSize: "32px", marginBottom: "12px" }}>📋</div>
-        <p role={error ? "alert" : undefined} style={{ fontSize: "14px", color: "rgba(0,18,90,0.55)" }}>{error ?? "Noch kein Maßnahmenkatalog vorhanden."}</p>
+        <h2 style={{ fontSize: "16px", fontWeight: 700, marginBottom: "8px" }}>Maßnahmenkatalog</h2>
+        <p role={error ? "alert" : undefined} style={{ fontSize: "14px", color: "rgba(0,18,90,0.55)" }}>{error ?? "Schildern Sie Ihr Anliegen im Chat. Hier erscheinen anschließend passende Maßnahmen."}</p>
         {error && <button onClick={onAktualisieren} style={{ marginTop: "12px", fontSize: "13px", textDecoration: "underline" }}>Erneut versuchen</button>}
       </div>
     );

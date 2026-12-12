@@ -1,7 +1,7 @@
 "use client";
 
-import { KATEGORIEN, FRAGEN, getFrageText, generiereEinschaetzung, type Kategorie } from "@/lib/reifegrad-model";
-import { ausblickZeilen, gruppiereKatalog } from "@/lib/massnahmenkatalog";
+import { EBENEN, KATEGORIEN, FRAGEN, getFrageText, generiereEinschaetzung, type Kategorie } from "@/lib/reifegrad-model";
+import { ausblickZeilen, gruppiereKatalog, type Katalog } from "@/lib/massnahmenkatalog";
 import { quellenZeilen } from "@/lib/katalog-quellen";
 import { ergebnis, type BewertungStand } from "@/lib/bewertung";
 
@@ -149,7 +149,7 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
 
   // Label (small, grey — no allcaps)
   rb(); doc.setFontSize(7.5); setC("#9ca3af");
-  doc.text(`${produktname} · ${vollbericht ? "Vollständiger Bericht" : "Auswertung"}`, M, y);
+  doc.text(`${produktname} · ${!score ? "Maßnahmenkatalog" : vollbericht ? "Vollständiger Bericht" : "Auswertung"}`, M, y);
   y += 8;
 
   // Kommune (largest font)
@@ -158,7 +158,7 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
   y += 8;
 
   // Position + Funktion
-  const sub = [kontext.positionFachbereich, kontext.funktion].filter(Boolean).join(" · ");
+  const sub = [kontext.positionFachbereich, kontext.funktion, !score && EBENEN[kontext.ebene].label].filter(Boolean).join(" · ");
   if (sub) {
     rb(); doc.setFontSize(9); setC("#6b7280");
     doc.text(sub, M, y);
@@ -173,6 +173,14 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
   // Thick dark divider
   setF("#00125A"); doc.rect(M, y, CW, 1.5, "F");
   y += 16; // FIX 1: more space after thick divider
+
+  if (!score) {
+    if (vollbericht && katalog) {
+      schreibeKatalog(katalog);
+      doc.save(`Massnahmenkatalog-${kontext.orgName.replace(/\s+/g, "-")}.pdf`);
+    }
+    return;
+  }
 
   // ── HAUPTÜBERSCHRIFT ────────────────────────────────────
   mainHeading("Ergebnis der Modernisierungsreifegradbewertung");
@@ -272,6 +280,10 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
   // ── VOLLBERICHT: MASSNAHMENKATALOG ──────────────────────
   if (vollbericht && katalog) {
     doc.addPage(); isFirstPage = false; y = M; pageHeader(); y += 6;
+    schreibeKatalog(katalog);
+  }
+
+  function schreibeKatalog(katalog: Katalog) {
     mainHeading("Modernisierungs-Maßnahmenkatalog");
 
     if (katalog.ausblick) {
@@ -387,7 +399,7 @@ export async function exportiereErgebnis(stand: ExportStand, erklaerungen: Recor
   await exportPDF(stand, erklaerungen, produktname, false);
 }
 
-/** Full report: the result, the action catalogue if there is one, and every answer in the wording of the assessed level. */
+/** The catalogue alone for direct advice, otherwise the full report including results and answers. */
 export async function exportiereVollbericht(stand: ExportStand, erklaerungen: Record<string, string>, produktname: string) {
   await exportPDF(stand, erklaerungen, produktname, true);
 }

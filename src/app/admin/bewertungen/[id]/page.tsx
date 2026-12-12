@@ -45,23 +45,25 @@ export default async function AdminBewertungSeite({ params }: { params: Promise<
         {loeschen}
       </div>
 
-      <h2 style={{ ...stil.abschnittTitel, marginTop: "28px" }}>Ergebnis: {score.prozent}% · Stufe {score.stufe} ({score.beantworteteFragen} von {score.gesamtFragen} Fragen)</h2>
-      <div style={{ ...stil.karte, padding: "4px 12px", overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "560px" }}>
-          <thead><tr><th scope="col" style={kopfzelle}>Frage</th><th scope="col" style={kopfzelle}>Antwort</th></tr></thead>
-          <tbody>
-            {(Object.keys(KATEGORIEN) as Kategorie[]).flatMap((k) => [
-              <tr key={k}><th colSpan={2} scope="colgroup" style={{ ...zelle, fontWeight: 700 }}>{KATEGORIEN[k].label} · {score.kategorieScores[k].beantwortet ? `${score.kategorieScores[k].prozent}%` : "nicht beantwortet"}</th></tr>,
-              ...score.kategorieScores[k].fragen.map((f) => (
-                <tr key={f.id}>
-                  <td style={{ ...zelle, width: "40%" }}>{f.titel}</td>
-                  <td style={zelle}>{f.antwort === undefined ? <span style={stil.klein}>übersprungen</span> : `${f.antwort}/${f.max} · ${f.option}`}</td>
-                </tr>
-              )),
-            ])}
-          </tbody>
-        </table>
-      </div>
+      {score && <>
+        <h2 style={{ ...stil.abschnittTitel, marginTop: "28px" }}>Ergebnis: {score.prozent}% · Stufe {score.stufe} ({score.beantworteteFragen} von {score.gesamtFragen} Fragen)</h2>
+        <div style={{ ...stil.karte, padding: "4px 12px", overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "560px" }}>
+            <thead><tr><th scope="col" style={kopfzelle}>Frage</th><th scope="col" style={kopfzelle}>Antwort</th></tr></thead>
+            <tbody>
+              {(Object.keys(KATEGORIEN) as Kategorie[]).flatMap((k) => [
+                <tr key={k}><th colSpan={2} scope="colgroup" style={{ ...zelle, fontWeight: 700 }}>{KATEGORIEN[k].label} · {score.kategorieScores[k].beantwortet ? `${score.kategorieScores[k].prozent}%` : "nicht beantwortet"}</th></tr>,
+                ...score.kategorieScores[k].fragen.map((f) => (
+                  <tr key={f.id}>
+                    <td style={{ ...zelle, width: "40%" }}>{f.titel}</td>
+                    <td style={zelle}>{f.antwort === undefined ? <span style={stil.klein}>übersprungen</span> : `${f.antwort}/${f.max} · ${f.option}`}</td>
+                  </tr>
+                )),
+              ])}
+            </tbody>
+          </table>
+        </div>
+      </>}
 
       <h2 style={{ ...stil.abschnittTitel, marginTop: "28px" }}>Beratung ({stand.nachrichten.length} Nachrichten)</h2>
       <div style={{ ...stil.karte, display: "flex", flexDirection: "column", gap: "12px" }}>
