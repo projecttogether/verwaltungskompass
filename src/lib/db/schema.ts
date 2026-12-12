@@ -1,5 +1,6 @@
 import { pgTable, date, text, timestamp, boolean, jsonb, index, integer, primaryKey } from "drizzle-orm/pg-core";
 import type { BewertungStand } from "../bewertung";
+import type { Fortschritt } from "../fortschritt";
 
 const zeit = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
@@ -68,6 +69,7 @@ export const bewertung = pgTable("bewertung", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   stand: jsonb("stand").$type<BewertungStand>().notNull(),
+  fortschritt: jsonb("fortschritt").$type<Fortschritt[]>().notNull().default([]),
   /** Increases with every save. Saves must name the revision they build on. */
   revision: integer("revision").notNull().default(1),
   erstelltAm: zeit("erstellt_am").notNull().defaultNow(),

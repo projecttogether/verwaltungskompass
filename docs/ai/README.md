@@ -48,6 +48,13 @@ the model how sparingly to use these data and the municipal politics section.
   [the explanation route](../../src/app/api/erklaerung/route.ts). They do not read
   these Markdown files.
 
+For a member's saved assessment, chat and catalogue requests include the
+current status and title of selected measures for the same municipal context.
+[fortschritt-beratung.ts](../../src/lib/fortschritt-beratung.ts) puts these
+values in a JSON line in the user message. The instructions tell the model to
+treat the line as data, help with next steps and blockers and avoid proposing
+completed or dropped work again. Private notes stay out of provider requests.
+
 Provider, model and effort come from `AI_PROVIDER`, `AI_MODEL` and `AI_EFFORT`
 (see [deployment](../deployment.md#ai-provider-and-model)); the code holds no
 model IDs. [ki-anbieter.ts](../../src/lib/ki-anbieter.ts) sends the same requests

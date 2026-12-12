@@ -12,7 +12,7 @@ function restore(beratung: ReturnType<typeof createBeratung>, initial: Bewertung
   if (initial.phase === "chat") beratung.start();
 }
 
-export function useBeratung(initial?: BewertungStand, aiEnabled = false, optionen: BeratungOptionen = {}) {
+export function useBeratung(initial?: BewertungStand, aiEnabled = false, { bewertungId, ...optionen }: BeratungOptionen & { bewertungId?: string } = {}) {
   const [start] = useState(initial);
   const [beratung] = useState(() => {
     const b = createBeratung(beratungHttp, optionen);
@@ -22,7 +22,11 @@ export function useBeratung(initial?: BewertungStand, aiEnabled = false, optione
   const stand = useSyncExternalStore(beratung.subscribe, beratung.getSnapshot, beratung.getSnapshot);
   const [abgelaufen, setAbgelaufen] = useState<Katalog | null>(null);
   useEffect(() => () => beratung.cancel(), [beratung]);
-  useEffect(() => { if (start) restore(beratung, start, aiEnabled); }, [beratung, start, aiEnabled]);
+  useEffect(() => {
+    if (!start) return;
+    beratung.setBewertungId(bewertungId ?? null);
+    restore(beratung, start, aiEnabled);
+  }, [beratung, start, aiEnabled, bewertungId]);
   useEffect(() => {
     if (!stand.katalogRevision || !stand.katalog) return;
     const timer = setTimeout(() => setAbgelaufen(stand.katalog), 4000);

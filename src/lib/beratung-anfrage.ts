@@ -12,8 +12,8 @@ const assessment = z.object({ antworten: antworten.default({}), ebene: ebene.def
 const verlauf = z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(MAX_KI_NACHRICHT_ZEICHEN) }))
   .max(MAX_KI_NACHRICHTEN).refine((messages) => messages.reduce((n, m) => n + m.content.length, 0) <= MAX_KI_VERLAUF_ZEICHEN);
 
-export const chatAnfrage = z.object({ ...kontext, assessment, messages: verlauf.refine((messages) => messages.length > 0 && messages.at(-1)?.role === "user") });
-export const katalogAnfrage = z.object({ ...kontext, assessment, chatHistory: verlauf.default([]), nurAktualisieren: z.boolean().default(false), bisherigerKatalog: z.unknown().optional() });
+export const chatAnfrage = z.object({ ...kontext, bewertungId: z.uuid().optional(), assessment, messages: verlauf.refine((messages) => messages.length > 0 && messages.at(-1)?.role === "user") });
+export const katalogAnfrage = z.object({ ...kontext, bewertungId: z.uuid().optional(), assessment, chatHistory: verlauf.default([]), nurAktualisieren: z.boolean().default(false), bisherigerKatalog: z.unknown().optional() });
 export const erklaerungAnfrage = z.object({ ...kontext, antworten, ebene: ebene.default("gesamtverwaltung"), kategorie: z.enum(Object.keys(KATEGORIEN) as [keyof typeof KATEGORIEN, ...Array<keyof typeof KATEGORIEN>]) });
 
 export async function leseKiAnfrage<T extends z.ZodType>(req: Request, schema: T): Promise<z.output<T> | Response> {

@@ -42,6 +42,8 @@ job queue; a timer in the server process removes expired accounts.
 | [auth.ts](../src/lib/auth.ts) | Better Auth with email one-time codes and 30-day rolling sessions |
 | [konten.ts](../src/lib/konten.ts) | Profile, deletion codes, the 30-day restore window, and final removal |
 | [bewertungen.ts](../src/lib/bewertungen.ts) | Saved assessments, always scoped to the owning user |
+| [fortschritt.ts](../src/lib/fortschritt.ts) | Selection identity, progress fields and limits |
+| [fortschritt-beratung.ts](../src/lib/fortschritt-beratung.ts) | Owner and context checks for the status data sent to advice |
 | [admin.ts](../src/lib/admin.ts) | Admin read models and assessment removal |
 | [nutzung.ts](../src/lib/nutzung.ts), [nutzungsstatistik.ts](../src/lib/nutzungsstatistik.ts) | Fixed usage events, duration ranges, daily counters and [admin trends](privacy.md#daily-usage-counts) |
 | [sitzungsspeicher.ts](../src/components/check/sitzungsspeicher.ts) | Tab state in `sessionStorage`, including the previous format |
@@ -293,6 +295,21 @@ account routes answer 404 or 503 and pages show no sign-in links.
 - **Profile:** municipality, department, and role. They pre-fill new assessments
   and are updated whenever a member starts a questionnaire or saves a tab.
   Saved assessments keep the context they were created with.
+- **Measure progress** belongs to a single saved assessment. Members expand a
+  suggestion in the catalogue to select it. The browser first saves the current
+  catalogue, even if the opening chat reply is still streaming. The server
+  checks the selection against that member's saved catalogue. It keeps the
+  original title, category and description for the municipality, department and
+  level. Only an exact match shows the status on a refreshed card. A dropped or
+  reworded suggestion remains editable in the earlier selections and in
+  “Mein Bereich”. Neither the order nor a model's continuation number can move
+  a note to another suggestion.
+  The separate `bewertung.fortschritt` column survives assessment writes.
+  Each edit or removal needs the current entry token. Account locking serializes
+  progress and assessment writes against the same storage budget. The member
+  overview reads status values only and loads the details on expansion.
+  Starting another assessment creates a separate selection. Members can compare
+  the new assessment with an earlier one as usual.
 - **Comparison** shows category percentages of two assessments and notes
   different levels, questionnaire versions, or incomplete answers.
 - **Deletion:** a member confirms with a fresh emailed code. The account is

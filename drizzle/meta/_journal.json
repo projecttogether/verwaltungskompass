@@ -29,6 +29,13 @@
       "when": 1797102407968,
       "tag": "0003_nutzung",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797106665313,
+      "tag": "0004_massnahmenfortschritt",
+      "breakpoints": true
     }
   ]
 }

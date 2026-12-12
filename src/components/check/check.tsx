@@ -86,6 +86,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
     return { sitzung, nichtGeoeffnet };
   });
   const initial = start.sitzung?.stand;
+  const darfSpeichern = !!konto.mitglied && !konto.mitglied.vorgemerkt;
   // A tab restored past the first step skipped its notice; AI requests can start on arrival.
   const hinweisWiederholen = !!initial && initial.phase !== "kontext" && !!datenschutz.kiAnbieter;
   const [phase, setPhase] = useState<Phase>(initial?.phase ?? "kontext");
@@ -103,7 +104,8 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
   const [aufgeklappt, setAufgeklappt] = useState<Record<string, boolean>>({});
   const [gesamtOffen, setGesamtOffen] = useState(false);
   const melde = konto.aktiv ? meldeNutzung : undefined;
-  const { beratung, messages, chatLaed, streamContent, katalog, katalogLoading, katalogError, katalogUpdated, katalogRevision, erklaerungen, erklaerungLaed } = useBeratung(initial, aiEnabled, { melde });
+  const startId = darfSpeichern ? start.sitzung?.bewertungId ?? undefined : undefined;
+  const { beratung, messages, chatLaed, streamContent, katalog, katalogLoading, katalogError, katalogUpdated, katalogRevision, erklaerungen, erklaerungLaed } = useBeratung(initial, aiEnabled, { melde, bewertungId: startId });
 
   // Only a fresh check has a known start. Reloads and saved assessments resume without a timer.
   const beginn = useRef<number | null>(null);
@@ -176,7 +178,6 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
     if (phase === "ergebnis") { void import("jspdf"); }
   }, [phase]);
 
-  const darfSpeichern = !!konto.mitglied && !konto.mitglied.vorgemerkt;
   const geladen = browser;
   // ?bewertung=<id> could not be opened (signed out, deleted, or the database failed).
   const [nichtGeoeffnet, setNichtGeoeffnet] = useState(start.nichtGeoeffnet);
@@ -200,6 +201,8 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
 
   const speicher = useBewertungSpeicher(stand, { aktiv: darfSpeichern, pausiert: !geladen || chatLaed });
 
+  const bewertungId = darfSpeichern && speicher.status !== "konflikt" ? speicher.bewertungId : null;
+
   // Link the initialized tab state to external account/advice services after mount.
   useEffect(() => {
     if (!browser) return;
@@ -212,6 +215,8 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
     else if (darfSpeichern && sitzung.bewertungId) void speicher.pruefeUndVerknuepfe(sitzung.bewertungId, sitzung.revision, s);
     if (konto.speichern && darfSpeichern && !sitzung.bewertungId) void speicher.erstelle(s);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { beratung.setBewertungId(bewertungId); }, [beratung, bewertungId]);
 
   useEffect(() => {
     if (geladen && stand) speichereSitzung({ stand, bewertungId: speicher.bewertungId, revision: speicher.revision });
@@ -970,6 +975,10 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
           {/* Katalog Panel */}
           <div className={`katalog-panel${mobileTab === "chat" ? " mobile-hidden" : ""}`} style={{ width: `${katalogWidth}px`, flexShrink: 0, background: "#ffffff", display: "flex", flexDirection: "column", overflowY: "auto" }}>
             <KatalogSidebar
+              key={bewertungId}
+              bewertungId={bewertungId}
+              vorAuswahl={speicher.sichereKatalog}
+              kontext={stand?.kontext}
               katalog={katalog}
               loading={katalogLoading}
               katalogRevision={katalogRevision}

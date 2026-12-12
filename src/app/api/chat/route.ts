@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chatAnfrage } from "@/lib/beratung-anfrage";
+import { massnahmenstand, FORTSCHRITT_HINWEIS } from "@/lib/fortschritt-beratung";
 import { beantworteKiAnfrage } from "@/lib/ki-anfrage";
 import { findeGrunddaten, formatiereKommunaldaten } from "@/lib/kommunaldaten";
 import { getKommunalpolitik, formatiereKommunalpolitik, WARTEZEIT_BERATUNG_MS } from "@/lib/kommunalpolitik";
@@ -10,7 +11,7 @@ export async function POST(req: NextRequest) {
   return beantworteKiAnfrage(req, {
     route: "chat",
     schema: chatAnfrage,
-    async vorbereiten({ orgName, orgTyp, assessment, messages, funktion, positionFachbereich }) {
+    async vorbereiten({ bewertungId, orgName, orgTyp, assessment, messages, funktion, positionFachbereich }) {
       let assessmentContext: string;
       try {
         assessmentContext = formatiereReifegrad(leseReifegrad(assessment.antworten, assessment.ebene));
@@ -25,6 +26,12 @@ export async function POST(req: NextRequest) {
       const ags = findeGrunddaten(orgName)?.ags;
       if (ags) anweisungen += `\n\n${formatiereKommunalpolitik(await getKommunalpolitik().fuerBeratung(ags, WARTEZEIT_BERATUNG_MS))}`;
       anweisungen += `\n\n## Assessment-Ergebnisse\n\n${assessmentContext}\n\nNutze diese Daten als Ausgangspunkt der Beratung. Beziehe dich konkret auf Stärken und Schwächen. Priorisiere: Was hat den größten Hebel für diese Organisation?`;
+      const stand = await massnahmenstand(req, bewertungId, { orgName, funktion, positionFachbereich, ebene: assessment.ebene });
+      if (stand) {
+        anweisungen += `\n\n${FORTSCHRITT_HINWEIS}`;
+        const letzte = messages[messages.length - 1];
+        letzte.content = stand + letzte.content;
+      }
       anweisungen += `\n\n${CHAT_PRUEFUNG}`;
 
       return { mitBeratungsPrompt: true, anweisungen, nachrichten: messages, maxTokens: 12_000, verlaufCachen: true, websuche: "chat" };

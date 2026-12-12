@@ -4,7 +4,7 @@ import { createBewertungSpeicher, type SpeicherTransport } from "../src/lib/bewe
 import { leseBewertungStand, neuerBewertungStand, type BewertungStand } from "../src/lib/bewertung";
 import { KontoAnfrageFehler } from "../src/lib/konto-browser";
 import type { Profil } from "../src/lib/konten";
-import { settle } from "./fixtures";
+import { katalog, settle } from "./fixtures";
 
 /**
  * "netz": the request fails before it reaches the server. "antwort-verloren": the server saves, but the reply is lost.
@@ -101,6 +101,22 @@ async function verknuepft(t: TestContext, start = stand()) {
   umgebung.speicher.verknuepfe(id, revision, start);
   return { ...umgebung, id };
 }
+
+test("selecting a measure waits for the catalogue save even while the first chat reply is pending", async (t) => {
+  const { s, speicher, id } = await verknuepft(t);
+  const neu = { ...stand(), katalog: katalog() };
+  speicher.aktualisiere(neu, { ...aktiv, pausiert: true });
+  const weiter = s.halteSpeichern();
+  let fertig = false;
+  const speichern = speicher.sichereKatalog().then(() => { fertig = true; });
+  await settle();
+  assert.equal(fertig, false);
+  weiter();
+  await speichern;
+  assert.deepEqual(s.zeilen.get(id)!.stand.katalog, neu.katalog);
+  await speicher.sichereKatalog();
+  assert.equal(s.speicherungen().length, 1);
+});
 
 test("changes are saved once after a pause, one after another, each on the latest revision", async (t) => {
   const { s, speicher, warte, id } = await verknuepft(t);

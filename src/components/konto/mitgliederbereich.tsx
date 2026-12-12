@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { BewertungUebersicht } from "@/lib/bewertung";
+import { STATUS, type Status } from "@/lib/fortschritt";
+import { Fortschrittsliste } from "./fortschritt";
 import type { Profil } from "@/lib/konten";
 import { kontoBrowser, formatiereDatum, formatiereDatumZeit } from "@/lib/konto-browser";
 import { authClient } from "@/lib/auth-client";
@@ -17,6 +19,7 @@ export interface BewertungKarte {
   erstelltAm: string;
   aktualisiertAm: string;
   uebersicht: BewertungUebersicht | null;
+  status: Status[];
 }
 
 const PHASE_TEXT: Record<BewertungUebersicht["phase"], string> = {
@@ -39,7 +42,7 @@ export function Mitgliederbereich(props: { email: string; admin: boolean; profil
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "16px", flexWrap: "wrap", marginBottom: "32px" }}>
           <div>
             <h1 style={stil.titel}>Mein Bereich</h1>
-            <p style={stil.text}>Ihre gespeicherten Bewertungen. Änderungen werden beim Bearbeiten automatisch gesichert.</p>
+            <p style={stil.text}>Wiederholen Sie den Check mit einer neuen Bewertung und vergleichen Sie die Ergebnisse.</p>
           </div>
           <a href="/check?neu=1" className="btn-primary" style={stil.knopfPrimaer}>Neue Bewertung starten</a>
         </div>
@@ -53,6 +56,8 @@ export function Mitgliederbereich(props: { email: string; admin: boolean; profil
 
 function Bewertungsliste({ start }: { start: BewertungKarte[] }) {
   const [liste, setListe] = useState(start);
+  const [offen, setOffen] = useState<string | null>(null);
+  const alle = liste.flatMap((b) => b.status);
   const [auswahl, setAuswahl] = useState<string[]>([]);
   const [bestaetigen, setBestaetigen] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -83,6 +88,19 @@ function Bewertungsliste({ start }: { start: BewertungKarte[] }) {
 
   return (
     <section style={{ marginBottom: "40px" }} aria-labelledby="bewertungen">
+      {alle.length > 0 && (
+        <section style={{ ...stil.karte, marginBottom: "24px" }} aria-labelledby="massnahmen">
+          <h2 id="massnahmen" style={stil.abschnittTitel}>Meine Maßnahmen · {alle.length} ausgewählt</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {Object.entries(STATUS).map(([wert, label]) => (
+              <div key={wert} style={stil.text}>
+                <strong style={{ display: "block", fontSize: "22px", color: stil.farben.mint }}>{alle.filter((s) => s === wert).length}</strong>
+                {label}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "14px" }}>
         <h2 id="bewertungen" style={{ ...stil.abschnittTitel, margin: 0 }}>Meine Bewertungen</h2>
         {liste.length > 1 && (
@@ -131,10 +149,24 @@ function Bewertungsliste({ start }: { start: BewertungKarte[] }) {
                     </div>
                   )}
                 </div>
+                {b.status.length > 0 && (
+                  <div style={{ marginTop: "12px" }}>
+                    <button type="button" aria-expanded={offen === b.id} style={{ ...stil.textLink, textAlign: "left" }}
+                      onClick={() => setOffen(offen === b.id ? null : b.id)}>
+                      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" style={{ display: "inline", transform: offen === b.id ? "rotate(90deg)" : undefined }}>
+                        <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" />
+                      </svg>{" "}
+                      Meine Maßnahmen · {b.status.filter((s) => s === "erledigt").length} von {b.status.length} erledigt
+                    </button>
+                    {offen === b.id && <Fortschrittsliste id={b.id} geaendert={(neu) => {
+                      setListe((alt) => alt.map((x) => x.id === b.id ? { ...x, status: neu.map((f) => f.status) } : x));
+                    }} />}
+                  </div>
+                )}
                 <div style={{ display: "flex", gap: "10px", marginTop: "14px", flexWrap: "wrap", alignItems: "center" }}>
                   {bestaetigen === b.id ? (
                     <>
-                      <span style={{ fontSize: "13px" }}>Bewertung endgültig löschen?</span>
+                      <span style={{ fontSize: "13px" }}>Bewertung mit allen ausgewählten Maßnahmen und Notizen endgültig löschen?</span>
                       <button type="button" onClick={() => void loesche(b.id)} className="btn-ghost" style={stil.knopfGefahr}>Ja, löschen</button>
                       <button type="button" onClick={() => setBestaetigen(null)} className="btn-ghost" style={stil.knopfRahmen}>Abbrechen</button>
                     </>

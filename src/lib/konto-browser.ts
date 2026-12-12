@@ -1,4 +1,5 @@
 import type { BewertungStand } from "./bewertung";
+import type { Aenderung, Fortschritt } from "./fortschritt";
 import type { Profil } from "./konten";
 
 // Browser transport for the account and saved-assessment routes.
@@ -32,6 +33,10 @@ export const kontoBrowser = {
   async ladeBewertung(id: string): Promise<{ revision: number; stand: BewertungStand }> {
     const daten = await senden(`/api/bewertungen/${encodeURIComponent(id)}`, "GET");
     return { revision: Number(daten.revision), stand: daten.stand as BewertungStand };
+  },
+  async fortschritt(id: string, aenderung?: Aenderung) {
+    const daten = await senden(`/api/bewertungen/${encodeURIComponent(id)}/fortschritt`, aenderung ? "PUT" : "GET", aenderung);
+    return daten.fortschritt as Fortschritt[];
   },
   async loescheBewertung(id: string) {
     await senden(`/api/bewertungen/${encodeURIComponent(id)}`, "DELETE");
