@@ -8,6 +8,7 @@ import { POST as erklaerung } from "../src/app/api/erklaerung/route";
 import { POST as katalogRoute } from "../src/app/api/katalog/route";
 import { beratungHttp } from "../src/lib/beratung-http";
 import { readAdvicePrompt } from "../src/lib/beratung-prompt";
+import { leseKatalogQuellen } from "../src/lib/inhalte";
 import { ANTWORTPROTOKOLL, CHAT_PRUEFUNG } from "../src/lib/beratung-protokoll";
 import { katalogAnweisungen, katalogAuftrag } from "../src/lib/katalog-anweisungen";
 import { EBENEN } from "../src/lib/reifegrad-model";
@@ -105,7 +106,7 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   assert.equal(typeof nutzung.at(-1)!.dauerMs, "number");
   assert.match(chatSystem, /Für „Testkommune“ liegen keine amtlichen Grunddaten vor/);
   assert.match(chatSystem, /## Recherche im Web/);
-  assert.deepEqual((chatBody.tools as { type: string }[]).map((tool) => tool.type), ["web_search_20260209"], "only chat may search the web");
+  assert.deepEqual((chatBody.tools as { type: string }[]).map((tool) => tool.type), ["web_search_20260209"]);
   assert.ok(chatBody.system![1].text.endsWith(CHAT_PRUEFUNG), "the rule recap ends the chat instructions");
   assert.equal(chatBody.max_tokens, 12_000, "thinking models need room beyond the reply");
 
@@ -129,9 +130,12 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   output = JSON.stringify({ massnahmen: [{ ...katalog("Umformulierter Titel").massnahmen[0], bisher_nr: 1 }] });
   const accepted = await katalogRoute(request("katalog", { ...kontext, assessment, chatHistory: [{ role: "user", content: "Kein Budget" }], nurAktualisieren: true, bisherigerKatalog: katalog("Bewährte Maßnahme") }));
   assert.equal(accepted.status, 200);
-  assert.equal(captured.at(-1)!.tools, undefined, "the catalogue does not search the web");
+  assert.deepEqual(captured.at(-1)!.tools, chatBody.tools, "the catalogue has the same search budget");
   const katalogBody = captured.at(-1)!;
   const katalogSystem = assertCachedAdvicePrompt(katalogBody);
+  assert.match(katalogSystem, /Recherche für den Maßnahmenkatalog/);
+  assert.doesNotMatch(katalogSystem, /Markdown-Link direkt in den Text/);
+  assert.ok(katalogBody.messages[0].content.includes(JSON.stringify(leseKatalogQuellen())));
   assert.equal(katalogBody.system![0].text, chatBody.system![0].text, "chat and catalogue share one cache prefix");
   assert.equal(katalogBody.cache_control, undefined, "the unique catalogue request is not cached as a whole");
   assert.deepEqual((await accepted.json()).massnahmen.map((m: { titel: string }) => m.titel), ["Bewährte Maßnahme"]);
@@ -150,19 +154,26 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
     leistungen: "Prüfen Sie, ob mehr Termine für Anmeldungen nötig werden.",
     digitalisierung: "Eine digitale Vorprüfung könnte Rückfragen zu fehlenden Unterlagen vermeiden.",
   };
-  output = JSON.stringify({ ausblick: { ...folgen, grundlage: "Erfundene Prognose" }, massnahmen: katalog().massnahmen });
+  const [quelle] = leseKatalogQuellen()!;
+  output = JSON.stringify({
+    ausblick: { ...folgen, grundlage: "Erfundene Prognose" },
+    massnahmen: [{ ...katalog().massnahmen[0], quellen: [quelle.url] }],
+  });
   const vorher = captured.length;
   const erster = await (await katalogRoute(request("katalog", { ...kontext, orgName, assessment }))).json();
   assert.equal(captured.length, vorher + 1, "the outlook uses the catalogue call");
   assert.deepEqual(erster.ausblick.folgen, folgen);
+  assert.deepEqual(erster.massnahmen[0].quellen, [quelle]);
   assert.match(erster.ausblick.grundlage, /Vorausberechnung bis 2040: Bevölkerung \+5 % gegenüber 2020/);
   assert.doesNotMatch(erster.ausblick.grundlage, /Erfundene Prognose/);
   assert.match(assertCachedAdvicePrompt(captured.at(-1)!), /"ausblick"/);
   assert.ok(captured.at(-1)!.messages[0].content.includes(erster.ausblick.grundlage));
 
   erster.ausblick.grundlage = "Manipulierte Grundlage";
+  erster.massnahmen[0].quellen[0].titel = "Manipulierter Quellentitel";
   const aktualisiert = await (await katalogRoute(request("katalog", { ...kontext, orgName, assessment, nurAktualisieren: true, bisherigerKatalog: erster }))).json();
-  assert.doesNotMatch(captured.at(-1)!.messages[0].content, /Manipulierte Grundlage/);
+  assert.doesNotMatch(captured.at(-1)!.messages[0].content, /Manipulierte Grundlage|Manipulierter Quellentitel/);
+  assert.deepEqual(aktualisiert.massnahmen[0].quellen, [quelle]);
   assert.ok(captured.at(-1)!.messages[0].content.includes(aktualisiert.ausblick.grundlage));
   assert.match(captured.at(-1)!.messages[0].content, /Ausblick.*Maßnahme/);
 
@@ -227,10 +238,13 @@ test("OpenAI receives the same cached advice prompt, the effort and the conversa
   assert.deepEqual(verlauf, messages);
   assert.deepEqual(nutzung.at(-1), { ...nutzung.at(-1), route: "chat", anbieter: "openai", modell: "openai-test-modell", eingabeGesamt: 15500, cacheGelesen: 15000, cacheGeschrieben: 0, ausgabe: 80, ende: "completed" });
 
-  output = JSON.stringify({ massnahmen: katalog().massnahmen });
+  const [quelle] = leseKatalogQuellen()!;
+  output = JSON.stringify({ massnahmen: [{ ...katalog().massnahmen[0], quellen: [quelle.url, "https://unbelegt.example/"] }] });
   const accepted = await katalogRoute(request("katalog", { ...kontext, assessment }));
   assert.equal(accepted.status, 200);
-  assert.equal((await accepted.json()).massnahmen.length, 1);
+  assert.deepEqual((await accepted.json()).massnahmen[0].quellen, [quelle]);
+  assert.equal(captured.at(-1)!.tools, undefined);
+  assert.ok(captured.at(-1)!.input!.at(-1)!.content.includes(JSON.stringify(leseKatalogQuellen())));
   assert.deepEqual(captured.at(-1)!.input![0], gemeinsam, "chat and catalogue share one cache prefix");
   assert.equal(nutzung.at(-1)!.route, "katalog");
 });
@@ -286,10 +300,13 @@ test("Mistral receives the cached advice prompt first, the effort and the conver
   assert.deepEqual(verlauf, messages);
   assert.deepEqual(nutzung.at(-1), { ...nutzung.at(-1), route: "chat", anbieter: "mistral", modell: "mistral-test-modell", eingabeGesamt: 15500, cacheGelesen: 15000, cacheGeschrieben: 0, ausgabe: 80, ende: "stop" });
 
-  output = JSON.stringify({ massnahmen: katalog().massnahmen });
+  const [quelle] = leseKatalogQuellen()!;
+  output = JSON.stringify({ massnahmen: [{ ...katalog().massnahmen[0], quellen: [quelle.url, "https://unbelegt.example/"] }] });
   const accepted = await katalogRoute(request("katalog", { ...kontext, assessment }));
   assert.equal(accepted.status, 200);
-  assert.equal((await accepted.json()).massnahmen.length, 1);
+  assert.deepEqual((await accepted.json()).massnahmen[0].quellen, [quelle]);
+  assert.equal(captured.at(-1)!.tools, undefined);
+  assert.ok(captured.at(-1)!.messages.at(-1)!.content.includes(JSON.stringify(leseKatalogQuellen())));
   assert.deepEqual((captured.at(-1)! as typeof chatBody).messages[0], gemeinsam, "chat and catalogue share one cache prefix");
   assert.equal(nutzung.at(-1)!.route, "katalog");
 });

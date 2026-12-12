@@ -15,6 +15,7 @@ job queue; a timer in the server process removes expired accounts.
 | [beratung.ts](../src/lib/beratung.ts) | Conversation state, explanations, follow-up parsing, continuation of incomplete replies, and catalogue request ordering |
 | [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the three advice endpoints and the end of the chat stream |
 | [massnahmenkatalog.ts](../src/lib/massnahmenkatalog.ts) | Catalogue acceptance, metadata, grouping, and Markdown export |
+| [katalog-quellen.ts](../src/lib/katalog-quellen.ts) | Catalogue source validation, matching against request data and labels shared by display and exports |
 | [ai-config.ts](../src/lib/ai-config.ts) | AI provider, model and effort from the environment; request-time availability |
 | [ki-anfrage.ts](../src/lib/ki-anfrage.ts) | Fixed order of every advice request (settings, budget, body, provider slot, provider call, response), slot release on every path, advice prompt first |
 | [ki-anbieter.ts](../src/lib/ki-anbieter.ts) | Anthropic, OpenAI and Mistral calls, prompt caching of the shared advice prompt, token usage log |
@@ -221,7 +222,12 @@ Wirkungsziele", becomes that label; other names are rejected:
 Measures with `verantwortung: "fremd"` must also name a decision-maker in `wer`
 and the user's contribution in `eigener_beitrag`. These classifications form
 the four groups shared by display and export. The sidebar exports the catalogue
-as a PDF; the catalogue module also provides a Markdown export.
+as a PDF. The catalogue module also provides a Markdown export. Each measure
+can include dated [sources](content.md#katalog-quellenjson). The model selects
+URLs, and the server fills in the metadata from the operator list or that
+request's Anthropic search results. A refresh matches sources anew, even for
+a measure that keeps its previous title. Older measures without sources
+remain readable and show the same missing-source notice as an empty list.
 
 The catalogue instructions
 ([katalog-anweisungen.ts](../src/lib/katalog-anweisungen.ts)) ask for 8 to 12

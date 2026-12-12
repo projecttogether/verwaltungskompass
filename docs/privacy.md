@@ -52,14 +52,19 @@ Only with AI enabled. The server sends each request to the configured provider
 | --- | --- |
 | Category explanations | Role, department, municipality, the category's answers with their wording, official base data of the municipality |
 | Chat | The [advice prompt](ai/README.md) (operator texts), municipality, role, department and level, official base and structure data, public municipal politics data, assessment evidence, the recent conversation. To continue a cut-off reply, its text up to the last whole word and a fixed instruction to continue it |
-| Catalogue | As chat, but the conversation without an incomplete reply or continuation request, plus the last accepted measures and the dated municipal evidence for the 2040 outlook |
+| Catalogue | As chat, but the conversation without an incomplete reply or continuation request, plus the operator's source list, previous measures without their sources and the dated municipal evidence for the 2040 outlook |
 
 The outlook is part of the catalogue in the browser tab and in saved
 assessments. On refresh the server rebuilds its evidence from the municipal
 data and omits the previous outlook from the provider request.
 
-With Anthropic, the chat model can run Anthropic's web search with queries it
-derives from the conversation, usually naming the municipality. OpenAI requests
+With Anthropic, chat and catalogue generation can run Anthropic's web search.
+The model derives queries from the request and may include the municipality.
+The catalogue instructions limit searches to public topics and places.
+The app stores selected source titles, types, dates and URLs with the catalogue
+in the tab and in saved assessments. Search result blocks stay within the
+provider request and its continuations. The server never opens these links.
+Following a link contacts the destination from the user's device. OpenAI requests
 set `store: false`. Retention, training use and the location of processing
 follow the provider's terms and the operator's contract; the application cannot
 change them.

@@ -28,9 +28,9 @@ the model how sparingly to use these data and the municipal politics section.
 - Chat combines the system prompt, reference material, municipal context, base
   data, canonical assessment evidence, and, with Anthropic, web search
   instructions from [websuche.ts](../../src/lib/websuche.ts). Conversation
-  messages go to the configured provider as the message history. Chat is the
-  only route with a web search tool: Anthropic's server-side
-  `web_search_20260209`, at most 3 searches per reply. OpenAI and Mistral chat
+  messages go to the configured provider as the message history. Chat and
+  catalogue generation can use Anthropic's server-side
+  `web_search_20260209`, at most 3 searches per reply. OpenAI and Mistral
   requests do not search. The model decides whether a question needs current local
   information, such as the mayor, council decisions, or local news.
   [ki-anbieter.ts](../../src/lib/ki-anbieter.ts) streams only text, resumes a
@@ -66,8 +66,8 @@ they cost nothing until a model uses them.
 
 The three parts form the shared advice prompt: one unchanged first block that chat
 and catalogue requests of all users reuse from the provider's cache. With
-Anthropic, the web search tool precedes the system prompt in the cache key, so
-chat and catalogue requests each keep their own cache entry for this prefix. Keep
+Anthropic, the web search tool precedes the system prompt in the cache key.
+Chat and catalogue use the same tool definition and prefix. Keep
 request-specific text out of them. After a content change, the first
 request writes a new cache entry. Models that think before answering spend part
 of the output limit on it, so check the limits when changing `AI_MODEL` or
@@ -137,6 +137,16 @@ one names it in `bisher_nr`, and `erstelleKatalog` in
 [massnahmenkatalog.ts](../../src/lib/massnahmenkatalog.ts) keeps the previous
 title, so users recognize it; models otherwise reword most titles on every
 refresh. The number is not stored.
+
+The request includes the current [operator source list](../content.md#katalog-quellenjson)
+after the cached prompt. Each measure selects exact URLs in `quellen`. The app
+uses only matches from this list or the current Anthropic search results and
+citations, including those received before a paused turn resumed. It takes up
+to three distinct links, preferring operator entries. Web hits use their search
+date, never a guessed publication date. Only chat appends Markdown citations.
+Unmatched URLs disappear. With no matches the measure displays
+“Keine passende Quelle gefunden.” Check that the advice makes no unsupported
+claims about projects, policies, funding or partners.
 
 Each measure's `beschreibung` names the occasion in this unit, a first step the
 user can take within about four weeks, and a plausible contribution without
