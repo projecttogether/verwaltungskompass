@@ -30,5 +30,5 @@ export function useBewertungSpeicher(stand: BewertungStand | null, optionen: { a
   // Leaving /check within the app: send what the debounce had not sent yet.
   useEffect(() => () => speicher.beende(), [speicher]);
 
-  return { ...zustand, verknuepfe: speicher.verknuepfe, pruefeUndVerknuepfe: speicher.pruefeUndVerknuepfe, erstelle: speicher.erstelle };
+  return { ...zustand, sichereKatalog: speicher.sichereKatalog, verknuepfe: speicher.verknuepfe, pruefeUndVerknuepfe: speicher.pruefeUndVerknuepfe, erstelle: speicher.erstelle };
 }

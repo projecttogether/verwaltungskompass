@@ -1,0 +1,1 @@
+ALTER TABLE "bewertung" ADD COLUMN "fortschritt" jsonb DEFAULT '[]'::jsonb NOT NULL;

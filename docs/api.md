@@ -58,10 +58,12 @@ deletion, except where noted. `POST`, `PUT`, and `DELETE` requests need an
 | `POST /api/konto/loeschcode` | Email a code that confirms deletion (5 per 10 minutes) | `{ gesendet: true }` |
 | `POST /api/konto/loeschen` | Confirm deletion with `{ code }`; ends all sessions | `{ geloescht: true, endgueltigAm }` |
 | `POST /api/konto/wiederherstellen` | Undo a deletion request (also while marked) | `{ wiederhergestellt }`, `false` if the account was not marked |
-| `GET /api/bewertungen` | Own saved assessments with recomputed overview | `{ bewertungen: [...] }` |
+| `GET /api/bewertungen` | Own saved assessments with recomputed overview and selected status values | `{ bewertungen: [...] }` |
 | `POST /api/bewertungen` | Save `{ stand }` as a new assessment (max. 200 per account, 409 `ZU_VIELE`) | `201 { id, revision: 1 }` |
 | `GET /api/bewertungen/{id}` | One own assessment | `{ id, revision, erstelltAm, aktualisiertAm, stand }` |
 | `PUT /api/bewertungen/{id}` | Replace its state with `{ stand, revision }`; 409 `KONFLIKT` if `revision` is no longer current | `{ gespeichert: true, revision }` |
+| `GET /api/bewertungen/{id}/fortschritt` | Read the member's selection and private notes | `{ fortschritt: [...] }` |
+| `PUT /api/bewertungen/{id}/fortschritt` | Select, edit or remove one measure | `{ fortschritt: [...] }` |
 | `DELETE /api/bewertungen/{id}` | Delete it | `{ geloescht: true }` |
 | `POST /api/admin/konten/{id}` | Form field `aktion`: `abmelden`, `loeschen`, `wiederherstellen`, `endgueltig-loeschen` | `303` to the admin page |
 | `POST /api/admin/bewertungen/{id}` | Form field `aktion=loeschen` | `303` to the account page |
@@ -77,6 +79,16 @@ together allow 240 saves per account per 15 minutes, then 429 `RATE_LIMITED` wit
 Other users' assessments answer 404. Admin routes answer 403 unless the session's
 address is listed in `ADMIN_EMAILS`, and 403 `NEU_ANMELDEN` when that admin signed
 in more than 24 hours ago.
+
+Progress writes share the account save rate and storage limits. The body limit is
+16 KiB. To select a saved suggestion send `{ massnahme, status, notiz }`, with the
+exact `titel` (up to 200 characters), `beschreibung` (2,000), `bereich` (100),
+`kommune` (300), `fachbereich` (300) and `ebene` (50) in `massnahme`. Each
+assessment can track up to 24 measures. Status is `geplant`, `in_umsetzung`,
+`erledigt` or `verworfen`. The note can be empty or up to 400 characters.
+Edits send `{ fassung, status, notiz }`, removal sends `{ fassung, entfernen: true }`.
+Each write replaces the entry's `fassung` UUID. Stale tokens, duplicate or
+missing suggestions and the selection limit return 409.
 
 ## Advice requests
 
@@ -117,6 +129,11 @@ For `/api/chat`, wrap answers in `assessment.antworten` and supply `messages`:
   "messages": [{ "role": "user", "content": "Where should we start?" }]
 }
 ```
+
+Chat and catalogue requests may include a saved assessment UUID in
+`bewertungId`. For a same-origin request with an active owner session and
+matching context, the server adds the selected titles and current status values
+to the provider request. Advice still works without a saved assessment.
 
 Message roles are `user` and `assistant`. Responses remain German under the
 system prompt. The reply may contain the

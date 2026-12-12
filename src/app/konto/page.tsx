@@ -20,7 +20,7 @@ export default async function KontoSeite() {
       email={mitglied.email}
       admin={mitglied.admin || mitglied.adminNeuAnmelden}
       profil={profil}
-      bewertungen={bewertungen.map((b) => ({ id: b.id, erstelltAm: b.erstelltAm.toISOString(), aktualisiertAm: b.aktualisiertAm.toISOString(), uebersicht: b.uebersicht }))}
+      bewertungen={bewertungen.map((b) => ({ id: b.id, erstelltAm: b.erstelltAm.toISOString(), aktualisiertAm: b.aktualisiertAm.toISOString(), uebersicht: b.uebersicht, status: b.status }))}
     />
   );
 }

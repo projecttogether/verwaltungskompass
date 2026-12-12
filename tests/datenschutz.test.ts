@@ -122,6 +122,7 @@ test("the privacy notice names the AI provider only with AI, and links the priva
     const mitKi = html({ variante, kiAnbieter: "Anthropic", konten: true, datenschutzSeite: true });
     assert.match(mitKi, /Server[^.]*Anthropic/);
     assert.match(mitKi, /Ohne Anmeldung/);
+    assert.match(mitKi, /Titel und Status ausgewählter Maßnahmen.*Notizen bleiben im Konto/);
     assert.match(mitKi, /href="\/datenschutz"/);
   }
   assert.match(html({ variante: "ausfuehrlich", kiAnbieter: "Mistral AI", konten: false, datenschutzSeite: false }), /Ab der Auswertung.*Antworten.*Nachrichten.*Mistral AI/);

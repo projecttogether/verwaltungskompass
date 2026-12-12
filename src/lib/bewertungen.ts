@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
+import { auswahl, gleicheMassnahme, MAX_AUSWAHL, passtZumKontext, type Aenderung, type Fortschritt, type Status } from "./fortschritt";
 import type { Datenbank } from "./db";
 import { bewertung, user } from "./db/schema";
-import { leseBestehendenBewertungStand, uebersichtAusKopf, type BewertungStand, type BewertungUebersicht } from "./bewertung";
+import { leseBestehendenBewertungStand, uebersichtAusKopf, type BewertungKontext, type BewertungStand, type BewertungUebersicht } from "./bewertung";
 
 export const MAX_BEWERTUNGEN_PRO_KONTO = 200;
 /**
@@ -26,6 +27,7 @@ export interface BewertungListenEintrag {
   erstelltAm: Date;
   aktualisiertAm: Date;
   uebersicht: BewertungUebersicht | null;
+  status: Status[];
 }
 
 /**
@@ -61,8 +63,12 @@ export function leseUebersicht(zeile: { kopf: unknown; nachrichten: number; mass
   return uebersichtAusKopf(zeile.kopf, zeile);
 }
 
-const belegterSpeicher = sql<number>`coalesce(sum(pg_column_size(${bewertung.stand})), 0)`.mapWith(Number);
-const groesse = (stand: BewertungStand) => Buffer.byteLength(JSON.stringify(stand));
+const standBytes = sql<number>`pg_column_size(${bewertung.stand})`.mapWith(Number);
+const fortschrittBytes = sql<number>`pg_column_size(${bewertung.fortschritt})`.mapWith(Number);
+const belegterSpeicher = sql<number>`coalesce(sum(${standBytes} + ${fortschrittBytes}), 0)`.mapWith(Number);
+const groesse = (daten: BewertungStand | Fortschritt[]) => Buffer.byteLength(JSON.stringify(daten));
+
+type FortschrittErgebnis = Fortschritt[] | "nicht-gefunden" | "konflikt" | "zu-viele" | "voll";
 
 /** Saved assessments. Every query is scoped to the owning user. */
 export function erstelleBewertungen(options: { db: Datenbank; jetzt?: () => Date }) {
@@ -72,14 +78,53 @@ export function erstelleBewertungen(options: { db: Datenbank; jetzt?: () => Date
 
   return {
     async liste(userId: string): Promise<BewertungListenEintrag[]> {
-      const zeilen = await db.select({ id: bewertung.id, erstelltAm: bewertung.erstelltAm, aktualisiertAm: bewertung.aktualisiertAm, ...uebersichtSpalten })
+      const status = sql<Status[]>`jsonb_path_query_array(${bewertung.fortschritt}, '$[*].status')`
+        .mapWith((wert: unknown): Status[] => typeof wert === "string" ? JSON.parse(wert) : wert as Status[]);
+      const zeilen = await db.select({ id: bewertung.id, erstelltAm: bewertung.erstelltAm, aktualisiertAm: bewertung.aktualisiertAm, status, ...uebersichtSpalten })
         .from(bewertung).where(eq(bewertung.userId, userId)).orderBy(desc(bewertung.aktualisiertAm));
-      return zeilen.map((z) => ({ id: z.id, erstelltAm: z.erstelltAm, aktualisiertAm: z.aktualisiertAm, uebersicht: leseUebersicht(z) }));
+      return zeilen.map((z) => ({ id: z.id, erstelltAm: z.erstelltAm, aktualisiertAm: z.aktualisiertAm, uebersicht: leseUebersicht(z), status: z.status }));
     },
 
     async lade(userId: string, id: string): Promise<GespeicherteBewertung | null> {
       const [z] = await db.select().from(bewertung).where(eigene(userId, id)).limit(1);
       return z ? { id: z.id, revision: z.revision, erstelltAm: z.erstelltAm, aktualisiertAm: z.aktualisiertAm, stand: lies(z.stand) } : null;
+    },
+
+    async fortschritt(userId: string, id: string, kontext?: BewertungKontext) {
+      const passt = kontext && sql`${bewertung.stand} -> 'kontext' = ${JSON.stringify(kontext)}::jsonb`;
+      const [z] = await db.select({ fortschritt: bewertung.fortschritt }).from(bewertung).where(and(eigene(userId, id), passt));
+      if (!z) return null;
+      return kontext ? z.fortschritt.filter((f) => passtZumKontext(f.massnahme, kontext)) : z.fortschritt;
+    },
+
+    /** Independent of assessment revisions: auto-save can neither overwrite notes nor conflict with them. */
+    async aendereFortschritt(userId: string, id: string, eingabe: Aenderung): Promise<FortschrittErgebnis> {
+      return db.transaction(async (tx): Promise<FortschrittErgebnis> => {
+        await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("update");
+        const [z] = await tx.select({ stand: bewertung.stand, fortschritt: bewertung.fortschritt, fortschrittBytes })
+          .from(bewertung).where(eigene(userId, id)).for("update");
+        if (!z) return "nicht-gefunden";
+        const liste = z.fortschritt;
+        const alt = "fassung" in eingabe ? liste.find((f) => f.fassung === eingabe.fassung) : undefined;
+        if ("fassung" in eingabe && !alt) return "konflikt";
+        const neu = liste.filter((f) => f !== alt);
+        if (!("entfernen" in eingabe)) {
+          const massnahme = "massnahme" in eingabe ? eingabe.massnahme : alt!.massnahme;
+          if (!alt) {
+            const stand = lies(z.stand);
+            if (!stand?.katalog?.massnahmen.some((m) => gleicheMassnahme(auswahl(m, stand.kontext), massnahme))
+              || liste.some((f) => gleicheMassnahme(f.massnahme, massnahme))) return "konflikt";
+            if (liste.length >= MAX_AUSWAHL) return "zu-viele";
+          }
+          neu.unshift({ massnahme, status: eingabe.status, notiz: eingabe.notiz, fassung: randomUUID(), aktualisiertAm: jetzt().toISOString() });
+          const [{ belegt }] = await tx.select({ belegt: belegterSpeicher }).from(bewertung).where(eq(bewertung.userId, userId));
+          if (belegt - z.fortschrittBytes + groesse(neu) > MAX_SPEICHER_PRO_KONTO) return "voll";
+        }
+        // Drizzle errors contain the bound values, including private notes.
+        await tx.update(bewertung).set({ fortschritt: neu }).where(eigene(userId, id))
+          .catch(() => { throw new Error("Fortschritt konnte nicht gespeichert werden."); });
+        return neu;
+      });
     },
 
     /** "zu-viele" or "voll" when the account has no room left. */
@@ -106,11 +151,11 @@ export function erstelleBewertungen(options: { db: Datenbank; jetzt?: () => Date
       const bytes = groesse(stand);
       return db.transaction(async (tx): Promise<SpeicherErgebnis> => {
         await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("update");
-        const [vorhanden] = await tx.select({ revision: bewertung.revision }).from(bewertung).where(eigene(userId, id)).limit(1);
+        const [vorhanden] = await tx.select({ revision: bewertung.revision, standBytes }).from(bewertung).where(eigene(userId, id)).limit(1);
         if (!vorhanden) return "nicht-gefunden";
         if (vorhanden.revision !== revision) return "konflikt";
-        const [{ belegt }] = await tx.select({ belegt: belegterSpeicher }).from(bewertung).where(and(eq(bewertung.userId, userId), ne(bewertung.id, id)));
-        if (belegt + bytes > MAX_SPEICHER_PRO_KONTO) return "voll";
+        const [{ belegt }] = await tx.select({ belegt: belegterSpeicher }).from(bewertung).where(eq(bewertung.userId, userId));
+        if (belegt - vorhanden.standBytes + bytes > MAX_SPEICHER_PRO_KONTO) return "voll";
         const [neu] = await tx.update(bewertung)
           .set({ stand, revision: sql`${bewertung.revision} + 1`, aktualisiertAm: jetzt() })
           .where(and(eigene(userId, id), eq(bewertung.revision, revision)))

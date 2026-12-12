@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { KatalogQuellen } from "@/components/katalog-quellen";
+import { useFortschritt } from "@/components/konto/fortschritt";
+import type { BewertungKontext } from "@/lib/bewertung";
+import { auswahl, gleicheMassnahme, passtZumKontext, STATUS } from "@/lib/fortschritt";
 
 const GEDANKEN = [
   "Lese Ihre Reifegradbewertung …",
@@ -63,6 +66,9 @@ function KatalogLadeanzeige() {
 }
 
 type KatalogSidebarProps = {
+  bewertungId: string | null;
+  kontext?: BewertungKontext;
+  vorAuswahl: () => Promise<void>;
   katalog: Katalog | null;
   loading: boolean;
   katalogRevision: number;
@@ -74,10 +80,16 @@ type KatalogSidebarProps = {
 };
 
 export function KatalogSidebar(props: KatalogSidebarProps) {
-  return <KatalogInhalt key={props.katalog?.version ?? "leer"} {...props} />;
+  const fortschritt = useFortschritt(props.bewertungId, props.vorAuswahl);
+  return (
+    <>
+      <KatalogInhalt key={props.katalog?.version ?? "leer"} {...props} fortschritt={fortschritt} />
+      {fortschritt.dialog}
+    </>
+  );
 }
 
-function KatalogInhalt({ katalog, loading, katalogRevision, onAktualisieren, chatHasMessages, error, onExportieren, exportLaed }: KatalogSidebarProps) {
+function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision, onAktualisieren, chatHasMessages, error, onExportieren, exportLaed }: KatalogSidebarProps & { fortschritt: ReturnType<typeof useFortschritt> }) {
   const [aufgeklapptM, setAufgeklapptM] = useState<Record<number, boolean>>({});
 
   if (loading && !katalog) return <KatalogLadeanzeige />;
@@ -92,6 +104,8 @@ function KatalogInhalt({ katalog, loading, katalogRevision, onAktualisieren, cha
     );
   }
 
+  const auswahlListe = kontext && fortschritt.liste?.filter((f) => passtZumKontext(f.massnahme, kontext));
+  const fruehere = kontext && auswahlListe?.filter((f) => !katalog.massnahmen.some((m) => gleicheMassnahme(f.massnahme, auswahl(m, kontext))));
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       {/* Katalog-Header */}
@@ -125,6 +139,14 @@ function KatalogInhalt({ katalog, loading, katalogRevision, onAktualisieren, cha
         <p style={{ fontSize: "11px", color: "rgba(0,18,90,0.38)", margin: 0 }}>
           Version {katalogRevision}{katalogRevision <= 1 ? ", erstellt" : ", aktualisiert"} {new Date(katalog.erstellt_am).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr
         </p>
+        {fortschritt.hinweis}
+        {auswahlListe && (
+          <p style={{ marginTop: "8px", fontSize: "12px", color: "#334368" }}>
+            {auswahlListe.length === 0 ? "Öffnen Sie eine Maßnahme, um sie zu verfolgen." : (
+              <>{auswahlListe.length} ausgewählt · <a href="/konto" className="underline">Zur Übersicht in „Mein Bereich“</a></>
+            )}
+          </p>
+        )}
         {error && <p role="alert" style={{ fontSize: "12px", color: "#b91c1c" }}>{error}</p>}
       </div>
 
@@ -136,6 +158,15 @@ function KatalogInhalt({ katalog, loading, katalogRevision, onAktualisieren, cha
             <p style={{ marginTop: "8px" }}>{katalog.ausblick.grundlage}</p>
             {ausblickFolgen(katalog.ausblick).map(([thema, text]) => (
               <p key={thema} style={{ marginTop: "8px" }}><strong>{thema}</strong><br />{text}</p>
+            ))}
+          </section>
+        )}
+        {!!fruehere?.length && (
+          <section className="mb-4 rounded-lg bg-slate-100 p-3 text-xs text-[#00125A]">
+            <h3 className="font-semibold">Ihre Auswahl aus früheren Katalogen</h3>
+            {fruehere.map((f) => (
+              <button type="button" key={f.fassung} onClick={() => fortschritt.bearbeiten({ massnahme: f.massnahme, bisher: f })}
+                className="mt-2 block text-left underline">{f.massnahme.titel} · {STATUS[f.status]}</button>
             ))}
           </section>
         )}
@@ -152,9 +183,12 @@ function KatalogInhalt({ katalog, loading, katalogRevision, onAktualisieren, cha
               {ms.map((m, idx) => {
                 const globalIdx = katalog.massnahmen.indexOf(m);
                 const open = !!aufgeklapptM[globalIdx];
+                const massnahme = kontext && auswahl(m, kontext);
+                const bisher = massnahme && auswahlListe?.find((f) => gleicheMassnahme(f.massnahme, massnahme));
                 return (
                   <div key={idx} style={{ border: `1px solid ${farben.border}`, borderRadius: "8px", padding: "10px 12px", marginBottom: "8px", background: farben.bg }}>
                     <button
+                      aria-expanded={open}
                       onClick={() => setAufgeklapptM((p) => ({ ...p, [globalIdx]: !p[globalIdx] }))}
                       style={{ width: "100%", textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: 0 }}
                     >
@@ -163,6 +197,7 @@ function KatalogInhalt({ katalog, loading, katalogRevision, onAktualisieren, cha
                         <div style={{ flex: 1 }}>
                           <span style={{ fontSize: "13px", fontWeight: 600, color: "#00125A", display: "block", lineHeight: 1.4 }}>{m.titel}</span>
                           <span style={{ fontSize: "10px", padding: "1px 6px", borderRadius: "4px", background: farben.badge, color: farben.badgeText, fontWeight: 600, marginTop: "4px", display: "inline-block" }}>{m.bereich}</span>
+                          {bisher && <span style={{ fontSize: "12px", fontWeight: 600, color: "#00125A" }}> · {STATUS[bisher.status]}</span>}
                         </div>
                       </div>
                     </button>
@@ -176,6 +211,12 @@ function KatalogInhalt({ katalog, loading, katalogRevision, onAktualisieren, cha
                           </>
                         )}
                         <KatalogQuellen quellen={m.quellen} />
+                        {massnahme && auswahlListe && (
+                          <button type="button" className="katalog-btn-ghost" onClick={() => fortschritt.bearbeiten({ massnahme, bisher })}
+                            style={{ fontSize: "13px", color: "#00125A", padding: "6px 10px", border: "1px solid #8794ab", borderRadius: "5px", marginTop: "6px" }}>
+                            {bisher ? "Status und Notiz bearbeiten" : "Maßnahme verfolgen"}
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>

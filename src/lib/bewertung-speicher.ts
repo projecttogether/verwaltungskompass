@@ -275,6 +275,17 @@ export function createBewertungSpeicher(transport: SpeicherTransport) {
       })();
       return erstellung;
     },
+    /** Selection is checked against the saved catalogue. It can arrive before the first
+     * chat reply, while automatic writes are paused. Only committed messages are in stand. */
+    sichereKatalog() {
+      const { stand } = eingabe;
+      if (stand?.katalog && ziel && eingabe.aktiv) {
+        stoppeTimer();
+        offen = null;
+        sende({ stand, json: gespeicherteForm(stand) }, false);
+      }
+      return kette;
+    },
     /** Sends a pending change now, as a keepalive request when it fits, for example when the page is hidden. */
     sendeSofort,
     /** Tries a failed save or check again now, for example when the page becomes visible. */

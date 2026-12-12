@@ -31,8 +31,8 @@ export interface ChatAntwort {
 
 export interface BeratungTransport {
   erklaerung(kontext: BeratungKontext, kategorie: Kategorie, signal: AbortSignal): Promise<string>;
-  chat(kontext: BeratungKontext, messages: Nachricht[], signal: AbortSignal, onChunk: (partial: string) => void): Promise<ChatAntwort>;
-  katalog(kontext: BeratungKontext, messages: Nachricht[], signal: AbortSignal, bisherigerKatalog: Katalog | null): Promise<unknown>;
+  chat(kontext: BeratungKontext, messages: Nachricht[], signal: AbortSignal, onChunk: (partial: string) => void, bewertungId?: string): Promise<ChatAntwort>;
+  katalog(kontext: BeratungKontext, messages: Nachricht[], signal: AbortSignal, bisherigerKatalog: Katalog | null, bewertungId?: string): Promise<unknown>;
 }
 
 interface BeratungStand {
@@ -139,6 +139,7 @@ export interface BeratungOptionen {
 
 // Callers submit intentions. This module owns the conversation and request ordering.
 export function createBeratung(transport: BeratungTransport, optionen: BeratungOptionen = {}) {
+  let bewertungId: string | undefined;
   let stand = leererStand();
   let kontext: BeratungKontext | null = null;
   let enabled = false;
@@ -239,7 +240,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       for (let attempt = 0; attempt <= delays.length; attempt++) {
         if (!isCurrent() || c.signal.aborted) return;
         try {
-          katalog = leseKatalog(await transport.katalog(kontext, messages, c.signal, stand.katalog));
+          katalog = leseKatalog(await transport.katalog(kontext, messages, c.signal, stand.katalog, bewertungId));
           success = true;
           break;
         } catch (e) {
@@ -300,6 +301,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
         verlauf,
         c.signal,
         (partial) => { if (current === revision) publish({ streamContent: sichtbarerStream(aufGrenze(fortgesetzt(basis, partial))) }); },
+        bewertungId,
       );
       if (current !== revision) return;
       if (!antwort.text.trim()) throw new Error("Leere Beratungsantwort");
@@ -344,6 +346,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
 
   return {
     getSnapshot: () => stand,
+    setBewertungId(id: string | null) { bewertungId = id ?? undefined; },
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

@@ -89,6 +89,7 @@ Tests use Node's built-in test runner with `tsx`; there is no browser test suite
 | [bewertung-speicher.test.ts](../tests/bewertung-speicher.test.ts) | Auto-save against an in-memory server: debounce and order, lost replies, conflicts, retries, relinking after reload, create-once, and the account and storage limits |
 | [sitzungsspeicher.test.ts](../tests/sitzungsspeicher.test.ts) | Legacy tab-state recovery and migration without losing valid answers or conversation |
 | [konten.test.ts](../tests/konten.test.ts) | Code sign-in through Better Auth, session length, per-address code limits per 10 minutes and per day, deletion codes, restore window, removal, and the MailerSend payload |
+| [fortschritt.test.ts](../tests/fortschritt.test.ts) | Owner checks, selection bounds, concurrent edits, catalogue refreshes and advice scope |
 | [konto-routes.test.ts](../tests/konto-routes.test.ts) | Ownership checks, origin checks, account and admin routes, admin re-sign-in, overview lists, storage budget, assessment limit under parallel saves, save rate limit, disabled accounts, and AI rate limits |
 | [anfragen.test.ts](../tests/anfragen.test.ts) | Streamed body limits, request schemas, proxy trust, IPv6 /64 identities, exact origins, limiter cleanup, provider history, concurrency and shared budgets |
 | [nutzung.test.ts](../tests/nutzung.test.ts) | Daily aggregates, sign-in split, duration ranges, trend boundaries, input limits and outages |
@@ -133,7 +134,11 @@ With [accounts enabled](#member-accounts-locally):
 6. Signed out, finish an assessment, choose "Speichern", sign in with the code
    from the log, and confirm `/check` shows "Gespeichert". Change an answer and
    confirm `/konto` reflects it.
-7. Start a new assessment from `/konto`; the context is pre-filled from the
+7. Select a measure in the catalogue, save its status and a note and reload.
+   Refresh the catalogue and check that a changed suggestion does not inherit
+   the selection. Edit the original in “Mein Bereich”. Verify with the loopback
+   provider that subsequent advice gets the title and status only.
+   Start a new assessment from `/konto`; the context is pre-filled from the
    profile. Compare two assessments. Open, reload, and delete one.
 8. Sign out and confirm `/check` starts empty. As an admin, open `/admin`, view
    an assessment, and mark an account for deletion; sign in as that member and

@@ -20,11 +20,14 @@ export function DatenschutzHinweis({ kiAnbieter, konten, datenschutzSeite, varia
   variante: "kurz" | "ausfuehrlich" | "chat";
   style?: CSSProperties;
 }) {
+  const fortschritt = konten && kiAnbieter
+    ? " Der Anbieter erhält auch Titel und Status ausgewählter Maßnahmen. Notizen bleiben im Konto."
+    : "";
   if (variante === "chat") {
     if (!kiAnbieter) return null;
     return (
       <p style={style}>
-        Ihre Nachrichten gehen über unseren Server an {kiAnbieter}. Bitte geben Sie keine vertraulichen oder personenbezogenen Daten ein.
+        Ihre Nachrichten gehen über unseren Server an {kiAnbieter}.{fortschritt} Bitte geben Sie keine vertraulichen oder personenbezogenen Daten ein.
       </p>
     );
   }
@@ -42,7 +45,7 @@ export function DatenschutzHinweis({ kiAnbieter, konten, datenschutzSeite, varia
     return (
       <p style={style}>
         {konten ? "Ohne Anmeldung wird Ihr Fortschritt nur in diesem Browser-Tab gespeichert." : "Ihr Fortschritt wird nur in diesem Browser-Tab gespeichert."}
-        {kiAnbieter && ` Für die KI-Funktionen sendet unser Server Ihre Angaben, Antworten und Nachrichten an ${kiAnbieter}.`}
+        {kiAnbieter && ` Für die KI-Funktionen sendet unser Server Ihre Angaben, Antworten und Nachrichten an ${kiAnbieter}.${fortschritt}`}
         {verweis}
       </p>
     );
@@ -53,7 +56,7 @@ export function DatenschutzHinweis({ kiAnbieter, konten, datenschutzSeite, varia
       {konten
         ? "Ohne Anmeldung werden Ihre Angaben und Antworten nur in diesem Browser-Tab gespeichert, mit Anmeldung in Ihrem Konto."
         : "Ihre Angaben und Antworten werden nur in diesem Browser-Tab gespeichert."}
-      {kiAnbieter && ` Ab der Auswertung sendet unser Server für KI-Erläuterungen und Beratung Ihre Angaben zu Kommune, Fachbereich und Funktion, Ihre Antworten und Ihre Nachrichten an den KI-Anbieter ${kiAnbieter}. Bitte geben Sie keine vertraulichen oder personenbezogenen Daten ein.`}
+      {kiAnbieter && ` Ab der Auswertung sendet unser Server für KI-Erläuterungen und Beratung Ihre Angaben zu Kommune, Fachbereich und Funktion, Ihre Antworten und Ihre Nachrichten an den KI-Anbieter ${kiAnbieter}.${fortschritt} Bitte geben Sie keine vertraulichen oder personenbezogenen Daten ein.`}
       {verweis}
     </p>
   );
