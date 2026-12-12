@@ -4,7 +4,7 @@ import kommunen from "../src/data/kommunen.json";
 import grunddaten from "../src/data/kommunen-grunddaten.json";
 import { anzeigeText, type Kommune } from "../src/lib/kommunen";
 import { kurzName } from "../src/components/check/kommune-input";
-import { findeGrunddaten, formatiereKommunaldaten, GRUNDDATEN_STAND } from "../src/lib/kommunaldaten";
+import { ausblickGrundlage, findeGrunddaten, formatiereKommunaldaten, GRUNDDATEN_STAND } from "../src/lib/kommunaldaten";
 import { GET } from "../src/app/api/kommunaldaten/route";
 
 test("every selectable municipality has a unique display text and official base data", () => {
@@ -91,6 +91,26 @@ test("structure data come from the municipality, else its association, else its 
   assert.match(kreis, /gelten für Kreis Dithmarschen, nicht für die Gemeinde allein/);
   assert.match(kreis, /- Medianalter der Bevölkerung: /);
   assert.ok(!kreis.includes("Steuereinnahmen") && !kreis.includes("Personalausgaben"), "district budgets say nothing about the municipality");
+});
+
+test("the outlook labels observed values, the projection baseline and regional substitutes separately", () => {
+  const grundlage = (ags: string) => ausblickGrundlage(anzeigeText(grunddaten.gemeinden.find((g) => g.ags === ags)!))!;
+  const stadt = grundlage("01001000");
+  assert.match(stadt, /In Flensburg lebten 95\.568 Menschen \(Destatis, Stand 31\.12\.2025\)/);
+  assert.match(stadt, /Medianalter lag bei 40,6 Jahren \(Wegweiser Kommune, 2023\)/);
+  assert.match(stadt, /Vorausberechnung bis 2040: Bevölkerung \+5 % gegenüber 2020, Medianalter der Bevölkerung 42,7 Jahre \(Bertelsmann Stiftung, Wegweiser Kommune, abgerufen am \d\d\.\d\d\.\d{4}\)/);
+
+  for (const [ags, gebiet] of [["03360001", "Samtgemeinde Bevensen-Ebstorf"], ["01051003", "Kreis Dithmarschen"]]) {
+    const text = grundlage(ags);
+    assert.match(text, /keine eigene Vorausberechnung/);
+    assert.ok(text.includes(`Vorausberechnung bis 2040 (nur ${gebiet})`));
+    assert.doesNotMatch(text, /Medianalter lag/, "a regional observation must not appear as local");
+  }
+  for (const ags of ["01051013", "06415000"]) { // local observations only, or no Wegweiser entry
+    assert.match(grundlage(ags), /keine eigene Vorausberechnung/);
+    assert.doesNotMatch(grundlage(ags), /gegenüber 2020/);
+  }
+  assert.equal(ausblickGrundlage("Landkreis Oder-Spree"), null);
 });
 
 test("base data route answers without AI and reports unknown names", async () => {

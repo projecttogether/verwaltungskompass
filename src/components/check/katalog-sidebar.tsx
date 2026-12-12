@@ -14,7 +14,7 @@ const GEDANKEN = [
   "Überprüfe Vollständigkeit und Stimmigkeit …",
   "Finalisiere den Katalog …",
 ];
-import { gruppiereKatalog, type Katalog } from "@/lib/massnahmenkatalog";
+import { ausblickFolgen, gruppiereKatalog, type Katalog } from "@/lib/massnahmenkatalog";
 
 const GRUPPEN_FARBEN = {
   "eigen-niedrig": { bg: "#f0fdf4", border: "#bbf7d0", badge: "#dcfce7", badgeText: "#166534" },
@@ -128,6 +128,15 @@ function KatalogInhalt({ katalog, loading, katalogRevision, onAktualisieren, cha
 
       {/* Gruppen */}
       <div style={{ flex: 1, overflowY: "auto", padding: "12px 20px 20px" }}>
+        {katalog.ausblick && (
+          <section aria-label="Ausblick 2040" style={{ background: "#f5f4ff", color: "#1a2e5a", borderRadius: "8px", padding: "12px", marginBottom: "20px", fontSize: "13px", lineHeight: 1.5 }}>
+            <h2 style={{ color: "#00125A", fontWeight: 700, fontSize: "15px" }}>Ausblick 2040</h2>
+            <p style={{ marginTop: "8px" }}>{katalog.ausblick.grundlage}</p>
+            {ausblickFolgen(katalog.ausblick).map(([thema, text]) => (
+              <p key={thema} style={{ marginTop: "8px" }}><strong>{thema}</strong><br />{text}</p>
+            ))}
+          </section>
+        )}
         {gruppiereKatalog(katalog).map((g) => {
           const ms = g.massnahmen;
           const farben = GRUPPEN_FARBEN[g.id];

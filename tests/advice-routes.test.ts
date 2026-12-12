@@ -144,6 +144,32 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   assert.ok(katalogBody.messages[0].content.includes(katalogAuftrag(true)), "a refresh asks to refine the previous catalogue");
   assert.equal(nutzung.at(-1)!.route, "katalog");
 
+  const orgName = "Flensburg, Stadt (Schleswig-Holstein)";
+  const folgen = {
+    personal: "Bei mehr Anträgen könnte eine geschulte Vertretung im Bürgerbüro Engpässe abfangen.",
+    leistungen: "Prüfen Sie, ob mehr Termine für Anmeldungen nötig werden.",
+    digitalisierung: "Eine digitale Vorprüfung könnte Rückfragen zu fehlenden Unterlagen vermeiden.",
+  };
+  output = JSON.stringify({ ausblick: { ...folgen, grundlage: "Erfundene Prognose" }, massnahmen: katalog().massnahmen });
+  const vorher = captured.length;
+  const erster = await (await katalogRoute(request("katalog", { ...kontext, orgName, assessment }))).json();
+  assert.equal(captured.length, vorher + 1, "the outlook uses the catalogue call");
+  assert.deepEqual(erster.ausblick.folgen, folgen);
+  assert.match(erster.ausblick.grundlage, /Vorausberechnung bis 2040: Bevölkerung \+5 % gegenüber 2020/);
+  assert.doesNotMatch(erster.ausblick.grundlage, /Erfundene Prognose/);
+  assert.match(assertCachedAdvicePrompt(captured.at(-1)!), /"ausblick"/);
+  assert.ok(captured.at(-1)!.messages[0].content.includes(erster.ausblick.grundlage));
+
+  erster.ausblick.grundlage = "Manipulierte Grundlage";
+  const aktualisiert = await (await katalogRoute(request("katalog", { ...kontext, orgName, assessment, nurAktualisieren: true, bisherigerKatalog: erster }))).json();
+  assert.doesNotMatch(captured.at(-1)!.messages[0].content, /Manipulierte Grundlage/);
+  assert.ok(captured.at(-1)!.messages[0].content.includes(aktualisiert.ausblick.grundlage));
+  assert.match(captured.at(-1)!.messages[0].content, /Ausblick.*Maßnahme/);
+
+  const unbekannt = await (await katalogRoute(request("katalog", { ...kontext, assessment }))).json();
+  assert.match(unbekannt.ausblick.grundlage, /keine .*Vorausberechnung/);
+  assert.equal(unbekannt.ausblick.folgen, null, "free text cannot acquire a made-up outlook");
+
   process.env.AI_EFFORT = "low";
   await (await chat(request("chat", { ...kontext, assessment, messages: [{ role: "user", content: "Beratung" }] }))).text();
   assert.deepEqual(captured.at(-1)!.output_config, { effort: "low" });

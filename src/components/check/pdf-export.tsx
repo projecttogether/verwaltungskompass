@@ -1,7 +1,7 @@
 "use client";
 
 import { KATEGORIEN, FRAGEN, getFrageText, generiereEinschaetzung, type Kategorie } from "@/lib/reifegrad-model";
-import { gruppiereKatalog } from "@/lib/massnahmenkatalog";
+import { ausblickZeilen, gruppiereKatalog } from "@/lib/massnahmenkatalog";
 import { ergebnis, type BewertungStand } from "@/lib/bewertung";
 
 /**
@@ -272,6 +272,18 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
   if (vollbericht && katalog) {
     doc.addPage(); isFirstPage = false; y = M; pageHeader(); y += 6;
     mainHeading("Modernisierungs-Maßnahmenkatalog");
+
+    if (katalog.ausblick) {
+      subHeading("Ausblick 2040");
+      rb(); doc.setFontSize(9.5); setC("#374151");
+      for (const zeile of ausblickZeilen(katalog.ausblick)) {
+        const lines: string[] = doc.splitTextToSize(zeile, CW);
+        needBreak(lines.length * 4.3);
+        doc.text(lines, M, y);
+        y += lines.length * 4.3 + 2;
+      }
+      y += 4;
+    }
 
     const GC: Record<string, string> = {
       "eigen-niedrig": "#16a34a", "eigen-hoch": "#2563eb",

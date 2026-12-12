@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { katalogAnfrage } from "@/lib/beratung-anfrage";
 import { beantworteKiAnfrage } from "@/lib/ki-anfrage";
-import { findeGrunddaten, formatiereKommunaldaten } from "@/lib/kommunaldaten";
+import { ausblickGrundlage, findeGrunddaten, formatiereKommunaldaten } from "@/lib/kommunaldaten";
 import { getKommunalpolitik, formatiereKommunalpolitik, WARTEZEIT_BERATUNG_MS } from "@/lib/kommunalpolitik";
 import { EBENEN, leseReifegrad, formatiereReifegrad } from "@/lib/reifegrad-model";
 import { katalogAnweisungen, katalogAuftrag } from "@/lib/katalog-anweisungen";
@@ -44,6 +44,9 @@ ${assessmentContext}
 ${chatContext}
 ${katalogContext}
 
+Grundlage für den Ausblick 2040:
+${ausblickGrundlage(orgName) ?? "Keine Gemeindedaten. Setze ausblick auf null."}
+
 ${katalogAuftrag(Boolean(nurAktualisieren))}
 
 Antworte nur mit JSON.`;
@@ -52,6 +55,8 @@ Antworte nur mit JSON.`;
       return { mitBeratungsPrompt: true, anweisungen, nachrichten: [{ role: "user", content: userPrompt }], maxTokens: 32_000 };
     },
     antwort: (text, { orgName, bisherigerKatalog }) =>
-      NextResponse.json(erstelleKatalog(text, orgName, bisherigerKatalog ? leseKatalog(bisherigerKatalog).massnahmen : [])),
+      NextResponse.json(erstelleKatalog(text, orgName, bisherigerKatalog ? leseKatalog(bisherigerKatalog).massnahmen : [], {
+        grundlage: ausblickGrundlage(orgName),
+      })),
   });
 }

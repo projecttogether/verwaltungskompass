@@ -125,6 +125,13 @@ content must not redefine them.
 
 ## Catalogue quality
 
+For both the first catalogue and updates, the model writes one short sentence
+each on staffing, services and digitalisation in `ausblick` and uses an implication
+in a measure. The server supplies the dated figures separately. Without a local
+projection the model should suggest what to check locally. Free text gets only a
+missing-data notice. Missing, invalid or digit-containing sentences leave the
+evidence visible without retrying an otherwise valid catalogue.
+
 On a refresh, the previous measures are numbered (`nr`). A measure that continues
 one names it in `bisher_nr`, and `erstelleKatalog` in
 [massnahmenkatalog.ts](../../src/lib/massnahmenkatalog.ts) keeps the previous

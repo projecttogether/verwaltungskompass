@@ -140,6 +140,11 @@ and a nonempty `massnahmen` array. Each measure has `titel`, `beschreibung`,
 `KATEGORIEN`, not its category ID. See the
 [catalogue model](../src/lib/massnahmenkatalog.ts) for types and validation.
 
+New catalogues include `ausblick` with the server's dated `grundlage` and
+`folgen` (`personal`, `leistungen`, `digitalisierung`), or `folgen: null` for
+unmatched municipalities or unusable model text. Older catalogues without
+`ausblick` remain valid. Refreshes always derive the evidence from `orgName`.
+
 Routes recompute assessment evidence from answers. Submitted totals, percentages,
 category scores, and question wording do not override canonical definitions.
 

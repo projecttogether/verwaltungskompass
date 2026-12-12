@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { KATEGORIEN } from "./reifegrad-model";
 
 type MassnahmeInhalt = {
@@ -11,11 +12,18 @@ export type Massnahme = MassnahmeInhalt & (
   | { verantwortung: "fremd"; wer: string; eigener_beitrag: string }
 );
 
+// Figures and their sources come from the server. The model supplies only short implications.
+const folge = z.string().trim().min(1).max(240).regex(/^[^\p{N}\r\n]+$/u);
+const folgen = z.object({ personal: folge, leistungen: folge, digitalisierung: folge });
+const ausblickSchema = z.object({ grundlage: z.string().trim().min(1).max(1000), folgen: folgen.nullable() });
+type Ausblick = z.infer<typeof ausblickSchema>;
+
 export interface Katalog {
   version: number;
   org_name: string;
   erstellt_am: string;
   disclaimer: string;
+  ausblick?: Ausblick;
   massnahmen: Massnahme[];
 }
 
@@ -72,7 +80,11 @@ export function leseKatalog(value: unknown): Katalog {
   if (typeof k.version !== "number" || !Number.isFinite(k.version)) throw new Error("Ungültige Katalogversion");
   const erstellt_am = text(k.erstellt_am);
   if (!Number.isFinite(Date.parse(erstellt_am))) throw new Error("Ungültiges Katalogdatum");
-  return { version: k.version, org_name: text(k.org_name), erstellt_am, disclaimer: text(k.disclaimer), massnahmen: leseMassnahmen(k.massnahmen) };
+  return {
+    version: k.version, org_name: text(k.org_name), erstellt_am, disclaimer: text(k.disclaimer),
+    ...(k.ausblick === undefined ? {} : { ausblick: ausblickSchema.parse(k.ausblick) }),
+    massnahmen: leseMassnahmen(k.massnahmen),
+  };
 }
 
 /**
@@ -93,7 +105,7 @@ function behalteTitel(massnahmen: unknown, bisherige: Massnahme[]): unknown {
 }
 
 /** The catalogue from a model's reply; `bisherige` are the measures of the catalogue it refreshes. */
-export function erstelleKatalog(antwort: string, orgName: string, bisherige: Massnahme[] = []): Katalog {
+export function erstelleKatalog(antwort: string, orgName: string, bisherige: Massnahme[] = [], { grundlage }: { grundlage?: string | null } = {}): Katalog {
   const json = antwort.match(/\{[\s\S]*\}/)?.[0];
   if (!json) throw new Error("Kein JSON in Katalogantwort");
   const parsed = object(JSON.parse(json));
@@ -102,8 +114,21 @@ export function erstelleKatalog(antwort: string, orgName: string, bisherige: Mas
     org_name: orgName,
     erstellt_am: new Date().toISOString(),
     disclaimer: "KI-generierter Maßnahmenkatalog auf Basis Ihrer Selbsteinschätzung im Modernisierungs-Check. Die Maßnahmen können im Gespräch mit der KI-Beratung weiter vertieft, verfeinert und ergänzt werden.",
+    ausblick: {
+      grundlage: grundlage ?? "Für diese Eingabe liegen keine amtlichen Gemeindedaten und keine lokale Vorausberechnung für 2040 vor.",
+      // Invalid implications should not retry the whole catalogue or hide the evidence.
+      folgen: grundlage ? folgen.safeParse(parsed.ausblick).data ?? null : null,
+    },
     massnahmen: behalteTitel(parsed.massnahmen, bisherige),
   });
+}
+
+export function ausblickFolgen({ folgen }: Ausblick) {
+  return folgen ? [["Personal", folgen.personal], ["Leistungen", folgen.leistungen], ["Digitalisierung", folgen.digitalisierung]] : [];
+}
+
+export function ausblickZeilen(ausblick: Ausblick) {
+  return [ausblick.grundlage, ...ausblickFolgen(ausblick).map(([thema, text]) => `${thema}: ${text}`)];
 }
 
 export function gruppiereKatalog(katalog: Katalog) {
@@ -115,6 +140,7 @@ export function gruppiereKatalog(katalog: Katalog) {
 
 export function exportiereKatalog(katalog: Katalog): string {
   const lines = [`# Maßnahmenkatalog: ${katalog.org_name}`, `Erstellt: ${new Date(katalog.erstellt_am).toLocaleDateString("de-DE")}`, "", `> ${katalog.disclaimer}`, ""];
+  if (katalog.ausblick) lines.push("## Ausblick 2040", "", ausblickZeilen(katalog.ausblick).join("\n\n"), "");
   for (const gruppe of gruppiereKatalog(katalog)) {
     if (!gruppe.massnahmen.length) continue;
     lines.push(`## ${gruppe.label}`, "");
