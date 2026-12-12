@@ -16,7 +16,7 @@
     "check": "npm run lint -- --max-warnings=0 && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.137.0",
+    "@anthropic-ai/sdk": "^1.18.0",
     "@sentry/nextjs": "^11.23.0",
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
