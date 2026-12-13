@@ -36,11 +36,19 @@ export type SymbolName = (typeof SYMBOLE)[number];
 /** Columns for trust cards, so rows stay balanced: five cards make rows of three and two, not four and one. */
 export const kartenSpalten = (anzahl: number) => (anzahl <= 4 ? Math.max(anzahl, 1) : Math.min(Math.ceil(anzahl / 2), 4));
 
+/** An image the operator ships in public/marke/ (or the mounted marke/ folder), for example /marke/team.jpg. */
+const markenBild = z.string().regex(/^\/marke\/(?!.*\.\.)[\w./-]+\.(svg|png|webp|jpe?g)$/i).max(200);
+
 const startseiteSchema = z.strictObject({
   /** How it works: shown with the step graphic. */
   ablauf: z.strictObject({ titel, text: variante(1500).optional() }).optional(),
   /** Knowledge base, how the tool was developed, its limits, or other background. */
-  hintergrund: z.array(z.strictObject({ titel, text: variante(3000) })).max(6).default([]),
+  hintergrund: z.array(z.strictObject({
+    titel,
+    text: variante(3000),
+    /** Up to two photos; a card with photos spans the full width. */
+    bilder: z.array(z.strictObject({ src: markenBild, alt: text(200) })).max(2).optional(),
+  })).max(6).default([]),
   vertrauen: z.strictObject({
     kennzeichen: text(60).optional(),
     titel,
@@ -55,7 +63,7 @@ const startseiteSchema = z.strictObject({
       name: text(120),
       url: z.string().regex(/^https:\/\/\S+$/).max(500).optional(),
       /** An image the operator ships in public/marke/, for example /marke/referenzen/stadt.svg. */
-      logo: z.string().regex(/^\/marke\/(?!.*\.\.)[\w./-]+\.(svg|png|webp|jpe?g)$/i).max(200).optional(),
+      logo: markenBild.optional(),
     })).max(12).default([]),
   }).optional(),
   betreiber: z.strictObject({ titel, text: variante(3000), link: link.optional() }).optional(),
@@ -64,6 +72,7 @@ const startseiteSchema = z.strictObject({
 
 export type Startseite = z.output<typeof startseiteSchema>;
 export type Link = z.output<typeof link>;
+export interface Bild { src: string; alt: string }
 
 export interface Ablaufschritt {
   symbol: "fragen" | "reifegrad" | "ki";
@@ -74,7 +83,7 @@ export interface Ablaufschritt {
 /** Home page sections with the texts for the current AI state; absent or empty sections are hidden. */
 export interface StartseitenAnsicht {
   ablauf?: { titel: string; text?: string; schritte: Ablaufschritt[] };
-  hintergrund: { titel: string; text: string }[];
+  hintergrund: { titel: string; text: string; bilder?: Bild[] }[];
   vertrauen?: { kennzeichen?: string; titel: string; karten: { symbol: SymbolName; titel: string; text: string }[] };
   /** `seite`: the privacy page has text, so the summary links to it. */
   datenschutz?: { titel: string; text: string; seite: boolean };
@@ -91,16 +100,16 @@ export function ablaufSchritte(ki: boolean): Ablaufschritt[] {
   const schritte: Ablaufschritt[] = [
     {
       symbol: "fragen",
-      titel: `${FRAGEN.length} Fragen beantworten`,
-      text: `Aus ${zahlwort(Object.keys(KATEGORIEN).length)} Bereichen, für die Gesamtverwaltung, ein Amt oder ein Team. Was Sie nicht einschätzen können, überspringen Sie.`,
+      titel: `${FRAGEN.length} Reifegradfragen beantworten`,
+      text: `Aus ${zahlwort(Object.keys(KATEGORIEN).length)} Bereichen, für die ganze Verwaltung, ein Amt oder ein Team.`,
     },
     {
       symbol: "reifegrad",
-      titel: "Reifegrad erfahren",
-      text: `Die Auswertung zeigt eine von ${zahlwort(Object.keys(STUFE_BESCHREIBUNG).length)} Stufen und das Ergebnis je Bereich, direkt im Anschluss und als PDF.`,
+      titel: "Modernisierungsreifegrad erfahren",
+      text: `Eine von ${zahlwort(Object.keys(STUFE_BESCHREIBUNG).length)} Stufen und das Ergebnis je Bereich, auch als PDF.`,
     },
   ];
-  if (ki) schritte.push({ symbol: "ki", titel: "Empfehlungen erhalten", text: "Ein KI-Assistent erklärt Ihr Ergebnis, beantwortet Rückfragen und stellt mit Ihnen passende Maßnahmen zusammen." });
+  if (ki) schritte.push({ symbol: "ki", titel: "Modernisierungsempfehlungen erhalten", text: "Ein KI-Assistent stellt mit Ihnen passende Maßnahmen zusammen." });
   return schritte;
 }
 
@@ -114,9 +123,9 @@ const waehle = (v: Variante | undefined, ki: boolean) => sichtbar(typeof v === "
 export function startseiteFuer(inhalt: Startseite, { ki, datenschutzSeite }: { ki: boolean; datenschutzSeite: boolean }): StartseitenAnsicht {
   const ansicht: StartseitenAnsicht = { hintergrund: [] };
   if (inhalt.ablauf) ansicht.ablauf = { titel: inhalt.ablauf.titel, text: waehle(inhalt.ablauf.text, ki), schritte: ablaufSchritte(ki) };
-  for (const { titel, text } of inhalt.hintergrund) {
+  for (const { titel, text, bilder } of inhalt.hintergrund) {
     const gewaehlt = waehle(text, ki);
-    if (gewaehlt) ansicht.hintergrund.push({ titel, text: gewaehlt });
+    if (gewaehlt) ansicht.hintergrund.push(bilder?.length ? { titel, text: gewaehlt, bilder } : { titel, text: gewaehlt });
   }
   if (inhalt.vertrauen) {
     const karten = inhalt.vertrauen.karten.flatMap(({ symbol, titel, text }) => {

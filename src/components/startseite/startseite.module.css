@@ -9,9 +9,14 @@
   background: rgba(255, 255, 255, 0.035);
 }
 
+/* One content width for the whole home page: header, start and sections share their edges. */
 .innen {
   max-width: 1040px;
   margin: 0 auto;
+}
+
+.rand {
+  padding-inline: 24px;
 }
 
 .kennzeichen {
@@ -87,7 +92,7 @@
 }
 
 .vorAblauf {
-  margin-bottom: 40px;
+  margin-bottom: 12px;
 }
 
 .text a,
@@ -178,14 +183,13 @@
   font-weight: 600;
 }
 
-/* Step graphic: a row of steps with arrows; stacked with downward arrows on phones. */
+/* Step graphic: three cards with an illustration each; stacked on phones. */
 
 .ablauf {
-  --abstand: 40px;
   display: grid;
   grid-template-columns: repeat(var(--schritte, 3), minmax(0, 1fr));
-  gap: var(--abstand);
-  margin: 0;
+  gap: 20px;
+  margin: 28px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -193,57 +197,48 @@
 .schritt {
   position: relative;
   min-width: 0;
+  padding: 20px 20px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
 }
 
+/* Arrow between cards, in the gap. */
 .schritt:not(:last-child)::after {
   content: "";
   position: absolute;
-  top: 31px;
-  left: 84px;
-  right: calc(16px - var(--abstand));
-  height: 2px;
-  background: linear-gradient(90deg, rgba(100, 210, 180, 0.2), #64d2b4);
-}
-
-.schritt:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  top: 27px;
-  right: calc(17px - var(--abstand));
-  width: 10px;
-  height: 10px;
-  border-top: 2px solid #64d2b4;
-  border-right: 2px solid #64d2b4;
-  transform: rotate(45deg);
-}
-
-.schrittSymbol {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 20px;
+  z-index: 1;
+  top: 50%;
+  right: -17px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: #64d2b4;
-  color: #00115a;
+  box-shadow: 0 0 0 4px #00115a;
+  transform: translateY(-50%);
+}
+
+.schrittBild {
+  position: relative;
+  margin-bottom: 18px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(100, 210, 180, 0.16), rgba(255, 255, 255, 0.02));
 }
 
 .schrittNummer {
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: 10px;
+  left: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: 2px solid #00115a;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  background: #ffffff;
+  background: #64d2b4;
   color: #00115a;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -253,49 +248,64 @@
   font-weight: 600;
   line-height: 1.35;
   color: #ffffff;
+  overflow-wrap: break-word;
 }
 
 .schrittText {
   margin: 0;
   color: rgba(255, 255, 255, 0.86);
   font-size: 15px;
-  line-height: 1.65;
+  line-height: 1.6;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 820px) {
   .ablauf {
-    --abstand: 32px;
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .schritt {
-    display: grid;
-    grid-template-columns: 64px minmax(0, 1fr);
-    column-gap: 20px;
-    align-items: start;
-    min-height: 96px;
-  }
-
-  .schrittSymbol {
-    margin-bottom: 0;
+    max-width: 440px;
   }
 
   .schritt:not(:last-child)::after {
-    top: 76px;
-    bottom: calc(10px - var(--abstand));
-    left: 31px;
-    right: auto;
-    width: 2px;
-    height: auto;
-    background: linear-gradient(180deg, rgba(100, 210, 180, 0.2), #64d2b4);
-  }
-
-  .schritt:not(:last-child)::before {
     top: auto;
-    bottom: calc(11px - var(--abstand));
-    left: 27px;
     right: auto;
-    transform: rotate(135deg);
+    bottom: -17px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+/* Background card with photos: text and photos side by side, across the whole row. */
+
+.karteMitBildern {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 36px;
+  align-items: center;
+}
+
+.bilder {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.bilder img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.bilder img:only-child {
+  grid-column: 1 / -1;
+  aspect-ratio: 16 / 9;
+}
+
+@media (max-width: 820px) {
+  .karteMitBildern {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
   }
 }
 

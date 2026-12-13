@@ -1,8 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import { kartenSpalten, type Link as InhaltLink, type StartseitenAnsicht } from "@/lib/startseite";
+import { STUFE_BESCHREIBUNG } from "@/lib/reifegrad-model";
 import { InhaltText } from "./inhalt-text";
 import { Sinnbild } from "./sinnbilder";
+import { SchrittBild } from "./schritt-bilder";
 import styles from "./startseite.module.css";
 
 // Sections below the start. Every text comes from the operator's startseite.json;
@@ -19,7 +21,7 @@ function Ueberschrift({ id, kennzeichen, children }: { id: string; kennzeichen?:
   );
 }
 
-function Ablauf({ ablauf }: { ablauf: NonNullable<StartseitenAnsicht["ablauf"]> }) {
+function Ablauf({ ablauf, stufen }: { ablauf: NonNullable<StartseitenAnsicht["ablauf"]>; stufen: number }) {
   return (
     <section aria-labelledby="startseite-ablauf" className={styles.innen}>
       <Ueberschrift id="startseite-ablauf">{ablauf.titel}</Ueberschrift>
@@ -28,14 +30,12 @@ function Ablauf({ ablauf }: { ablauf: NonNullable<StartseitenAnsicht["ablauf"]> 
       <ol role="list" className={styles.ablauf} style={{ "--schritte": ablauf.schritte.length } as CSSProperties}>
         {ablauf.schritte.map((schritt, i) => (
           <li key={schritt.symbol} className={styles.schritt}>
-            <div className={styles.schrittSymbol} aria-hidden="true">
-              <Sinnbild name={schritt.symbol} groesse={28} />
-              <span className={styles.schrittNummer}>{i + 1}</span>
+            <div className={styles.schrittBild}>
+              <span className={styles.schrittNummer} aria-hidden="true">{i + 1}</span>
+              <SchrittBild symbol={schritt.symbol} stufen={stufen} />
             </div>
-            <div>
-              <h3 className={styles.schrittTitel}>{schritt.titel}</h3>
-              <p className={styles.schrittText}>{schritt.text}</p>
-            </div>
+            <h3 className={styles.schrittTitel}>{schritt.titel}</h3>
+            <p className={styles.schrittText}>{schritt.text}</p>
           </li>
         ))}
       </ol>
@@ -46,10 +46,24 @@ function Ablauf({ ablauf }: { ablauf: NonNullable<StartseitenAnsicht["ablauf"]> 
 function Hintergrund({ eintraege }: { eintraege: StartseitenAnsicht["hintergrund"] }) {
   return (
     <div className={`${styles.innen} ${styles.raster} ${styles.rasterBreit}`}>
-      {eintraege.map(({ titel, text }, i) => (
-        <section key={i} aria-labelledby={`startseite-hintergrund-${i}`} className={styles.karte}>
-          <h2 id={`startseite-hintergrund-${i}`} className={styles.kartenTitelGross}>{titel}</h2>
-          <InhaltText text={text} className={styles.text} />
+      {eintraege.map(({ titel, text, bilder }, i) => (
+        <section
+          key={i}
+          aria-labelledby={`startseite-hintergrund-${i}`}
+          className={bilder ? `${styles.karte} ${styles.karteMitBildern}` : styles.karte}
+        >
+          <div>
+            <h2 id={`startseite-hintergrund-${i}`} className={styles.kartenTitelGross}>{titel}</h2>
+            <InhaltText text={text} className={styles.text} />
+          </div>
+          {bilder && (
+            <div className={styles.bilder}>
+              {bilder.map(({ src, alt }) => (
+                // eslint-disable-next-line @next/next/no-img-element -- operator images from public/marke/, sizes unknown
+                <img key={src} src={src} alt={alt} loading="lazy" decoding="async" />
+              ))}
+            </div>
+          )}
         </section>
       ))}
     </div>
@@ -158,7 +172,7 @@ function BetreiberUndKontakt({ betreiber, kontakt }: Pick<StartseitenAnsicht, "b
 export function StartseitenAbschnitte({ ansicht }: { ansicht: StartseitenAnsicht }) {
   const { ablauf, hintergrund, vertrauen, datenschutz, stimmen, betreiber, kontakt } = ansicht;
   const baender = [
-    ablauf && <Ablauf key="ablauf" ablauf={ablauf} />,
+    ablauf && <Ablauf key="ablauf" ablauf={ablauf} stufen={Object.keys(STUFE_BESCHREIBUNG).length} />,
     hintergrund.length > 0 && <Hintergrund key="hintergrund" eintraege={hintergrund} />,
     vertrauen && <Vertrauen key="vertrauen" vertrauen={vertrauen} />,
     datenschutz && <Datenschutz key="datenschutz" datenschutz={datenschutz} />,

@@ -8,6 +8,7 @@ import { Logo } from "@/components/marke";
 import { Fusszeile } from "@/components/fusszeile";
 import { DatenschutzHinweis } from "@/components/datenschutz-hinweis";
 import { StartseitenAbschnitte } from "@/components/startseite/abschnitte";
+import styles from "@/components/startseite/startseite.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -24,26 +25,24 @@ export default async function HomePage() {
       fontFamily: "var(--font-rubik), sans-serif",
     }}>
       {/* Nav */}
-      <nav style={{
-        padding: "16px 32px",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-      }}>
-        <Logo />
-        {dienste && <KontoLink angemeldet={!!mitglied} />}
+      <nav className={styles.rand} style={{ paddingTop: "16px", paddingBottom: "16px" }}>
+        <div className={styles.innen} style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <Logo />
+          {dienste && <KontoLink angemeldet={!!mitglied} />}
+        </div>
       </nav>
 
       {/* Hauptinhalt */}
       <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-        <div style={{
+        <div className={styles.rand} style={{
           flex: 1,
           display: "flex",
           alignItems: "center",
-          justifyContent: "center",
-          padding: "60px 24px 40px",
+          paddingTop: "60px",
+          paddingBottom: "72px",
         }}>
-          <div style={{ width: "100%", maxWidth: "620px" }}>
+          <div className={styles.innen} style={{ width: "100%" }}>
+          <div style={{ maxWidth: "620px" }}>
 
             <h1 style={{
               fontFamily: "var(--font-fraunces), serif",
@@ -112,6 +111,7 @@ export default async function HomePage() {
             </p>
             <DatenschutzHinweis variante="kurz" kiAnbieter={anbieter} konten={!!dienste} datenschutzSeite={rechtstexte().datenschutz}
               style={{ marginTop: "8px", maxWidth: "520px", fontSize: "12px", lineHeight: 1.6, color: "rgba(255,255,255,0.75)" }} />
+          </div>
           </div>
         </div>
 
