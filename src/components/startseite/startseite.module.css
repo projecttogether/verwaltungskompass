@@ -19,6 +19,67 @@
   padding-inline: 24px;
 }
 
+/* The start: heading on a mint band, line by line, as on the operator's brand pages. */
+.einstiegTitel {
+  margin: 0 0 28px;
+  font-family: var(--font-fraunces), serif;
+  font-size: clamp(24px, 7vw, 50px);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  color: #00115a;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.einstiegTitel span {
+  background: #64d2b4;
+  padding: 0.04em 0.18em 0;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* With a photo, the start becomes two columns: text left, photo right. */
+.einstieg {
+  display: grid;
+  grid-template-columns: minmax(0, 620px) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+}
+
+/* The photo in the brand blue: grey tones lighten the blue, dark tones become it. */
+.einstiegBild {
+  position: relative;
+  align-self: stretch;
+  min-height: 420px;
+  overflow: hidden;
+  background: #00115a;
+}
+
+.einstiegBild img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 45% 50%;
+  filter: grayscale(1);
+  mix-blend-mode: lighten;
+  opacity: 0.6;
+}
+
+@media (max-width: 900px) {
+  .einstieg {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  .einstiegBild {
+    min-height: 0;
+    aspect-ratio: 16 / 10;
+  }
+}
+
 .kennzeichen {
   display: inline-block;
   margin: 0 0 16px;

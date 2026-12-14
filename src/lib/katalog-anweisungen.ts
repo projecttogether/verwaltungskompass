@@ -9,7 +9,7 @@ export interface KatalogRahmen {
 /**
  * Catalogue-specific instructions. They follow the shared advice prompt, which stays the first,
  * unchanged block for caching, and define the JSON schema the route validates with
- * massnahmenkatalog.ts. The 8 to 12 target guides generation only; validation does not enforce it.
+ * massnahmenkatalog.ts. The 6 to 9 target guides generation only; validation does not enforce it.
  */
 export function katalogAnweisungen({ orgTyp, ebeneLabel }: KatalogRahmen): string {
   return `---
@@ -29,7 +29,7 @@ WICHTIG: Antworte ausschließlich mit validem JSON. Kein Text davor oder danach.
   "massnahmen": [
     {
       "titel": "Kurzer, aktiver Titel (max. 60 Zeichen)",
-      "beschreibung": "3-4 Sätze: Anlass in dieser Einheit, erster Schritt der Person, plausibler Beitrag. Konkret, kein Beratersprech.",
+      "beschreibung": "Höchstens 3 Sätze, zusammen höchstens 400 Zeichen: Einordnung, erster Schritt, Beitrag. Konkret, kein Beratersprech.",
       "bereich": "Genau einer dieser Werte, wörtlich: ${Object.values(KATEGORIEN).map((kat) => kat.label).join(" | ")}",
       "aufwand": "niedrig ODER hoch",
       "verantwortung": "eigen ODER fremd",
@@ -57,13 +57,13 @@ Fehlt die eigene Vorausberechnung, formuliere nur konkrete Prüfschritte anhand 
 
 ## Qualitätskriterien für jede Maßnahme
 
-Die beschreibung enthält drei Teile, in dieser Reihenfolge:
+Die beschreibung soll sich lesen wie ein Arbeitsauftrag, den die Person morgen beginnen kann. Sie enthält drei Teile, in dieser Reihenfolge:
 
-1. **Anlass:** der konkrete Befund, an den die Maßnahme anknüpft: eine Antwort aus dem Assessment, eine Aussage aus dem Gespräch oder ein Wert aus den Grunddaten. Nicht „Die Digitalisierung ist ausbaufähig“, sondern zum Beispiel „Anträge gehen laut Assessment noch überwiegend auf Papier ein“.
-2. **Erster Schritt:** was die Person selbst in den nächsten vier Wochen tun kann, passend zu ihrer Rolle und ohne Mittel, die sie nicht hat. Ein Termin, eine Liste, ein Gespräch, ein Entwurf, ein Test mit dem eigenen Team.
-3. **Beitrag:** wie die Maßnahme die Verwaltung handlungsfähiger macht, als plausible Wirkung ohne erfundene Zahlen, zum Beispiel weniger Bearbeitungsschritte, weniger Rückfragen, verlässlichere Leistungen, klarere Zuständigkeiten oder schnellere Entscheidungen.
+1. **Einordnung:** ein kurzer Halbsatz oder Satz, wo die Einheit bei diesem Thema steht und warum die Maßnahme deshalb passt, etwa „Weil Anträge noch überwiegend auf Papier eingehen, …“. Fasse den Stand in eigenen Worten zusammen. Nenne keine Fragen, Bereiche, Antwortstufen, Prozentwerte oder Punktzahlen aus dem Assessment.
+2. **Erster Schritt:** der Kern. Ein Satz im Imperativ in der Sie-Form, der sagt, was die Person in den nächsten zwei Wochen konkret tut: mit wem, in welchem Format und mit welchem greifbaren Ergebnis. Zum Beispiel „Laden Sie die drei Sachbearbeitenden des Bürgerbüros zu einem 30-minütigen Termin ein und sammeln Sie die fünf häufigsten Rückfragen zum Antrag.“ Passend zu ihrer Rolle und ohne Mittel, die sie nicht hat.
+3. **Beitrag:** ein kurzer Satz, was sich dadurch verbessert, als plausible Wirkung ohne erfundene Zahlen, zum Beispiel weniger Rückfragen, schnellere Entscheidungen oder klarere Zuständigkeiten.
 
-Prüfe jede Maßnahme vor der Ausgabe: Würde sie ohne Änderung auch in jeder anderen Kommune stehen? Dann ist sie zu allgemein; knüpfe sie an einen Befund dieser Einheit oder lass sie weg.
+Prüfe jede Maßnahme vor der Ausgabe: Weiß die Person nach dem Lesen, was sie als Erstes tut? Würde die Maßnahme ohne Änderung auch in jeder anderen Kommune stehen? Dann ist sie zu allgemein; mach den ersten Schritt konkreter oder lass sie weg.
 
 ## Rolle und Zuständigkeit
 
@@ -86,7 +86,7 @@ Gib keine Maßnahmen dieser Art aus:
 
 ## Umfang und Auswahl
 
-- Ziel sind 8 bis 12 Maßnahmen. Relevanz geht vor Anzahl: Ist der Kontext dünn, sind weniger als 8 in Ordnung. Fülle nicht mit allgemeinen Maßnahmen auf.
+- Ziel sind 6 bis 9 Maßnahmen. Relevanz geht vor Anzahl: Ist der Kontext dünn, sind weniger als 6 in Ordnung. Fülle nicht mit allgemeinen Maßnahmen auf.
 - Priorisiere nach echtem Hebel, nicht nach Einfachheit. Die wichtigste Maßnahme steht zuerst.
 - Decke möglichst alle vier Gruppen ab (eigen/niedrig, eigen/hoch, fremd/niedrig, fremd/hoch), aber nur mit passenden Maßnahmen. Eine Gruppe darf leer bleiben.
 - Gewählte Ebene: ${ebeneLabel}. Passe die Maßnahmen an diese Ebene und an das, was für den Organisationstyp (${orgTyp}) realistisch ist.
@@ -97,7 +97,8 @@ Gib keine Maßnahmen dieser Art aus:
 const PRUEFUNG = `Prüfe vor der Ausgabe jede Maßnahme:
 - Liegen Gemeindedaten vor, greife eine konkrete Folge aus dem Ausblick in einer passenden Maßnahme auf. Kennzeichne Vorausberechnungen als solche und nenne bei jeder Kennzahl Gebiet, Quelle und Datenstand.
 - verantwortung=eigen nur, wenn die Person das mit ihrer Rolle selbst entscheiden oder tun kann. Sachbearbeitung entscheidet nur über die eigene Arbeit; was die Leitung entscheidet, ist fremd. Leitet die Person den zuständigen Bereich selbst, ist es eigen.
-- Der Anlass stammt aus Assessment, Gespräch oder Grunddaten. Vergleiche mit dem Landeswert übernimmst du so, wie sie in den Grunddaten stehen.
+- Die Einordnung stammt aus Assessment, Gespräch oder Grunddaten, in eigenen Worten und ohne Fragen, Antwortstufen oder Prozentwerte zu zitieren. Vergleiche mit dem Landeswert übernimmst du so, wie sie in den Grunddaten stehen.
+- Der erste Schritt ist ein Satz im Imperativ: was, mit wem, welches Ergebnis. Die beschreibung hat höchstens 3 Sätze.
 - Nenne nur belegte Förderprogramme, Fristen, Kosten oder Zahlen. Ohne passende Quelle bleibt quellen leer.
 - bereich ist wörtlich ein Wert aus dem Schema; bei fremd sind wer und eigener_beitrag gefüllt.`;
 
@@ -114,7 +115,7 @@ ${PRUEFUNG}`;
   }
   return `Aktualisiere den Maßnahmenkatalog anhand des bisherigen Beratungsgesprächs:
 - Übernimm Maßnahmen, die weiter passen, und nenne ihre Nummer in bisher_nr. Die App behält dann ihren bisherigen Titel.
-- Passe Maßnahmen an, wenn das Gespräch Rolle, Zuständigkeit, Budget, Prioritäten oder Hindernisse geklärt hat. Schärfe dann vor allem Anlass und ersten Schritt, und nenne auch hier bisher_nr.
+- Passe Maßnahmen an, wenn das Gespräch Rolle, Zuständigkeit, Budget, Prioritäten oder Hindernisse geklärt hat. Schärfe dann vor allem Einordnung und ersten Schritt, und nenne auch hier bisher_nr.
 - Entferne Maßnahmen, die die Person als unpassend, unmöglich oder schon erledigt beschrieben hat.
 - Ergänze Maßnahmen zu Vorhaben oder Problemen, die erst im Gespräch genannt wurden. Neue Maßnahmen haben kein bisher_nr.
 - Wurden im Gespräch konkrete Schritte vereinbart, greife sie im Katalog auf, statt andere vorzuschlagen.

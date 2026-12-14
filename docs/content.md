@@ -79,6 +79,9 @@ hosting or certificates: the cards and texts say only what this file says.
 
 ```json
 {
+  "einstieg": {
+    "bild": { "src": "/marke/workshop.jpg", "alt": "Workshop des Netzwerks im Freien" }
+  },
   "ablauf": {
     "titel": "So funktioniert der Check",
     "text": "Der Check ist eine Selbsteinschätzung."
@@ -129,6 +132,7 @@ The sections appear in this order:
 
 | Field | Shown as | Hidden when |
 | --- | --- | --- |
+| `einstieg` | A photo beside the heading at the top of the page, in the brand blue; below the text on narrow screens | Missing |
 | `ablauf` | Title, optional text and the step graphic | Missing |
 | `hintergrund` | Up to six cards, for example knowledge base, how the tool was developed, its limits; a card with `bilder` spans the whole row and shows its photos beside the text | No card has text for the current AI state |
 | `vertrauen` | Optional label, title, and up to eight cards with icon, title and text | No card has text for the current AI state |
@@ -159,6 +163,9 @@ Rules:
   (a path below `/marke/`, as for reference logos) and `alt`, a German
   description of up to 200 characters. Photos are cropped to 4:3 (one photo:
   16:9), so keep the subject in the middle. About 1000 pixels wide is enough.
+  The `einstieg` photo works the same way. It is shown in grey tones over the
+  page's blue and cropped to the column height (16:10 on narrow screens); about
+  1400 pixels wide is enough.
 - **Reference logos.** `logo` is a path below `/marke/` ending in `.svg`, `.png`,
   `.webp`, `.jpg` or `.jpeg`. Put the file into `public/marke/` (or the mounted
   `marke/` folder). Logos are shown on a white tile, 36 pixels high.

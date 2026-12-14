@@ -89,11 +89,10 @@
   .kopf-schmal-kommune { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* /check results: narrow and short screens (phones in either orientation) show the advice button in a
+/* /check results: narrow and short screens (phones in either orientation) also show the advice button in a
    bar fixed to the bottom edge, so it is visible without scrolling and covers nothing. */
 .beratung-leiste { display: none; }
 @media (max-width: 767px), (max-height: 500px) {
-  .beratung-im-ergebnis { display: none !important; }
   .beratung-leiste {
     display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom));

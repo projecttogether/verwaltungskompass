@@ -39,7 +39,11 @@ export const kartenSpalten = (anzahl: number) => (anzahl <= 4 ? Math.max(anzahl,
 /** An image the operator ships in public/marke/ (or the mounted marke/ folder), for example /marke/team.jpg. */
 const markenBild = z.string().regex(/^\/marke\/(?!.*\.\.)[\w./-]+\.(svg|png|webp|jpe?g)$/i).max(200);
 
+const bild = z.strictObject({ src: markenBild, alt: text(200) });
+
 const startseiteSchema = z.strictObject({
+  /** The start at the top: a photo beside the heading, shown in the brand blue. */
+  einstieg: z.strictObject({ bild }).optional(),
   /** How it works: shown with the step graphic. */
   ablauf: z.strictObject({ titel, text: variante(1500).optional() }).optional(),
   /** Knowledge base, how the tool was developed, its limits, or other background. */
@@ -47,7 +51,7 @@ const startseiteSchema = z.strictObject({
     titel,
     text: variante(3000),
     /** Up to two photos; a card with photos spans the full width. */
-    bilder: z.array(z.strictObject({ src: markenBild, alt: text(200) })).max(2).optional(),
+    bilder: z.array(bild).max(2).optional(),
   })).max(6).default([]),
   vertrauen: z.strictObject({
     kennzeichen: text(60).optional(),
@@ -82,6 +86,7 @@ export interface Ablaufschritt {
 
 /** Home page sections with the texts for the current AI state; absent or empty sections are hidden. */
 export interface StartseitenAnsicht {
+  einstieg?: { bild: Bild };
   ablauf?: { titel: string; text?: string; schritte: Ablaufschritt[] };
   hintergrund: { titel: string; text: string; bilder?: Bild[] }[];
   vertrauen?: { kennzeichen?: string; titel: string; karten: { symbol: SymbolName; titel: string; text: string }[] };
@@ -122,6 +127,7 @@ const waehle = (v: Variante | undefined, ki: boolean) => sichtbar(typeof v === "
 /** Picks the texts for the AI state and drops sections that are left without content. */
 export function startseiteFuer(inhalt: Startseite, { ki, datenschutzSeite }: { ki: boolean; datenschutzSeite: boolean }): StartseitenAnsicht {
   const ansicht: StartseitenAnsicht = { hintergrund: [] };
+  if (inhalt.einstieg) ansicht.einstieg = inhalt.einstieg;
   if (inhalt.ablauf) ansicht.ablauf = { titel: inhalt.ablauf.titel, text: waehle(inhalt.ablauf.text, ki), schritte: ablaufSchritte(ki) };
   for (const { titel, text, bilder } of inhalt.hintergrund) {
     const gewaehlt = waehle(text, ki);

@@ -59,7 +59,7 @@ Follow the style of adjacent code; there is no configured formatter.
   own evidence. Client-provided scores and question text are not authoritative.
 - A failed catalogue refresh keeps the last accepted catalogue. Acceptance
   requires valid fields, canonical category labels, and valid classifications.
-  The generation target of 8 to 12 measures is not a validation limit.
+  The generation target of 6 to 9 measures is not a validation limit.
 - Advice request revisions prevent stale responses from updating newer state,
   even if cancellation is ignored. Returning to a conversation must not send a
   second introduction.

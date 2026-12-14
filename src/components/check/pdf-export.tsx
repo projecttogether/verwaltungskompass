@@ -4,6 +4,7 @@ import { EBENEN, KATEGORIEN, FRAGEN, getFrageText, generiereEinschaetzung, type 
 import { ausblickZeilen, gruppiereKatalog, type Katalog } from "@/lib/massnahmenkatalog";
 import { quellenZeilen } from "@/lib/katalog-quellen";
 import { ergebnis, type BewertungStand } from "@/lib/bewertung";
+import { kurzName } from "./kommune-input";
 
 /**
  * The assessment a PDF describes. The export derives the score and the answer wording
@@ -63,6 +64,9 @@ async function svgToPng(svgUrl: string, pxW: number, pxH: number): Promise<strin
 async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string>, produktname: string, vollbericht: boolean) {
   const { kontext, antworten, katalog } = stand;
   const score = ergebnis(stand);
+  // Only the place name: district, state and suffixes like ", Stadt" made titles run under the logo.
+  const ort = kontext.orgName ? kurzName(kontext.orgName) : "";
+  const dateiOrt = (ort || "Kommune").replace(/\s+/g, "-");
   const mod = await import("jspdf").catch(() => import("jspdf"));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const JsPDF = (mod as any).jsPDF ?? (mod as any).default;
@@ -152,10 +156,16 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
   doc.text(`${produktname} · ${!score ? "Maßnahmenkatalog" : vollbericht ? "Vollständiger Bericht" : "Auswertung"}`, M, y);
   y += 8;
 
-  // Kommune (largest font)
-  rb(true); doc.setFontSize(24); setC("#111827");
-  doc.text(kontext.orgName || "Ihre Kommune", M, y);
-  y += 8;
+  // Kommune (largest font), kept left of the logo: shrink to 16 pt, then wrap.
+  const titelBreite = logoPng ? W - M - 52.6 - 6 - M : CW;
+  rb(true); setC("#111827");
+  let titelGroesse = 24;
+  doc.setFontSize(titelGroesse);
+  const titel = ort || "Ihre Kommune";
+  while (titelGroesse > 16 && doc.getTextWidth(titel) > titelBreite) doc.setFontSize(--titelGroesse);
+  const titelZeilen: string[] = doc.splitTextToSize(titel, titelBreite);
+  doc.text(titelZeilen, M, y);
+  y += 8 + (titelZeilen.length - 1) * titelGroesse * 0.42;
 
   // Position + Funktion
   const sub = [kontext.positionFachbereich, kontext.funktion, !score && EBENEN[kontext.ebene].label].filter(Boolean).join(" · ");
@@ -177,7 +187,7 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
   if (!score) {
     if (vollbericht && katalog) {
       schreibeKatalog(katalog);
-      doc.save(`Massnahmenkatalog-${kontext.orgName.replace(/\s+/g, "-")}.pdf`);
+      doc.save(`Massnahmenkatalog-${dateiOrt}.pdf`);
     }
     return;
   }
@@ -388,8 +398,8 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
   }
 
   const filename = vollbericht
-    ? `Reifegrad-Vollbericht-${kontext.orgName.replace(/\s+/g, "-")}.pdf`
-    : `Reifegrad-Ergebnis-${kontext.orgName.replace(/\s+/g, "-")}.pdf`;
+    ? `Reifegrad-Vollbericht-${dateiOrt}.pdf`
+    : `Reifegrad-Ergebnis-${dateiOrt}.pdf`;
 
   doc.save(filename);
 }

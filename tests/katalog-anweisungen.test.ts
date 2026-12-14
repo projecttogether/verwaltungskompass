@@ -16,8 +16,11 @@ test("catalogue instructions define the schema the route validates", () => {
   assert.match(anweisungen, /Amt \/ Fachbereich/);
 });
 
-test("catalogue instructions ask for context, a first step and a plausible contribution", () => {
-  for (const kriterium of ["**Anlass:**", "**Erster Schritt:**", "**Beitrag:**"]) assert.ok(anweisungen.includes(kriterium), kriterium);
+test("catalogue instructions ask for a short placement, an imperative first step and a plausible contribution", () => {
+  for (const kriterium of ["**Einordnung:**", "**Erster Schritt:**", "**Beitrag:**"]) assert.ok(anweisungen.includes(kriterium), kriterium);
+  assert.match(anweisungen, /Nenne keine Fragen, Bereiche, Antwortstufen, Prozentwerte oder Punktzahlen/, "measures place the unit in their own words instead of quoting answers");
+  assert.match(anweisungen, /Imperativ/);
+  assert.match(anweisungen, /höchstens 400 Zeichen/, "descriptions stay as short as before");
   assert.match(anweisungen, /## Ungeeignete Maßnahmen/);
   assert.match(anweisungen, /ohne erfundene Zahlen/);
 });
@@ -26,8 +29,8 @@ test("catalogue instructions name deciders, keep to the user's authority and all
   assert.match(anweisungen, /Fehlen Angaben zu Rolle, Befugnissen, Budget oder Personal, erfinde sie nicht/);
   assert.match(anweisungen, /entscheidende Stelle als Funktion oder Gremium/);
   assert.match(anweisungen, /kein Budget/);
-  assert.match(anweisungen, /weniger als 8 in Ordnung/);
-  assert.doesNotMatch(anweisungen, /nicht mehr, nicht weniger/, "8 to 12 is a target, not a quota");
+  assert.match(anweisungen, /weniger als 6 in Ordnung/);
+  assert.doesNotMatch(anweisungen, /nicht mehr, nicht weniger/, "6 to 9 is a target, not a quota");
 });
 
 test("the catalogue task differs for a first catalogue and a refresh", () => {

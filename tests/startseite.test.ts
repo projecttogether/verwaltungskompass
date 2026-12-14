@@ -115,6 +115,8 @@ test("invalid content is rejected as a whole and reported with its path", (t) =>
     [mit({ hintergrund: [{ titel: "T", text: "X", bilder: [{ src: "/marke/../geheim.jpg", alt: "A" }] }] }), "hintergrund.0.bilder.0.src"],
     [mit({ hintergrund: [{ titel: "T", text: "X", bilder: [{ src: "/marke/team.jpg" }] }] }), "hintergrund.0.bilder.0.alt"],
     [mit({ hintergrund: [{ titel: "T", text: "X", bilder: Array(3).fill({ src: "/marke/team.jpg", alt: "A" }) }] }), "hintergrund.0.bilder"],
+    [mit({ einstieg: { bild: { src: "https://example.org/foto.jpg", alt: "A" } } }), "einstieg.bild.src"],
+    [mit({ einstieg: { bild: { src: "/marke/foto.jpg" } } }), "einstieg.bild.alt"],
   ];
   for (const [datei, erwartet] of faelle) {
     inhalte(t, { "startseite.json": datei });
@@ -133,6 +135,13 @@ test("background cards keep their photos", () => {
   assert.deepEqual(startseiteFuer(inhalt, { ki: false, datenschutzSeite: false }).hintergrund, [
     { titel: "Entstehung", text: "Gemeinsam entwickelt.", bilder: [bild] },
   ]);
+});
+
+test("the start keeps its photo", () => {
+  const bild = { src: "/marke/workshop.jpg", alt: "Workshop im Freien" };
+  const inhalt = { einstieg: { bild }, hintergrund: [] } as unknown as Startseite;
+  assert.deepEqual(startseiteFuer(inhalt, { ki: false, datenschutzSeite: false }).einstieg, { bild });
+  assert.equal(startseiteFuer({ hintergrund: [] } as unknown as Startseite, { ki: false, datenschutzSeite: false }).einstieg, undefined);
 });
 
 test("sections without content for the current AI state are hidden", () => {
