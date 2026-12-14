@@ -164,8 +164,9 @@ export function exportiereKatalog(katalog: Katalog): string {
     for (const m of gruppe.massnahmen) {
       lines.push(`### ${m.titel}`, `**Bereich:** ${m.bereich}`, "", m.beschreibung);
       if (m.verantwortung === "fremd") lines.push(`**Entscheidet:** ${m.wer}`, `**Dein Beitrag:** ${m.eigener_beitrag}`);
-      lines.push("", "**Quellen**");
-      for (const { text, url } of quellenZeilen(m.quellen)) {
+      const quellen = quellenZeilen(m.quellen);
+      if (quellen.length) lines.push("", "**Quellen**");
+      for (const { text, url } of quellen) {
         const label = text.replace(/[\\[\]*_`&]/g, "\\$&");
         lines.push(url ? `- [${label}](<${url.replaceAll("&", "&amp;")}>)` : text);
       }
