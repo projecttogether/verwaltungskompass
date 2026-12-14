@@ -103,7 +103,8 @@ test("only selected sources from this request appear, with trusted metadata and 
   const markdown = exportiereKatalog(neu);
   assert.ok(markdown.includes("[Projekt · Lernen \\[vor Ort\\] (Stand 04.12.2025)](<https://stadt.example/lernen(1)>)"));
   assert.match(markdown, /Netzwerk \(abgerufen am 02\.01\.2026\)/);
-  assert.match(markdown, /Keine passende Quelle gefunden/);
+  assert.doesNotMatch(markdown, /Keine passende Quelle/);
+  assert.equal(markdown.match(/\*\*Quellen\*\*/g)?.length, 1);
   assert.doesNotMatch(markdown, /erfunden|javascript|Fälschung/);
   const mitLink = { ...m, beschreibung: "Siehe [Projekt](https://erfunden.example/)" };
   assert.throws(() => erstelleKatalog(JSON.stringify({ massnahmen: [mitLink] }), "Testkommune"), /Links nur in den Quellen/);
@@ -113,7 +114,7 @@ test("older catalogues need no sources, but stored links and dates pass the same
   const alt = katalog();
   delete alt.massnahmen[0].quellen;
   assert.deepEqual(leseKatalog(alt), alt);
-  assert.match(exportiereKatalog(alt), /Keine passende Quelle gefunden/);
+  assert.doesNotMatch(exportiereKatalog(alt), /Keine passende Quelle|\*\*Quellen\*\*/);
   const quelle = { art: "Förderung", titel: "Förderdatenbank", url: "https://bund.example/", datum: "2025-01-01" };
   for (const quellen of [null, ["https://bund.example/"], [{ ...quelle, datum: "2025-02-29" }], [{ ...quelle, url: "javascript:alert(1)" }]]) {
     assert.throws(() => leseKatalog({ ...alt, massnahmen: [{ ...alt.massnahmen[0], quellen }] }));

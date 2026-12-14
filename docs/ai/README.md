@@ -153,8 +153,8 @@ uses only matches from this list or the current Anthropic search results and
 citations, including those received before a paused turn resumed. It takes up
 to three distinct links, preferring operator entries. Web hits use their search
 date, never a guessed publication date. Only chat appends Markdown citations.
-Unmatched URLs disappear. With no matches the measure displays
-“Keine passende Quelle gefunden.” Check that the advice makes no unsupported
+Unmatched URLs disappear. With no matches the measure shows no sources
+section at all. Check that the advice makes no unsupported
 claims about projects, policies, funding or partners.
 
 Each measure's `beschreibung` names the occasion in this unit, a first step the

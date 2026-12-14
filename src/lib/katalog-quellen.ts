@@ -41,9 +41,9 @@ export function waehleQuellen(auswahl: unknown, verfuegbar: KatalogQuelle[]): Ka
   return verfuegbar.filter((q) => urls.delete(q.url)).slice(0, 3);
 }
 
+/** Without sources there are no lines, and the views leave out the sources heading too. */
 export function quellenZeilen(quellen?: KatalogQuelle[]): { text: string; url?: string }[] {
-  if (!quellen?.length) return [{ text: "Keine passende Quelle gefunden." }];
-  return quellen.map(({ art, titel, url, datum }) => {
+  return (quellen ?? []).map(({ art, titel, url, datum }) => {
     const tag = datum.split("-").reverse().join(".");
     const stand = art === "Web" ? `abgerufen am ${tag}` : `Stand ${tag}`;
     return { text: `${art} · ${titel} (${stand})`, url: new URL(url).href };

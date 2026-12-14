@@ -91,6 +91,7 @@ export function KatalogSidebar(props: KatalogSidebarProps) {
 
 function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision, onAktualisieren, chatHasMessages, error, onExportieren, exportLaed }: KatalogSidebarProps & { fortschritt: ReturnType<typeof useFortschritt> }) {
   const [aufgeklapptM, setAufgeklapptM] = useState<Record<number, boolean>>({});
+  const [ausblickOffen, setAusblickOffen] = useState(false);
 
   if (loading && !katalog) return <KatalogLadeanzeige />;
 
@@ -152,15 +153,6 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision
 
       {/* Gruppen */}
       <div style={{ flex: 1, overflowY: "auto", padding: "12px 20px 20px" }}>
-        {katalog.ausblick && (
-          <section aria-label="Ausblick 2040" style={{ background: "#f5f4ff", color: "#1a2e5a", borderRadius: "8px", padding: "12px", marginBottom: "20px", fontSize: "13px", lineHeight: 1.5 }}>
-            <h2 style={{ color: "#00125A", fontWeight: 700, fontSize: "15px" }}>Ausblick 2040</h2>
-            <p style={{ marginTop: "8px" }}>{katalog.ausblick.grundlage}</p>
-            {ausblickFolgen(katalog.ausblick).map(([thema, text]) => (
-              <p key={thema} style={{ marginTop: "8px" }}><strong>{thema}</strong><br />{text}</p>
-            ))}
-          </section>
-        )}
         {!!fruehere?.length && (
           <section className="mb-4 rounded-lg bg-slate-100 p-3 text-xs text-[#00125A]">
             <h3 className="font-semibold">Ihre Auswahl aus früheren Katalogen</h3>
@@ -225,6 +217,29 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision
             </div>
           );
         })}
+        {/* Background on the municipality, so it follows the measures and stays closed until asked for. */}
+        {katalog.ausblick && (
+          <section aria-label="Ausblick 2040" style={{ background: "#f5f4ff", color: "#1a2e5a", borderRadius: "8px", padding: "10px 12px", fontSize: "13px", lineHeight: 1.5 }}>
+            <h2 style={{ margin: 0 }}>
+              <button
+                aria-expanded={ausblickOffen}
+                onClick={() => setAusblickOffen((o) => !o)}
+                style={{ width: "100%", display: "flex", gap: "8px", alignItems: "center", textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: 0, color: "#00125A", fontWeight: 700, fontSize: "15px" }}
+              >
+                <span aria-hidden style={{ color: "rgba(0,18,90,0.38)", fontSize: "12px" }}>{ausblickOffen ? "▾" : "▸"}</span>
+                Ausblick 2040
+              </button>
+            </h2>
+            {ausblickOffen && (
+              <div style={{ paddingLeft: "20px" }}>
+                <p style={{ marginTop: "8px" }}>{katalog.ausblick.grundlage}</p>
+                {ausblickFolgen(katalog.ausblick).map(([thema, text]) => (
+                  <p key={thema} style={{ marginTop: "8px" }}><strong>{thema}</strong><br />{text}</p>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );
