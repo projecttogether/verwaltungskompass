@@ -72,7 +72,7 @@ test("the example content is valid and advertises AI only when it is configured"
 test("the step graphic follows the questionnaire and shows the AI step only with AI", () => {
   const ohne = ablaufSchritte(false);
   assert.deepEqual(ohne.map((s) => s.symbol), ["fragen", "reifegrad"]);
-  assert.ok(ohne[0].titel.startsWith(`${FRAGEN.length} Fragen`));
+  assert.ok(ohne[0].titel.startsWith(`${FRAGEN.length} Reifegradfragen`));
   assert.doesNotMatch(JSON.stringify(ohne), /\bKI\b/);
   assert.deepEqual(ablaufSchritte(true).map((s) => s.symbol), ["fragen", "reifegrad", "ki"]);
 });
@@ -112,6 +112,9 @@ test("invalid content is rejected as a whole and reported with its path", (t) =>
     [mit({ stimmen: { titel: "S", referenzen: [{ name: "N", logo: "/marke/../../etc/passwd.svg" }] } }), "stimmen.referenzen.0.logo"],
     [mit({ stimmen: { titel: "S", referenzen: [{ name: "N", logo: "https://example.org/logo.svg" }] } }), "stimmen.referenzen.0.logo"],
     [mit({ stimmen: { titel: "S", referenzen: [{ name: "N", url: "mailto:a@example.org" }] } }), "stimmen.referenzen.0.url"],
+    [mit({ hintergrund: [{ titel: "T", text: "X", bilder: [{ src: "/marke/../geheim.jpg", alt: "A" }] }] }), "hintergrund.0.bilder.0.src"],
+    [mit({ hintergrund: [{ titel: "T", text: "X", bilder: [{ src: "/marke/team.jpg" }] }] }), "hintergrund.0.bilder.0.alt"],
+    [mit({ hintergrund: [{ titel: "T", text: "X", bilder: Array(3).fill({ src: "/marke/team.jpg", alt: "A" }) }] }), "hintergrund.0.bilder"],
   ];
   for (const [datei, erwartet] of faelle) {
     inhalte(t, { "startseite.json": datei });
@@ -122,6 +125,14 @@ test("invalid content is rejected as a whole and reported with its path", (t) =>
     assert.ok(meldungen[0].includes(erwartet), `${meldungen[0]} should name ${erwartet}`);
     t.mock.restoreAll();
   }
+});
+
+test("background cards keep their photos", () => {
+  const bild = { src: "/marke/community/team.jpg", alt: "Gruppenfoto" };
+  const inhalt = { hintergrund: [{ titel: "Entstehung", text: "Gemeinsam entwickelt.", bilder: [bild] }] } as unknown as Startseite;
+  assert.deepEqual(startseiteFuer(inhalt, { ki: false, datenschutzSeite: false }).hintergrund, [
+    { titel: "Entstehung", text: "Gemeinsam entwickelt.", bilder: [bild] },
+  ]);
 });
 
 test("sections without content for the current AI state are hidden", () => {

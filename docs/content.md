@@ -91,7 +91,12 @@ hosting or certificates: the cards and texts say only what this file says.
         "mitKi": "Die Fragen folgen einem Reifegradmodell.\n\nDie KI nutzt zusätzlich unsere Wissensbasis."
       }
     },
-    { "titel": "Was der Check nicht leistet", "text": "Er ersetzt keine Beratung vor Ort." }
+    { "titel": "Was der Check nicht leistet", "text": "Er ersetzt keine Beratung vor Ort." },
+    {
+      "titel": "Wer dahintersteht",
+      "text": "Ein Netzwerk aus Verwaltungen.",
+      "bilder": [{ "src": "/marke/team.jpg", "alt": "Gruppenfoto des Netzwerks" }]
+    }
   ],
   "vertrauen": {
     "kennzeichen": "Sicherheit",
@@ -125,7 +130,7 @@ The sections appear in this order:
 | Field | Shown as | Hidden when |
 | --- | --- | --- |
 | `ablauf` | Title, optional text and the step graphic | Missing |
-| `hintergrund` | Up to six cards, for example knowledge base, how the tool was developed, its limits | No card has text for the current AI state |
+| `hintergrund` | Up to six cards, for example knowledge base, how the tool was developed, its limits; a card with `bilder` spans the whole row and shows its photos beside the text | No card has text for the current AI state |
 | `vertrauen` | Optional label, title, and up to eight cards with icon, title and text | No card has text for the current AI state |
 | `datenschutz` | Title and text; links to `/datenschutz` when `inhalte/datenschutz.md` has text | Missing, or no text for the current AI state |
 | `stimmen` | Up to six quotes with name and optional role; up to twelve references with optional `https://` link and logo | No quotes and no references |
@@ -150,6 +155,10 @@ Rules:
   `dokument` (document), `haken` (check mark), `quellcode` (source code) and
   `europa` (ring of stars). Up to eight cards fill balanced rows of at most
   four: five cards make rows of three and two.
+- **Photos.** A `hintergrund` card takes up to two `bilder`, each with `src`
+  (a path below `/marke/`, as for reference logos) and `alt`, a German
+  description of up to 200 characters. Photos are cropped to 4:3 (one photo:
+  16:9), so keep the subject in the middle. About 1000 pixels wide is enough.
 - **Reference logos.** `logo` is a path below `/marke/` ending in `.svg`, `.png`,
   `.webp`, `.jpg` or `.jpeg`. Put the file into `public/marke/` (or the mounted
   `marke/` folder). Logos are shown on a white tile, 36 pixels high.
