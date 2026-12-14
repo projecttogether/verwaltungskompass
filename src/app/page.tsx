@@ -41,19 +41,11 @@ export default async function HomePage() {
           paddingTop: "60px",
           paddingBottom: "72px",
         }}>
-          <div className={styles.innen} style={{ width: "100%" }}>
+          <div className={startseite.einstieg ? `${styles.innen} ${styles.einstieg}` : styles.innen} style={{ width: "100%" }}>
           <div style={{ maxWidth: "620px" }}>
 
-            <h1 style={{
-              fontFamily: "var(--font-fraunces), serif",
-              fontSize: "clamp(28px, 5vw, 48px)",
-              fontWeight: 400,
-              color: "#ffffff",
-              lineHeight: 1.15,
-              marginBottom: "24px",
-              letterSpacing: "-0.01em",
-            }}>
-              Wie modern ist Ihre Kommunalverwaltung?
+            <h1 className={styles.einstiegTitel}>
+              <span>Wie modern ist Ihre Kommunalverwaltung?</span>
             </h1>
 
             <p style={{
@@ -112,6 +104,12 @@ export default async function HomePage() {
             <DatenschutzHinweis variante="kurz" kiAnbieter={anbieter} konten={!!dienste} datenschutzSeite={rechtstexte().datenschutz}
               style={{ marginTop: "8px", maxWidth: "520px", fontSize: "12px", lineHeight: 1.6, color: "rgba(255,255,255,0.75)" }} />
           </div>
+          {startseite.einstieg && (
+            <div className={styles.einstiegBild}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- operator image from public/marke/, size unknown */}
+              <img src={startseite.einstieg.bild.src} alt={startseite.einstieg.bild.alt} fetchPriority="high" decoding="async" />
+            </div>
+          )}
           </div>
         </div>
 

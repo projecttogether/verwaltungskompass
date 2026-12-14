@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
       const ags = findeGrunddaten(orgName)?.ags;
       if (ags) anweisungen += `\n\n${formatiereKommunalpolitik(await getKommunalpolitik().fuerBeratung(ags, WARTEZEIT_BERATUNG_MS))}`;
       anweisungen += assessmentContext
-        ? `\n\n## Assessment-Ergebnisse\n\n${assessmentContext}\n\nNutze diese Daten als Ausgangspunkt der Beratung. Beziehe dich konkret auf Stärken und Schwächen. Priorisiere: Was hat den größten Hebel für diese Organisation?`
+        ? `\n\n## Assessment-Ergebnisse\n\n${assessmentContext}\n\nNutze diese Daten als Ausgangspunkt der Beratung und ordne den Stand in eigenen Worten ein, ohne einzelne Fragen, Antwortstufen oder Prozentwerte zu zitieren. Priorisiere: Was hat den größten Hebel für diese Organisation? Schließe Empfehlungen mit einem ersten Schritt, den die Person sofort gehen kann.`
         : `\n\nEs liegen keine Antworten auf die Reifegradfragen vor. Leite daraus keinen Reifegrad und keine Stärken oder Schwächen ab.`;
       if (!assessmentContext) {
         anweisungen += messages.length === 1

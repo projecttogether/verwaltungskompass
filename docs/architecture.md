@@ -239,7 +239,7 @@ a measure that keeps its previous title. Older measures without sources
 remain readable and show the same missing-source notice as an empty list.
 
 The catalogue instructions
-([katalog-anweisungen.ts](../src/lib/katalog-anweisungen.ts)) ask for 8 to 12
+([katalog-anweisungen.ts](../src/lib/katalog-anweisungen.ts)) ask for 6 to 9
 measures, accept fewer when the context is thin, and prefer covering all four
 groups. Validation does not enforce that count or distribution. Invalid
 generated content fails the request. A failed refresh leaves the last accepted

@@ -583,13 +583,6 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
               <div style={{ height: "6px", background: "rgba(255,255,255,0.1)", borderRadius: "3px" }}>
                 <div style={{ height: "100%", width: `${scoreResult.prozent}%`, background: gesamtFarbe.dot, borderRadius: "3px" }} />
               </div>
-              {/* The advice is the core of the tool: offer it before the details, not only at the end.
-                  Narrow and short screens show it in the bar fixed to the bottom edge instead (globals.css). */}
-              {aiEnabled && (
-                <button onClick={zurBeratung} className="btn-primary beratung-im-ergebnis" style={{ ...beratungKnopfStil, marginTop: "22px" }}>
-                  {messages.length > 0 ? "Zurück zur Beratung" : "Beratung & Maßnahmenkatalog starten"}
-                </button>
-              )}
             </div>
             <button
               onClick={() => setGesamtOffen(o => !o)}
@@ -609,6 +602,23 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
               </div>
             )}
           </div>
+
+          {/* The advice is the core of the tool: explain it right below the result, before the details.
+              Narrow and short screens also keep the button in the bar fixed to the bottom edge (globals.css). */}
+          {aiEnabled && (
+            <div style={{ background: "rgba(100,210,180,0.12)", border: "1px solid rgba(100,210,180,0.45)", borderRadius: "4px", padding: "24px 28px", marginBottom: "36px" }}>
+              <div style={{ fontSize: "12px", fontWeight: 700, color: "#64d2b4", letterSpacing: "0.06em", marginBottom: "8px" }}>Ihr nächster Schritt</div>
+              <h2 style={{ fontSize: "18px", fontWeight: 700, color: "#ffffff", lineHeight: 1.35, margin: "0 0 8px" }}>
+                Finden Sie heraus, was Sie jetzt tun können
+              </h2>
+              <p style={{ fontSize: "14px", color: "#ffffff", lineHeight: 1.6, margin: "0 0 18px" }}>
+                Im Gespräch mit der KI-Beratung stellen Sie einen Maßnahmenkatalog für Ihre Verwaltung zusammen: passende Maßnahmen für Ihren Stand, jeweils mit einem ersten Schritt, den Sie direkt angehen können. Den Katalog nehmen Sie als PDF mit.
+              </p>
+              <button onClick={zurBeratung} className="btn-primary" style={beratungKnopfStil}>
+                {messages.length > 0 ? "Zurück zur Beratung" : "Beratung starten"}
+              </button>
+            </div>
+          )}
 
           {/* Bereiche */}
           <h2 style={{ fontSize: "14px", fontWeight: 600, color: "#ffffff", letterSpacing: "0.06em", marginBottom: "14px" }}>
@@ -731,18 +741,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
           )}
           {exportFehler && <p role="alert" style={{ fontSize: "12px", color: "#f87171", marginTop: "8px" }}>{exportFehler}</p>}
 
-          {/* CTA */}
-          {aiEnabled ? (
-          <div style={{ background: "rgba(160,135,255,0.15)", border: "1px solid rgba(160,135,255,0.3)", borderRadius: "4px", padding: "28px 32px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "20px", flexWrap: "wrap" }}>
-            <div>
-              <div style={{ fontSize: "15px", fontWeight: 700, color: "#ffffff", marginBottom: "6px" }}>Jetzt beraten lassen & Maßnahmenkatalog erstellen</div>
-              <div style={{ fontSize: "13px", color: "#ffffff", lineHeight: 1.55 }}>Im Sparring mit der KI-Beratung erarbeiten Sie einen konkreten Maßnahmenkatalog — was Sie selbst anstoßen können, was andere braucht und wie Sie beides voranbringen.</div>
-            </div>
-            <button onClick={zurBeratung} className="btn-primary" style={beratungKnopfStil}>
-              {messages.length > 0 ? "Zurück zur Beratung" : "Zur Beratung"}
-            </button>
-          </div>
-          ) : (
+          {!aiEnabled && (
             <p style={{ fontSize: "14px", color: "#ffffff", lineHeight: 1.6 }}>
               Ihre Auswertung ist vollständig. KI-Beratung und Maßnahmenkatalog sind hier nicht aktiviert.
             </p>

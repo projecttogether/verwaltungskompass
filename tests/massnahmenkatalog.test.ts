@@ -27,7 +27,7 @@ test("invalid catalogue entries are rejected without silently changing classific
     assert.throws(() => leseKatalog({ ...valid, massnahmen: [item, invalid] }));
     assert.throws(() => erstelleKatalog(JSON.stringify({ massnahmen: [invalid] }), "Testkommune"));
   }
-  // Generation asks for 8–12; acceptance is intentionally independent of that target.
+  // Generation asks for 6–9; acceptance is intentionally independent of that target.
   assert.equal(leseKatalog({ ...valid, massnahmen: Array.from({ length: 15 }, () => item) }).massnahmen.length, 15);
 });
 
