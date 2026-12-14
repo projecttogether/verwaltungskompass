@@ -105,11 +105,11 @@ export function ablaufSchritte(ki: boolean): Ablaufschritt[] {
     },
     {
       symbol: "reifegrad",
-      titel: "Modernisierungsreifegrad erfahren",
+      titel: "Modernisierungs\u00adreifegrad erfahren",
       text: `Eine von ${zahlwort(Object.keys(STUFE_BESCHREIBUNG).length)} Stufen und das Ergebnis je Bereich, auch als PDF.`,
     },
   ];
-  if (ki) schritte.push({ symbol: "ki", titel: "Modernisierungsempfehlungen erhalten", text: "Ein KI-Assistent stellt mit Ihnen passende Maßnahmen zusammen." });
+  if (ki) schritte.push({ symbol: "ki", titel: "Modernisierungs\u00adempfehlungen erhalten", text: "Ein KI-Assistent stellt mit Ihnen passende Maßnahmen zusammen." });
   return schritte;
 }
 
