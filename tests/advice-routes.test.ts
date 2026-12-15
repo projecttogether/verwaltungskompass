@@ -171,10 +171,12 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   assert.match(assertCachedAdvicePrompt(captured.at(-1)!), /"ausblick"/);
   assert.ok(captured.at(-1)!.messages[0].content.includes(erster.ausblick.grundlage));
 
+  erster.massnahmen[0].fixiert = true;
   erster.ausblick.grundlage = "Manipulierte Grundlage";
   erster.massnahmen[0].quellen[0].titel = "Manipulierter Quellentitel";
   const aktualisiert = await (await katalogRoute(request("katalog", { ...kontext, orgName, assessment, nurAktualisieren: true, bisherigerKatalog: erster }))).json();
   assert.doesNotMatch(captured.at(-1)!.messages[0].content, /Manipulierte Grundlage|Manipulierter Quellentitel/);
+  assert.match(captured.at(-1)!.messages[0].content, /"fixiert":true/);
   assert.deepEqual(aktualisiert.massnahmen[0].quellen, [quelle]);
   assert.ok(captured.at(-1)!.messages[0].content.includes(aktualisiert.ausblick.grundlage));
   assert.match(captured.at(-1)!.messages[0].content, /Ausblick.*Maßnahme/);

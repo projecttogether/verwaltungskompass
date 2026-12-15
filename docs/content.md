@@ -17,7 +17,7 @@ image serves any organization. The repository contains neutral examples.
 | `public/marke/icon.svg` | Browser icon |
 
 Both logos need a viewBox ratio of 856:384; the PDF draws them at that ratio.
-Brand colors, the start text above "Jetzt starten", the step graphic and the
+Brand colors, the start text above "Zum Check", the step graphic and the
 questionnaire are part of the code.
 
 ## katalog-quellen.json
@@ -72,7 +72,7 @@ then uses the name `VerwaltungsKompass` and no footer, and logs the problem at s
 
 ## startseite.json
 
-The sections below "Jetzt starten" on the home page. Every section is optional;
+The sections below "Zum Check" on the home page. Every section is optional;
 a section without content is not shown, and with `{}` the home page shows only
 the start. The code adds no statements of its own about the operator, privacy,
 hosting or certificates: the cards and texts say only what this file says.

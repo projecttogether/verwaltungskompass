@@ -1,5 +1,5 @@
 import { berechneScore, EBENEN, type Ebene, type Kategorie } from "./reifegrad-model";
-import { leseKatalog, type Katalog } from "./massnahmenkatalog";
+import { leseKatalog, mitFixierten, nurFixierte, type Katalog, type Massnahme } from "./massnahmenkatalog";
 import { MAX_KI_NACHRICHT_ZEICHEN } from "./ki-verlauf";
 
 export interface BeratungKontext {
@@ -247,7 +247,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       for (let attempt = 0; attempt <= delays.length; attempt++) {
         if (!isCurrent() || c.signal.aborted) return;
         try {
-          katalog = leseKatalog(await transport.katalog(kontext, messages, c.signal, stand.katalog, bewertungId));
+          katalog = leseKatalog(await transport.katalog(kontext, messages, c.signal, stand.katalog, bewertungId), "ki");
           success = true;
           break;
         } catch (e) {
@@ -260,7 +260,8 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       if (!success) throw lastError;
       if (isCurrent()) {
         const neu = !stand.katalog;
-        publish({ katalog, katalogRevision: stand.katalogRevision + 1 });
+        // A pin can be set or released while this request is in flight.
+        publish({ katalog: mitFixierten(katalog, stand.katalog), katalogRevision: stand.katalogRevision + 1 });
         if (neu) optionen.melde?.("katalog");
       }
     } catch {
@@ -341,9 +342,11 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
     }
   }
 
-  async function sendMessage(text: string) {
+  async function sendMessage(text: string, katalogFeedback = false) {
     const content = text.trim();
-    if (content) await antworte([...stand.messages, { role: "user", content }]);
+    if (!content || stand.chatLaed) return;
+    if (katalogFeedback && stand.katalog) refreshPending = true;
+    await antworte([...stand.messages, { role: "user", content }]);
   }
 
   /** Continues the last reply if it is incomplete; error notices after it are dropped. */
@@ -369,10 +372,18 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       publish({});
       ladeErklaerungen();
     },
+    wechsleFixierung(massnahme: Massnahme) {
+      const { katalog } = stand;
+      if (!katalog?.massnahmen.includes(massnahme)) return;
+      const karte = { ...massnahme };
+      if (karte.fixiert) delete karte.fixiert;
+      else karte.fixiert = true;
+      publish({ katalog: { ...katalog, massnahmen: katalog.massnahmen.map((m) => m === massnahme ? karte : m) } });
+    },
     verwerfeAuswertung() {
       cancel();
       fehlgeschlageneErklaerungen.clear();
-      publish({ katalog: null, katalogError: null, erklaerungen: {} });
+      publish({ katalog: nurFixierte(stand.katalog), katalogError: null, erklaerungen: {} });
     },
     aktualisiereKontext(value: BeratungKontext, aiEnabled: boolean) {
       if (gleicherKontext(value)) {
@@ -380,7 +391,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
         if (enabled && !aiEnabled) cancel();
         enabled = aiEnabled;
         ladeErklaerungen();
-        if (gestartet && !stand.katalog && !stand.katalogLoading && !stand.katalogError) void refreshKatalog();
+        if (gestartet && (!stand.katalog || stand.katalog.nurFixierte) && !stand.katalogLoading && !stand.katalogError) void refreshKatalog();
         return;
       }
       const messages = stand.messages;
@@ -389,7 +400,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       kontext = { ...value, antworten: { ...value.antworten } };
       enabled = aiEnabled;
       // Preserve the conversation, but discard output derived from older answers.
-      stand = { ...leererStand(), messages };
+      stand = { ...leererStand(), messages, katalog: nurFixierte(stand.katalog) };
       publish({});
       ladeErklaerungen();
       if (gestartet) void refreshKatalog();
@@ -408,7 +419,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       refreshPending = offen >= 0 && savedMessages[offen].content.includes(KATALOG_MARKER);
       publish({});
       ladeErklaerungen();
-      if (gestartet && !savedKatalog) void refreshKatalog();
+      if (gestartet && (!savedKatalog || savedKatalog.nurFixierte)) void refreshKatalog();
     },
     start() {
       if (!enabled || !kontext) return;

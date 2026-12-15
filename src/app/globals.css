@@ -58,6 +58,10 @@
 .btn-text { transition: opacity 0.15s; }
 .btn-text:hover { opacity: 0.65 !important; }
 
+.answer-option:focus-visible, .chat-eingabe:focus-visible {
+  outline: 2px solid #64d2b4 !important;
+  outline-offset: 2px !important;
+}
 .answer-option { transition: background 0.12s; }
 .answer-option:not(.selected):hover { background: rgba(255,255,255,0.1) !important; }
 .answer-option.selected { background: rgba(255,255,255,0.15) !important; }

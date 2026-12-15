@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, type RefObject } from "react";
 
 const MAX_HOEHE = 160;
 
@@ -20,14 +20,14 @@ function passeHoeheAn(feld: HTMLTextAreaElement | null) {
 }
 
 /** Chat text field that grows with its text up to MAX_HOEHE, then scrolls. */
-export function ChatEingabe({ wert, onAendern, onSenden, maxLaenge }: {
+export function ChatEingabe({ feld, wert, onAendern, onSenden, maxLaenge }: {
+  feld: RefObject<HTMLTextAreaElement | null>;
   wert: string;
   onAendern: (wert: string) => void;
   onSenden: () => void;
   maxLaenge: number;
 }) {
-  const feld = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => passeHoeheAn(feld.current), [wert]);
+  useLayoutEffect(() => passeHoeheAn(feld.current), [feld, wert]);
   // The width changes with the window, the catalogue divider and a hidden tab becoming visible;
   // the font size changes at the mobile breakpoint, which a window resize covers. The height is
   // set in the next frame, outside the observer callback, so the observer reports no resize loop.
@@ -48,10 +48,11 @@ export function ChatEingabe({ wert, onAendern, onSenden, maxLaenge }: {
     beobachter.observe(el);
     window.addEventListener("resize", anpassen);
     return () => { beobachter.disconnect(); window.removeEventListener("resize", anpassen); cancelAnimationFrame(frame); };
-  }, []);
+  }, [feld]);
 
   return (
     <textarea
+      id="chat-eingabe"
       ref={feld}
       rows={1}
       value={wert}
@@ -61,7 +62,8 @@ export function ChatEingabe({ wert, onAendern, onSenden, maxLaenge }: {
         e.preventDefault();
         onSenden();
       }}
-      placeholder="Frage stellen..."
+      aria-label="Frage stellen, antworten oder Feedback geben"
+      placeholder="Frage stellen, antworten oder Feedback geben …"
       enterKeyHint="send"
       maxLength={maxLaenge}
       className="chat-eingabe"

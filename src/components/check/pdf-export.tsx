@@ -241,7 +241,7 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
 
   // Anzahl beantworteter Fragen
   rb(); doc.setFontSize(8.5); setC("#9ca3af");
-  doc.text(`${score.beantworteteFragen} von ${score.gesamtFragen} Fragen beantwortet`, BM, y);
+  doc.text(`${score.beantworteteFragen} von ${score.gesamtFragen} Fragen beantwortet · ${score.gesamtFragen - score.beantworteteFragen} übersprungen`, BM, y);
   y += 3; // bottom padding — box endet hier
 
   // Draw box border with exact height (text already rendered above, border drawn on top — no fill to avoid covering text)

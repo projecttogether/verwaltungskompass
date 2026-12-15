@@ -694,3 +694,59 @@ test("usage reports only a real advice start and the first accepted catalogue", 
   beratung.start();
   assert.deepEqual(meldungen, ["beratung", "katalog"]);
 });
+
+test("explicit catalogue feedback refreshes after the complete reply even without a marker", async () => {
+  const reply = deferred<string>();
+  const histories: Nachricht[][] = [];
+  const b = setup({
+    chat: () => reply.promise.then(fertig),
+    katalog: async (_, history) => { histories.push(history); return katalog(); },
+  });
+  await b.refreshKatalog();
+  const feedback = b.sendMessage("Bitte ohne Budget planen.", true);
+  assert.equal(histories.length, 1);
+  reply.resolve("Ich berücksichtige das.");
+  await feedback;
+  assert.deepEqual(histories.map((h) => h.map((m) => m.content)), [[], ["Bitte ohne Budget planen.", "Ich berücksichtige das."]]);
+});
+
+test("refresh uses the latest pin decision, preserves the entire measure and ignores provider pins", async () => {
+  const first = katalog();
+  first.massnahmen[0].quellen = [{ art: "Projekt", titel: "Beispiel", url: "https://example.org/", datum: "2025-01-01" }];
+  const other = katalog("Neu").massnahmen[0];
+  const changed = { ...first.massnahmen[0], beschreibung: "Geändert", quellen: [] };
+  const pending = deferred<unknown>();
+  const b = setup({ katalog: () => pending.promise });
+  b.restoreKontext(kontext, [], first, true);
+  const refresh = b.refreshKatalog();
+  b.wechsleFixierung(first.massnahmen[0]);
+  pending.resolve({ ...first, massnahmen: [{ ...other, fixiert: true }, changed] });
+  await refresh;
+  const pinned = { ...first.massnahmen[0], fixiert: true };
+  assert.deepEqual(b.getSnapshot().katalog?.massnahmen, [pinned, other]);
+  const next = b.refreshKatalog();
+  b.wechsleFixierung(b.getSnapshot().katalog!.massnahmen[0]);
+  await next;
+  assert.deepEqual(b.getSnapshot().katalog?.massnahmen, [other, changed]);
+  assert.equal(b.getSnapshot().katalogRevision, 2, "pinning does not count as a refresh");
+});
+
+test("pins survive missing suggestions, answer edits and a reload before returning to advice", async () => {
+  const b = setup({ katalog: async () => katalog("Anderer Vorschlag") });
+  b.restoreKontext(kontext, [{ role: "user", content: "Frage" }, { role: "assistant", content: "Antwort" }], katalog(), true);
+  b.wechsleFixierung(b.getSnapshot().katalog!.massnahmen[0]);
+  const pinned = b.getSnapshot().katalog!.massnahmen[0];
+  await b.refreshKatalog();
+  assert.deepEqual(b.getSnapshot().katalog?.massnahmen, [pinned, katalog("Anderer Vorschlag").massnahmen[0]]);
+  b.verwerfeAuswertung();
+  const saved = b.getSnapshot();
+  assert.deepEqual(saved.katalog?.massnahmen, [pinned]);
+  const updated = { ...kontext, antworten: { f1: 0 } };
+  b.restoreKontext(updated, saved.messages, saved.katalog, false);
+  b.aktualisiereKontext(updated, true);
+  await settle();
+  assert.deepEqual(b.getSnapshot().katalog?.massnahmen, [pinned, katalog("Anderer Vorschlag").massnahmen[0]]);
+  assert.equal(b.getSnapshot().katalog?.nurFixierte, undefined);
+  b.setKontext(kontext, true);
+  assert.equal(b.getSnapshot().katalog, null, "a new assessment does not inherit pins");
+});

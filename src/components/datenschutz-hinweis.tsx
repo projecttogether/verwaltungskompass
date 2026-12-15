@@ -20,9 +20,8 @@ export function DatenschutzHinweis({ kiAnbieter, konten, datenschutzSeite, varia
   variante: "kurz" | "ausfuehrlich" | "chat";
   style?: CSSProperties;
 }) {
-  const fortschritt = konten && kiAnbieter
-    ? " Der Anbieter erhält auch Titel und Status ausgewählter Maßnahmen. Notizen bleiben im Konto."
-    : "";
+  const fortschritt = " Bei Änderungen erhält der Anbieter die bisherigen Maßnahmen mit ihren Fixierungen."
+    + (konten ? " Er erhält auch Titel und Status ausgewählter Maßnahmen. Notizen bleiben im Konto." : "");
   if (variante === "chat") {
     if (!kiAnbieter) return null;
     return (

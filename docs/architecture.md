@@ -66,7 +66,8 @@ separate URLs. All question wording and answer options live in
 | `kooperation` | Openness, cooperation, and democracy | `f13` to `f15` | 12 |
 
 Each question has five options with values zero through four. An omitted key
-means a skipped question. Skips contribute neither earned points nor possible
+means a skipped question. Skipping clears an earlier selection before computing
+the result or requesting explanations, including on the last question. Skips contribute neither earned points nor possible
 points. Overall and category percentages are rounded to the nearest integer.
 The calculation uses zero for an empty denominator. With no answers there
 is no assessment result. Overviews return null for score and level, and the
@@ -119,6 +120,8 @@ may publish state. Abort signals reduce unnecessary work, but correctness does
 not depend on providers honoring cancellation. Catalogue refreshes wait for an
 active chat reply and include the committed conversation and accepted catalogue.
 Error messages displayed by the client are excluded from provider history.
+The chat asks whether the draft fits. Sending feedback via the catalogue
+action queues a refresh after the reply even without the model's update marker.
 
 Chat and catalogue requests get the advice prompt through `ki-anfrage.ts`, which
 calls `readAdvicePrompt()` in `beratung-prompt.ts`. It reads `system-prompt.md` and `knowledge-base.md` from the
@@ -234,9 +237,17 @@ the four groups shared by display and export. The sidebar exports the catalogue
 as a PDF. The catalogue module also provides a Markdown export. Each measure
 can include dated [sources](content.md#katalog-quellenjson). The model selects
 URLs, and the server fills in the metadata from the operator list or that
-request's Anthropic search results. A refresh matches sources anew, even for
-a measure that keeps its previous title. Older measures without sources
-remain readable and show the same missing-source notice as an empty list.
+request's Anthropic search results. A refresh matches sources anew for
+unpinned measures. Measures without sources omit the source section.
+
+Anyone can pin a measure in the current assessment. The browser saves
+`fixiert: true` on that card with the catalogue in the tab and, for members,
+in the saved assessment. Progress tracking and notes are separate. After
+validating a refresh, the browser keeps the complete cards pinned at that
+moment, including their sources. They replace suggestions with the same title
+(including continuations via `bisher_nr`) and survive omission. The model
+cannot pin or unpin. Editing answers or context keeps only the pinned cards
+with `nurFixierte: true` until suggestions are regenerated, including after reload.
 
 The catalogue instructions
 ([katalog-anweisungen.ts](../src/lib/katalog-anweisungen.ts)) ask for 6 to 9
@@ -277,7 +288,7 @@ account routes answer 404 or 503 and pages show no sign-in links.
   `disableRefresh` because they cannot update the cookie. A session hook drops
   the IP address and user agent before a session is stored unless
   `KONTO_SITZUNG_IP_UA=1`; rate limits still read the client IP from the request.
-- **Saving:** in `/check`, signed-out visitors see "Speichern", which signs in
+- **Saving:** in `/check`, signed-out visitors see "Anmelden und speichern", which signs in
   and returns to `/check?speichern=1`; the tab's assessment is then saved. Signed-in
   members' assessments are created when they start the questionnaire or
   direct advice and saved automatically, debounced and in order. Each save names the revision it builds
