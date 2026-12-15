@@ -1,14 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createBeratung, einleitung, fortsetzbareAntwort, sichtbarerText, type BeratungTransport, type BeratungKontext, type ChatAntwort, type Nachricht } from "../src/lib/beratung";
-import { deferred, katalog, kontext, settle } from "./fixtures";
+import { materialPasst } from "../src/lib/umsetzung";
+import { deferred, katalog, kontext, settle, plan, vorlage } from "./fixtures";
 import { MAX_KI_NACHRICHT_ZEICHEN, waehleKiVerlauf } from "../src/lib/ki-verlauf";
 
+const keinMaterial = async () => { throw new Error("Unerwartete Materialanfrage"); };
 /** A reply the provider finished. */
 const fertig = (text: string): ChatAntwort => ({ text, vollstaendig: true });
 
 function setup(overrides: Partial<BeratungTransport> = {}, enabled = true) {
-  const transport: BeratungTransport = { erklaerung: async () => "Einschätzung", chat: async () => fertig("Antwort"), katalog: async () => katalog(), ...overrides };
+  const transport: BeratungTransport = { umsetzung: keinMaterial, erklaerung: async () => "Einschätzung", chat: async () => fertig("Antwort"), katalog: async () => katalog(), ...overrides };
   const beratung = createBeratung(transport);
   beratung.setKontext(kontext, enabled);
   return beratung;
@@ -57,6 +59,7 @@ test("direct advice waits for the conversation, survives reload and uses later a
   const alt = deferred<unknown>();
   const chats: BeratungKontext[] = [];
   const b = createBeratung({
+    umsetzung: keinMaterial,
     erklaerung: async (_, kat) => { erklaerungen.push(kat); return "Text"; },
     chat: async (ctx) => {
       chats.push(ctx);
@@ -103,6 +106,7 @@ test("a saved direct catalogue survives a detour through the questions without c
   const verlauf: Nachricht[] = [{ role: "user", content: "Einstieg" }, { role: "assistant", content: "Antwort" }];
   const aufrufe: string[] = [];
   const b = createBeratung({
+    umsetzung: keinMaterial,
     erklaerung: async () => { aufrufe.push("Erklärung"); return ""; },
     chat: async () => { aufrufe.push("Chat"); return fertig("Neu"); },
     katalog: async () => { aufrufe.push("Katalog"); return katalog("Neu"); },
@@ -284,7 +288,7 @@ test("duplicate sends are blocked and error messages are not sent back to the mo
 
 async function einstieg(werte: Partial<BeratungKontext>) {
   const gesendet: Nachricht[][] = [];
-  const beratung = createBeratung({ erklaerung: async () => "Einschätzung", chat: async (_, messages) => { gesendet.push(messages); return fertig("Antwort"); }, katalog: async () => katalog() });
+  const beratung = createBeratung({ umsetzung: keinMaterial, erklaerung: async () => "Einschätzung", chat: async (_, messages) => { gesendet.push(messages); return fertig("Antwort"); }, katalog: async () => katalog() });
   beratung.setKontext({ ...kontext, ...werte }, true);
   beratung.start();
   await settle();
@@ -302,7 +306,7 @@ test("the introduction names the municipality without a fixed article and invent
 
 test("restoring sends no second introduction, but an assessment restored before advice can start it", async () => {
   let chats = 0;
-  const transport: BeratungTransport = { erklaerung: async () => "Einschätzung", chat: async () => { chats++; return fertig("Antwort"); }, katalog: async () => katalog() };
+  const transport: BeratungTransport = { umsetzung: keinMaterial, erklaerung: async () => "Einschätzung", chat: async () => { chats++; return fertig("Antwort"); }, katalog: async () => katalog() };
   const mitVerlauf = createBeratung(transport);
   mitVerlauf.restoreKontext(kontext, [{ role: "user", content: "Frage" }, { role: "assistant", content: "Antwort" }], katalog(), true);
   mitVerlauf.start();
@@ -321,6 +325,7 @@ test("a restored conversation resumes a missing catalogue only when AI is enable
   const histories: Nachricht[][] = [];
   const messages: Nachricht[] = [{ role: "user", content: "Frage" }, { role: "assistant", content: "Antwort" }];
   const b = createBeratung({
+    umsetzung: keinMaterial,
     erklaerung: async () => "Einschätzung",
     chat: async () => { chats++; return fertig("Einstieg"); },
     katalog: async (_, history) => { histories.push(history); return katalog(); },
@@ -409,6 +414,7 @@ test("restored unanswered turns resume their existing history", async () => {
   for (const messages of [first, later]) {
     const histories: Nachricht[][] = [];
     const b = createBeratung({
+      umsetzung: keinMaterial,
       erklaerung: async () => "Einschätzung",
       katalog: async () => katalog(),
       chat: async (_, history) => { histories.push(history); return fertig("Fortgesetzt"); },
@@ -592,7 +598,7 @@ test("a failed retry or a continuation without new text keeps the incomplete rep
 
 test("a refresh requested at the end of an incomplete reply survives a reload", async () => {
   let kataloge = 0;
-  const beratung = createBeratung({ erklaerung: async () => "Einschätzung", chat: async () => fertig("Mandat einholen."), katalog: async () => { kataloge++; return katalog("Neu"); } });
+  const beratung = createBeratung({ umsetzung: keinMaterial, erklaerung: async () => "Einschätzung", chat: async () => fertig("Mandat einholen."), katalog: async () => { kataloge++; return katalog("Neu"); } });
   beratung.restoreKontext(kontext, [{ role: "user", content: "Frage" }, { role: "assistant", content: "Das braucht ein Mandat. [KATALOG_AKTUALISIEREN]", unvollstaendig: true }], katalog(), true);
   await beratung.fortsetzen(); await settle();
   assert.equal(beratung.getSnapshot().messages.at(-1)?.content, "Das braucht ein Mandat. Mandat einholen.");
@@ -611,7 +617,7 @@ test("a refresh postponed for an incomplete reply survives a reload", async () =
   assert.equal(sichtbarerText(gespeichert.at(-1)!).trim(), "Das braucht ein Mandat.", "the kept refresh stays invisible");
 
   let kataloge = 0;
-  const neu = createBeratung({ erklaerung: async () => "Einschätzung", chat: async () => fertig("Und Zeit."), katalog: async () => { kataloge++; return katalog("Neu"); } });
+  const neu = createBeratung({ umsetzung: keinMaterial, erklaerung: async () => "Einschätzung", chat: async () => fertig("Und Zeit."), katalog: async () => { kataloge++; return katalog("Neu"); } });
   neu.restoreKontext(kontext, gespeichert, katalog("Alt"), true);
   await neu.fortsetzen(); await settle();
   assert.equal(neu.getSnapshot().messages.at(-1)?.content, "Das braucht ein Mandat. Und Zeit.");
@@ -658,7 +664,7 @@ test("a continuation that ends without text keeps the incomplete reply", async (
 
 test("a reload does not revive the refresh of an older incomplete reply", async () => {
   let kataloge = 0;
-  const beratung = createBeratung({ erklaerung: async () => "Einschätzung", chat: async () => fertig("Noch eine Antwort."), katalog: async () => { kataloge++; return katalog(); } });
+  const beratung = createBeratung({ umsetzung: keinMaterial, erklaerung: async () => "Einschätzung", chat: async () => fertig("Noch eine Antwort."), katalog: async () => { kataloge++; return katalog(); } });
   beratung.restoreKontext(kontext, [
     { role: "user", content: "Frage" },
     { role: "assistant", content: "Teil. [KATALOG_AKTUALISIEREN]", unvollstaendig: true },
@@ -674,6 +680,7 @@ test("usage reports only a real advice start and the first accepted catalogue", 
   const spaet = deferred<unknown>();
   let aufrufe = 0;
   const beratung = createBeratung({
+    umsetzung: keinMaterial,
     erklaerung: async () => "",
     chat: async () => fertig("Antwort"),
     katalog: async () => ++aufrufe === 1 ? spaet.promise : katalog(),
@@ -764,6 +771,7 @@ test("switching cancels every old request, resumes a pending turn once and respe
     return "Neu";
   };
   const b = createBeratung({
+    umsetzung: keinMaterial,
     erklaerung: (ctx, _, signal) => antwort("text", ctx, signal),
     chat: async (ctx, _, signal, chunk) => {
       const text = await antwort("chat", ctx, signal);
@@ -797,4 +805,48 @@ test("switching cancels every old request, resumes a pending turn once and respe
   assert.deepEqual(b.getSnapshot().erklaerungen, {});
   assert.equal(b.getSnapshot().katalog, stand.katalog);
   assert.equal(b.getSnapshot().messages, stand.messages);
+});
+
+test("materials are created once on demand, retained on refresh and never attached to a rewrite", async () => {
+  const calls: string[] = [];
+  const b = setup({
+    umsetzung: async (_, __, { art }) => { calls.push(art); return art === "plan" ? plan : vorlage; },
+    katalog: async () => katalog("Anderer Titel"),
+  });
+  const ursprung = katalog();
+  const massnahme = ursprung.massnahmen[0];
+  b.restoreKontext(kontext, [], ursprung, true);
+  assert.deepEqual(calls, []);
+  await b.erstelleMaterial({ massnahme, art: "plan", teamgroesse: 3 });
+  await b.erstelleMaterial({ massnahme, art: "vorlage" });
+  await b.erstelleMaterial({ massnahme, art: "plan" });
+  assert.deepEqual(calls, ["plan", "vorlage"]);
+  const { material } = b.getSnapshot();
+  assert.equal(material.length, 1);
+  assert.equal(material[0].teamgroesse, 3);
+  assert.deepEqual(material[0].plan, plan);
+  assert.deepEqual(material[0].vorlage, vorlage);
+  assert.ok(materialPasst(material[0], massnahme, kontext));
+  assert.ok(!materialPasst(material[0], massnahme, { ...kontext, funktion: "Team" }));
+  await b.refreshKatalog();
+  assert.ok(!materialPasst(material[0], b.getSnapshot().katalog!.massnahmen[0], kontext));
+  assert.deepEqual(b.getSnapshot().material, material);
+  b.restoreKontext(kontext, [], ursprung, false, material);
+  assert.deepEqual(b.getSnapshot().material, material);
+});
+
+test("bad or stale implementation responses cannot replace saved work", async () => {
+  const pending = deferred<unknown>();
+  const b = setup({ umsetzung: async (_, __, { art }) => art === "vorlage" ? {} : pending.promise });
+  const k = katalog();
+  const massnahme = k.massnahmen[0];
+  b.restoreKontext(kontext, [], k, true);
+  await b.erstelleMaterial({ massnahme, art: "vorlage" });
+  assert.ok(b.getSnapshot().materialFehler);
+  const anfrage = b.erstelleMaterial({ massnahme, art: "plan" });
+  b.aktualisiereKontext({ ...kontext, funktion: "Team" }, true);
+  pending.resolve(plan);
+  await anfrage;
+  assert.deepEqual(b.getSnapshot().material, []);
+  assert.equal(b.getSnapshot().materialAuftrag, null);
 });

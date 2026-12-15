@@ -1,3 +1,4 @@
+import { massnahmeSchema } from "./umsetzung";
 import { waehleKiVerlauf } from "./ki-verlauf";
 import type { BeratungTransport, BeratungKontext, Nachricht } from "./beratung";
 
@@ -26,6 +27,11 @@ function payload(kontext: Omit<BeratungKontext, "kiAnbieter">, messages: Nachric
 }
 
 export const beratungHttp: BeratungTransport = {
+  async umsetzung({ kiAnbieter, funktion, positionFachbereich, ebene }, messages, { art, massnahme, teamgroesse }, signal) {
+    const body = art === "vorlage" ? { art, thema: massnahme.titel, bereich: massnahme.bereich }
+      : { art, massnahme: massnahmeSchema.parse(massnahme), funktion, positionFachbereich, ebene, teamgroesse, verlauf: waehleKiVerlauf(messages) };
+    return post("/api/umsetzung", body, signal, kiAnbieter);
+  },
   async erklaerung({ kiAnbieter, ...kontext }, kategorie, signal) {
     const data = await post("/api/erklaerung", { ...kontext, kategorie }, signal, kiAnbieter);
     if (typeof data.erklaerung !== "string" || !data.erklaerung.trim()) throw new Error("Leere Einschätzung");

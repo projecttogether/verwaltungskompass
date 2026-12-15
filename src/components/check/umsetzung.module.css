@@ -1,0 +1,65 @@
+.zeitplan, .material {
+  color: #172f59;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.zeitplan {
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 20px;
+  background: #edf3fa;
+}
+.zeitplan h3, .material h4 { font-size: 14px; font-weight: 700; margin-bottom: 4px; color: #00125a; }
+.zeitplan p, .material p { font-size: 12px; color: #40506a; }
+.zeitplan > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding-top: 9px;
+  margin-top: 9px;
+  border-top: 1px solid #cfdaec;
+}
+.zeitplan strong { font-size: 12px; }
+.zeitplan button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: #164b8e;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 3px 0;
+  cursor: pointer;
+}
+.zeitplan button:focus, .zeitplan button:hover { white-space: normal; }
+.material section, .material form {
+  padding: 12px;
+  background: #ffffffcf;
+  margin: 12px 0 6px;
+  border-radius: 6px;
+}
+.material button {
+  background: #153775;
+  color: white;
+  padding: 8px 10px;
+  margin: 8px 6px 0 0;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+}
+.material button:disabled { opacity: .6; cursor: wait; }
+.material button:hover { background: #0e4c85; }
+.material label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.material input { border: 1px solid #8296b1; padding: 4px 6px; width: 94px; border-radius: 4px; }
+.material ol { list-style: decimal; padding-left: 19px; margin-bottom: 14px; }
+.material li, .material dl div { margin-top: 8px; }
+.material li::marker, .material dt { color: #076753; font-weight: 600; }
+.tabelle { overflow: auto; margin: 10px 0; max-height: 280px; }
+.tabelle table { text-align: left; font-size: 12px; width: 100%; }
+.tabelle td, .tabelle th { padding: 6px; min-width: 100px; border: 1px solid #c6d4e4; vertical-align: top; }
+.tabelle th { background: #dcf5ee; }

@@ -13,7 +13,7 @@ job queue; a timer in the server process removes expired accounts.
 | --- | --- |
 | [reifegrad-model.ts](../src/lib/reifegrad-model.ts) | Questionnaire, categories, scoring, input validation, and evidence formatting |
 | [beratung.ts](../src/lib/beratung.ts) | Conversation state, explanations, follow-up parsing, continuation of incomplete replies, and catalogue request ordering |
-| [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the three advice endpoints and the end of the chat stream |
+| [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the advice endpoints and the end of the chat stream |
 | [massnahmenkatalog.ts](../src/lib/massnahmenkatalog.ts) | Catalogue acceptance, metadata, grouping, and Markdown export |
 | [katalog-quellen.ts](../src/lib/katalog-quellen.ts) | Catalogue source validation, matching against request data and labels shared by display and exports |
 | [ai-config.ts](../src/lib/ai-config.ts) | AI provider, model and effort from the environment; request-time availability |
@@ -145,7 +145,7 @@ Error messages displayed by the client are excluded from provider history.
 The chat asks whether the draft fits. Sending feedback via the catalogue
 action queues a refresh after the reply even without the model's update marker.
 
-Chat and catalogue requests get the advice prompt through `ki-anfrage.ts`, which
+Chat, catalogue and implementation plan requests get the advice prompt through `ki-anfrage.ts`, which
 calls `readAdvicePrompt()` in `beratung-prompt.ts`. It reads `system-prompt.md` and `knowledge-base.md` from the
 [content folder](content.md) on each request and puts the reply protocol from
 `beratung-protokoll.ts` between them. The routes add their own context and output requirements. These
@@ -153,7 +153,7 @@ Markdown files are application assets; nothing in `docs/` is needed at runtime.
 An unreadable content file contributes an empty string, so route integration tests
 check for the complete file contents in the outgoing provider requests.
 
-All three advice routes also add official base data for the selected
+Explanations, chat and catalogue requests also add official base data for the selected
 municipality through `formatiereKommunaldaten` in `kommunaldaten.ts`. The
 server looks up `orgName` by the exact display text that the municipality
 picker produces, so a picked municipality resolves to one entry with its
@@ -282,6 +282,19 @@ still validating its answers and conversation. New writes always use strict
 validation. Restoring a conversation without a catalogue requests a new one
 when AI is enabled and there is enough evidence, without sending another introduction.
 
+### From a catalogue to action
+
+The timeline groups first milestones locally by effort and decision authority.
+A low-effort measure within the participant's authority comes first. One extra
+constraint moves it to month three, both to month twelve. Within a group the
+catalogue order holds. The participant can request a plan and a generic draft
+independently. [umsetzung.ts](../src/lib/umsetzung.ts) validates them and matches
+each to the original suggestion and context. If either changes, earlier work
+remains available separately. The assessment stores the structured content.
+[vorlage-export.ts](../src/lib/vorlage-export.ts) builds editable Word and Excel
+tables locally using escaped text cells. The PDF includes the timeline and
+already generated plans for matching measures.
+
 ## Member accounts
 
 Accounts are optional. `getKontoCapabilities()` enables them when
@@ -349,8 +362,22 @@ account routes answer 404 or 503 and pages show no sign-in links.
   overview reads status values only and loads the details on expansion.
   Starting another assessment creates a separate selection. Members can compare
   the new assessment with an earlier one as usual.
-- **Comparison** shows category percentages of two assessments and notes
-  different levels, questionnaire versions, or incomplete answers.
+- **Repeating a check** creates a new assessment with the previous context
+  and AI choice. The server verifies ownership and records the previous ID.
+  Deleting the earlier assessment clears this link. Results and the account
+  list link to the comparison. Members can still choose any two assessments.
+- **Comparison** computes changes only for the same municipality, department,
+  level, current questionnaire and matching answered questions per topic.
+  A two-layer radar requires the same questions overall. The summary and next
+  focus use the scores locally. Started and completed measures from the first
+  assessment appear alongside the relevant topics without attributing causes.
+- **Email reminders** are off by default. Each saved assessment has one optional
+  date, three or six calendar months from opt-in, clamped to the last day of the
+  target month in UTC. The member can replace or cancel it. A repeat or account
+  deletion request clears it. [erinnerungen.ts](../src/lib/erinnerungen.ts) runs
+  after migration and every six hours alongside account cleanup. Workers claim
+  each due row transactionally and retry failed deliveries on the next pass.
+  A crash after provider acceptance but before commit can result in a duplicate.
 - **Deletion:** a member confirms with a fresh emailed code. The account is
   marked, all sessions end, and the account with all assessments is removed 30
   days later. Signing in during that window offers restoration. Admins can mark,

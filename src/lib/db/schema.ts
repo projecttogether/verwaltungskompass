@@ -1,4 +1,4 @@
-import { pgTable, date, text, timestamp, boolean, jsonb, index, integer, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, date, text, timestamp, boolean, jsonb, index, integer, primaryKey, type AnyPgColumn } from "drizzle-orm/pg-core";
 import type { BewertungStand } from "../bewertung";
 import type { Fortschritt } from "../fortschritt";
 
@@ -68,13 +68,15 @@ export const mitglied = pgTable("mitglied", {
 export const bewertung = pgTable("bewertung", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  vorherigeId: text("vorherige_id").references((): AnyPgColumn => bewertung.id, { onDelete: "set null" }),
+  erinnerungAm: zeit("erinnerung_am"),
   stand: jsonb("stand").$type<BewertungStand>().notNull(),
   fortschritt: jsonb("fortschritt").$type<Fortschritt[]>().notNull().default([]),
   /** Increases with every save. Saves must name the revision they build on. */
   revision: integer("revision").notNull().default(1),
   erstelltAm: zeit("erstellt_am").notNull().defaultNow(),
   aktualisiertAm: zeit("aktualisiert_am").notNull().defaultNow(),
-}, (t) => [index("bewertung_user_id_idx").on(t.userId, t.aktualisiertAm)]);
+}, (t) => [index("bewertung_user_id_idx").on(t.userId, t.aktualisiertAm), index("bewertung_erinnerung_idx").on(t.erinnerungAm)]);
 
 /**
  * Consent to the privacy policy and terms at sign-in, when KONTO_EINWILLIGUNG=1. One row per

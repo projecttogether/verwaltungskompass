@@ -14,9 +14,10 @@ German field names and enum values are part of the current contract.
 | `POST /api/erklaerung` | Explain one assessment category | `{ "erklaerung": "<text>" }` |
 | `POST /api/chat` | Generate the next advice reply | Streamed `text/plain` reply with an [end status](#chat-stream) |
 | `POST /api/katalog` | Create or update an action catalogue | A validated `Katalog` object |
+| `POST /api/umsetzung` | Generate a plan or editable draft on demand | A validated plan or draft |
 | `GET /api/kommunaldaten?name=<display text>` | Official base data the advice uses for a picked municipality; no AI call. With AI enabled it also starts loading municipal politics data in the background | `{ gefunden: true, ags, kurzfassung, quelle }` or `{ gefunden: false }` |
 
-All three advice routes accept `X-KI-Anbieter` with the selected provider ID
+All four advice routes accept `X-KI-Anbieter` with the selected provider ID
 (`mistral`, `anthropic` or `openai`). The browser sends it on every request.
 Omission works only with the legacy single-provider configuration. A missing
 required ID or an unavailable selection returns 503 before any provider call.
@@ -64,12 +65,14 @@ deletion, except where noted. `POST`, `PUT`, and `DELETE` requests need an
 | `POST /api/konto/loeschcode` | Email a code that confirms deletion (5 per 10 minutes) | `{ gesendet: true }` |
 | `POST /api/konto/loeschen` | Confirm deletion with `{ code }`; ends all sessions | `{ geloescht: true, endgueltigAm }` |
 | `POST /api/konto/wiederherstellen` | Undo a deletion request (also while marked) | `{ wiederhergestellt }`, `false` if the account was not marked |
-| `GET /api/bewertungen` | Own saved assessments with recomputed overview and selected status values | `{ bewertungen: [...] }` |
+| `GET /api/bewertungen` | Own saved assessments with recomputed overview, selected status values, previous ID and reminder date | `{ bewertungen: [...] }` |
 | `POST /api/bewertungen` | Save `{ stand }` as a new assessment (max. 200 per account, 409 `ZU_VIELE`) | `201 { id, revision: 1 }` |
-| `GET /api/bewertungen/{id}` | One own assessment | `{ id, revision, erstelltAm, aktualisiertAm, stand }` |
+| `GET /api/bewertungen/{id}` | One own assessment | `{ id, vorherigeId, revision, erstelltAm, aktualisiertAm, stand }` |
 | `PUT /api/bewertungen/{id}` | Replace its state with `{ stand, revision }`; 409 `KONFLIKT` if `revision` is no longer current | `{ gespeichert: true, revision }` |
 | `GET /api/bewertungen/{id}/fortschritt` | Read the member's selection and private notes | `{ fortschritt: [...] }` |
 | `PUT /api/bewertungen/{id}/fortschritt` | Select, edit or remove one measure | `{ fortschritt: [...] }` |
+| `POST /api/bewertungen/{id}/wiederholung` | Start a fresh assessment linked to this result, cancelling any reminder | 201 with `{ id, revision }` |
+| `PUT /api/bewertungen/{id}/wiederholung` | Schedule or replace one reminder with `{ monate: 3 }` or `{ monate: 6 }`, cancel with `{ monate: null }` | `{ erinnerungAm }` (ISO timestamp or null) |
 | `DELETE /api/bewertungen/{id}` | Delete it | `{ geloescht: true }` |
 | `POST /api/admin/konten/{id}` | Form field `aktion`: `abmelden`, `loeschen`, `wiederherstellen`, `endgueltig-loeschen` | `303` to the admin page |
 | `POST /api/admin/bewertungen/{id}` | Form field `aktion=loeschen` | `303` to the account page |
@@ -78,7 +81,7 @@ deletion, except where noted. `POST`, `PUT`, and `DELETE` requests need an
 [bewertung.ts](../src/lib/bewertung.ts): `version: 1`, `fragebogenVersion`,
 `phase`, `aktuelleFrage`, optional `uebersprungen` (skipped question IDs),
 `kontext { orgName, funktion, positionFachbereich, ebene }`,
-`antworten`, `nachrichten` (at most 500), `katalog` (or `null`) and `kiAnbieter`
+`antworten`, `nachrichten` (at most 500), `katalog` (or `null`), optional `material` and `kiAnbieter`
 (provider ID or `null` for “Ohne KI”, optional for older assessments).
 Bodies over 4 MB answer 413. Each account's stored states may take 20 MiB of database space;
 a `POST` or `PUT` that would exceed it answers 413 `SPEICHER_VOLL`. `POST` and `PUT`
@@ -100,7 +103,13 @@ missing suggestions and the selection limit return 409.
 
 ## Advice requests
 
-Advice requests use municipal context fields `orgName`, `orgTyp`, `funktion`,
+`/api/umsetzung` accepts either `{ art: "vorlage", thema, bereich }` for a generic
+table or `{ art: "plan", massnahme, funktion, positionFachbereich, ebene, verlauf }`
+with optional integer `teamgroesse`. It returns structured JSON matching
+[umsetzung.ts](../src/lib/umsetzung.ts). The browser saves these entries in
+the assessment's optional `material` array. File downloads require no request.
+
+Other advice requests use municipal context fields `orgName`, `orgTyp`, `funktion`,
 and `positionFachbereich`, plus the assessed level `ebene` (`gesamtverwaltung`,
 `amt`, or `team`; default `gesamtverwaltung`). `/api/erklaerung` takes `ebene` at
 the top level; chat and catalogue requests send it as `assessment.ebene`. The
@@ -111,7 +120,7 @@ through four. Omit skipped questions.
 Chat and catalogue requests accept an empty or omitted `assessment.antworten`.
 The server then sends context and conversation without assessment scores.
 The municipality (`orgName`) is still required. Saved overviews return
-`null` for `prozent`, `stufe` and `stufeLabel` until the first answer.
+`null` for `prozent`, `stufe` and `stufeLabel` until the first answer or when the questionnaire version differs from the current one.
 
 For `/api/erklaerung`, send `antworten` directly and a `kategorie` ID:
 

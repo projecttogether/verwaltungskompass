@@ -67,6 +67,14 @@ test("overview recomputes scores from answers instead of trusting stored values"
   assert.equal(u.beantworteteFragen, 2);
 });
 
+test("a different questionnaire version keeps valid answers but has no historical score in the list", () => {
+  const alt = leseBewertungStand(beispielStand({ fragebogenVersion: FRAGEBOGEN_VERSION + 1, antworten: { f1: 4, f2: 4 } }));
+  const u = uebersicht(alt);
+  assert.equal(u.fragebogenVersion, alt.fragebogenVersion);
+  assert.equal(u.beantworteteFragen, 2);
+  assert.deepEqual([u.prozent, u.stufe, u.stufeLabel], [null, null, null]);
+});
+
 test("direct advice has no result until an answer is given, even a zero-point answer", () => {
   const direkt = leseBewertungStand(beispielStand({ phase: "chat", antworten: {}, katalog: katalog() }));
   const u = uebersicht(direkt);
@@ -82,12 +90,14 @@ test("direct advice has no result until an answer is given, even a zero-point an
 
 test("comparison shows per-category differences and notes on limited comparability", () => {
   const a = beispielStand({ antworten: { f1: 2, f2: 2 } });
-  const b = beispielStand({ antworten: { f1: 4, f2: 4, f7: 4 }, fragebogenVersion: 2, kontext: { ...a.kontext, ebene: "amt" } });
+  const b = beispielStand({ antworten: { f1: 4, f2: 4, f7: 4 }, fragebogenVersion: FRAGEBOGEN_VERSION + 1, kontext: { ...a.kontext, ebene: "amt" } });
   const v = vergleiche(a, b);
   const zeile = (k: string) => v.zeilen.find((z) => z.kategorie === k)!;
-  assert.deepEqual(zeile("strategie"), { kategorie: "strategie", label: "Strategie und Wirkung", a: 50, b: 100, differenz: 50 });
-  assert.deepEqual(zeile("personal"), { kategorie: "personal", label: zeile("personal").label, a: null, b: 100, differenz: null });
+  assert.deepEqual(zeile("strategie"), { kategorie: "strategie", label: "Strategie und Wirkung", a: 50, b: null, differenz: null });
+  assert.deepEqual(zeile("personal"), { kategorie: "personal", label: zeile("personal").label, a: null, b: null, differenz: null });
   assert.equal(v.hinweise.length, 3);
+  assert.deepEqual(v.zusammenfassung, []);
+  assert.equal(v.radar, null);
   assert.match(v.hinweise.join(" "), /Fassungen des Fragebogens/);
   assert.match(v.hinweise.join(" "), /unterschiedliche Ebenen/);
 });
@@ -145,4 +155,18 @@ test("existing answers survive a legacy malformed catalogue without weakening wr
   assert.deepEqual(restored.nachrichten, stand.nachrichten);
   assert.equal(restored.katalog, null);
   assert.throws(() => leseBestehendenBewertungStand({ ...legacy, antworten: { f1: 99 } }));
+});
+
+test("progress only compares matching question sets and suggests a current focus", () => {
+  const a = beispielStand({ antworten: { f1: 2, f4: 2, f7: 2 } });
+  const b = beispielStand({ antworten: { f1: 4, f4: 2, f7: 1 } });
+  const v = vergleiche(a, b);
+  assert.ok(v.radar);
+  assert.match(v.zusammenfassung.join(" "), /Verbessert: Strategie.*Unverändert: Führung.*Zurückgegangen: Personal.*Fokus: Personal/);
+  assert.equal(v.zeilen[1].differenz, 50);
+  const andere = vergleiche(a, { ...b, antworten: { f2: 4, f4: 2, f7: 1 } });
+  assert.equal(andere.radar, null);
+  assert.equal(andere.zeilen[0].differenz, null);
+  assert.equal(andere.zeilen[1].differenz, null);
+  assert.equal(andere.zeilen[2].differenz, 0);
 });

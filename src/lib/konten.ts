@@ -1,7 +1,7 @@
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, isNotNull, lte, or } from "drizzle-orm";
 import type { Datenbank } from "./db";
-import { mitglied, session, user, verification } from "./db/schema";
+import { bewertung, mitglied, session, user, verification } from "./db/schema";
 import { loeschcodeMail, type MailVersand } from "./mail";
 
 export const WIEDERHERSTELLUNG_TAGE = 30;
@@ -63,6 +63,7 @@ export function erstelleKontoVerwaltung(options: { db: Datenbank; mail: MailVers
       const zeitpunkt = jetzt();
       await tx.insert(mitglied).values({ userId, loeschungBeantragtAm: zeitpunkt, aktualisiertAm: zeitpunkt })
         .onConflictDoUpdate({ target: mitglied.userId, set: { loeschungBeantragtAm: zeitpunkt, aktualisiertAm: zeitpunkt } });
+      await tx.update(bewertung).set({ erinnerungAm: null }).where(eq(bewertung.userId, userId));
       await tx.delete(session).where(eq(session.userId, userId));
       await tx.delete(verification).where(eq(verification.identifier, loeschId(userId)));
     });

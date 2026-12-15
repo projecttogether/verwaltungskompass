@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
+import { POST as umsetzung } from "../src/app/api/umsetzung/route";
 import { POST as chat } from "../src/app/api/chat/route";
 import { POST as erklaerung } from "../src/app/api/erklaerung/route";
 import { POST as katalogRoute } from "../src/app/api/katalog/route";
@@ -14,7 +15,7 @@ import { katalogAnweisungen, katalogAuftrag } from "../src/lib/katalog-anweisung
 import { EBENEN } from "../src/lib/reifegrad-model";
 import { auswahl } from "../src/lib/fortschritt";
 import { anfrage, anmelden, beispielStand, testKonten } from "./konto-fixtures";
-import { katalog, kontext, setzeEnv } from "./fixtures";
+import { katalog, kontext, setzeEnv, plan, vorlage } from "./fixtures";
 import { setzeKommunalpolitikFuerTests, type Kommunalpolitik } from "../src/lib/kommunalpolitik";
 
 const politik: Kommunalpolitik = { ags: "01001000", abgerufenAm: "2026-11-05T12:00:00.000Z", ratsinfoBekannt: false, verwaltungsspitze: [{ name: "Test Person", partei: null, seit: null }], ratsdokumente: null };
@@ -149,6 +150,23 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   assert.equal(katalogBody.system![1].text, katalogAnweisungen({ orgTyp: kontext.orgTyp, ebeneLabel: EBENEN[kontext.ebene].label }), "catalogue instructions follow the cached advice prompt");
   assert.ok(katalogBody.messages[0].content.includes(katalogAuftrag(true)), "a refresh asks to refine the previous catalogue");
   assert.equal(nutzung.at(-1)!.route, "katalog");
+
+  const massnahme = katalog().massnahmen[0];
+  const planAuftrag = { ...kontext, art: "plan", teamgroesse: 4, massnahme, verlauf: [{ role: "user", content: "Kein Budget" }] };
+  assert.equal((await umsetzung(request("umsetzung", { ...planAuftrag, teamgroesse: 0 }))).status, 400);
+  output = JSON.stringify(plan);
+  assert.deepEqual(await (await umsetzung(request("umsetzung", planAuftrag))).json(), plan);
+  const planBody = captured.at(-1)!;
+  assertCachedAdvicePrompt(planBody);
+  assert.match(planBody.messages[0].content, /Kein Budget/);
+  assert.match(planBody.messages[0].content, /"teamgroesse":4/);
+  assert.match(planBody.messages[0].content, /Erste 4 Wochen/);
+  const entwurf = { art: "vorlage", thema: massnahme.titel, bereich: massnahme.bereich };
+  output = JSON.stringify(vorlage);
+  assert.deepEqual(await (await umsetzung(request("umsetzung", { ...planAuftrag, ...entwurf }))).json(), vorlage);
+  assert.equal(captured.at(-1)!.system?.length, 1);
+  assert.ok(captured.at(-1)!.messages.at(-1)!.content.includes(JSON.stringify(entwurf)));
+  assert.doesNotMatch(JSON.stringify(captured.at(-1)), /Testkommune|Amtsleitung|Kein Budget/);
 
   const orgName = "Flensburg, Stadt (Schleswig-Holstein)";
   const folgen = {

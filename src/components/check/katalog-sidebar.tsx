@@ -1,5 +1,7 @@
 "use client";
 
+import { Arbeitsmaterial, MaterialArchiv, Zeitplan, type MaterialProps } from "./umsetzung";
+import { materialPasst } from "@/lib/umsetzung";
 import { Symbol, AufklappText } from "./symbol";
 import { useEffect, useState } from "react";
 import { KatalogQuellen } from "@/components/katalog-quellen";
@@ -66,7 +68,7 @@ function KatalogLadeanzeige() {
   );
 }
 
-type KatalogSidebarProps = {
+type KatalogSidebarProps = MaterialProps & {
   bewertungId: string | null;
   kontext?: BewertungKontext;
   vorAuswahl: () => Promise<void>;
@@ -92,7 +94,7 @@ export function KatalogSidebar(props: KatalogSidebarProps) {
   );
 }
 
-function KatalogInhalt({ fortschritt, kontext, katalog, loading, aktualisiert, onFixieren, onFeedback, onAktualisieren, chatHasMessages, error, onExportieren, exportLaed }: KatalogSidebarProps & { fortschritt: ReturnType<typeof useFortschritt> }) {
+function KatalogInhalt({ material, auftrag, erstellen, materialFehler, fortschritt, kontext, katalog, loading, aktualisiert, onFixieren, onFeedback, onAktualisieren, chatHasMessages, error, onExportieren, exportLaed }: KatalogSidebarProps & { fortschritt: ReturnType<typeof useFortschritt> }) {
   const [aufgeklapptM, setAufgeklapptM] = useState<Record<number, boolean>>({});
   const [ausblickOffen, setAusblickOffen] = useState(false);
 
@@ -103,11 +105,13 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, aktualisiert, o
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "32px", textAlign: "center" }}>
         <h2 style={{ fontSize: "16px", fontWeight: 700, marginBottom: "8px" }}>Maßnahmenkatalog</h2>
         <p role={error ? "alert" : undefined} style={{ fontSize: "14px", color: "rgba(0,18,90,0.55)" }}>{!onAktualisieren ? "Die KI-Beratung ist pausiert." : error ?? "Schildern Sie Ihr Anliegen im Chat. Hier erscheinen anschließend passende Maßnahmen."}</p>
+        <MaterialArchiv material={material} />
         {error && onAktualisieren && <button onClick={onAktualisieren} style={{ marginTop: "12px", fontSize: "13px", textDecoration: "underline" }}><Symbol name="aktualisieren" /> Katalog erneut erstellen</button>}
       </div>
     );
   }
 
+  const archiv = material.filter(eintrag => !kontext || !katalog.massnahmen.some(m => materialPasst(eintrag, m, kontext)));
   const auswahlListe = kontext && fortschritt.liste?.filter((f) => passtZumKontext(f.massnahme, kontext));
   const fruehere = kontext && auswahlListe?.filter((f) => !katalog.massnahmen.some((m) => gleicheMassnahme(f.massnahme, auswahl(m, kontext))));
   return (
@@ -150,6 +154,8 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, aktualisiert, o
         <p role="status" style={{ fontSize: "12px", color: aktualisiert ? "#006544" : "#475674", margin: 0 }}>
           {aktualisiert ? <><Symbol name="haken" /> Katalog aktualisiert</> : "Stand"} · {new Date(katalog.erstellt_am).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr
         </p>
+        {auftrag && <p role="status" style={{ fontSize: "13px", color: "#006544" }}>{auftrag.art === "plan" ? "Umsetzungsplan" : "Vorlage"} wird erstellt …</p>}
+        {materialFehler && <p role="alert" style={{ fontSize: "13px", color: "#b91c1c" }}>{materialFehler}</p>}
         {fortschritt.hinweis}
         {auswahlListe && (
           <p style={{ marginTop: "8px", fontSize: "12px", color: "#334368" }}>
@@ -163,6 +169,15 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, aktualisiert, o
 
       {/* Gruppen */}
       <div style={{ flex: 1, minHeight: "140px", overflowY: "auto", padding: "12px 20px 20px" }}>
+        <Zeitplan katalog={katalog} oeffnen={i => {
+          setAufgeklapptM(p => ({ ...p, [i]: true }));
+          requestAnimationFrame(() => {
+            const karte = document.getElementById(`massnahme-${i}`);
+            karte?.focus({ preventScroll: true });
+            karte?.scrollIntoView({ block: "start" });
+          });
+        }} />
+        <MaterialArchiv material={archiv} />
         {!!fruehere?.length && (
           <section className="mb-4 rounded-lg bg-slate-100 p-3 text-xs text-[#00125A]">
             <h3 className="font-semibold">Ihre Auswahl aus früheren Katalogen</h3>
@@ -190,6 +205,7 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, aktualisiert, o
                 return (
                   <div key={idx} style={{ border: `1px solid ${farben.border}`, borderRadius: "8px", padding: "10px 12px", marginBottom: "8px", background: farben.bg }}>
                     <button
+                      id={`massnahme-${globalIdx}`}
                       aria-expanded={open}
                       onClick={() => setAufgeklapptM((p) => ({ ...p, [globalIdx]: !p[globalIdx] }))}
                       style={{ width: "100%", textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: 0 }}
@@ -216,6 +232,8 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, aktualisiert, o
                           </>
                         )}
                         <KatalogQuellen quellen={m.quellen} />
+                        <Arbeitsmaterial massnahme={m} erstellen={erstellen} auftrag={auftrag}
+                          eintrag={kontext && material.find(e => materialPasst(e, m, kontext))} />
                         <button type="button" className="katalog-btn-ghost" onClick={() => onFixieren(m)}
                           style={{ fontSize: "13px", color: "#00125A", padding: "6px 10px", border: "1px solid #8794ab", borderRadius: "5px", margin: "6px 6px 0 0", cursor: "pointer" }}>
                           {m.fixiert ? "− Fixierung lösen" : "+ Maßnahme fixieren"}

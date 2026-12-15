@@ -108,13 +108,13 @@ test("selecting a measure waits for the catalogue save even while the first chat
   speicher.aktualisiere(neu, { ...aktiv, pausiert: true });
   const weiter = s.halteSpeichern();
   let fertig = false;
-  const speichern = speicher.sichereKatalog().then(() => { fertig = true; });
+  const speichern = speicher.sichereStand().then(() => { fertig = true; });
   await settle();
   assert.equal(fertig, false);
   weiter();
   await speichern;
   assert.deepEqual(s.zeilen.get(id)!.stand.katalog, neu.katalog);
-  await speicher.sichereKatalog();
+  await speicher.sichereStand();
   assert.equal(s.speicherungen().length, 1);
 });
 

@@ -275,16 +275,17 @@ export function createBewertungSpeicher(transport: SpeicherTransport) {
       })();
       return erstellung;
     },
-    /** Selection is checked against the saved catalogue. It can arrive before the first
+    /** Comparisons and measure selection need the latest saved state. A catalogue can arrive before the first
      * chat reply, while automatic writes are paused. Only committed messages are in stand. */
-    sichereKatalog() {
+    async sichereStand() {
       const { stand } = eingabe;
-      if (stand?.katalog && ziel && eingabe.aktiv) {
-        stoppeTimer();
-        offen = null;
-        sende({ stand, json: gespeicherteForm(stand) }, false);
-      }
-      return kette;
+      if (!stand || !ziel || !eingabe.aktiv) return false;
+      const json = gespeicherteForm(stand);
+      stoppeTimer();
+      offen = null;
+      sende({ stand, json }, false);
+      await kette;
+      return !!ziel && zuletztGespeichert === json;
     },
     /** Sends a pending change now, as a keepalive request when it fits, for example when the page is hidden. */
     sendeSofort,

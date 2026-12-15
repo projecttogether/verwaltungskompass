@@ -1,7 +1,8 @@
 "use client";
 
 import { EBENEN, KATEGORIEN, FRAGEN, getFrageText, generiereEinschaetzung, type Kategorie } from "@/lib/reifegrad-model";
-import { ausblickZeilen, gruppiereKatalog, type Katalog } from "@/lib/massnahmenkatalog";
+import { materialPasst, schaetzung } from "@/lib/umsetzung";
+import { ausblickZeilen, zeitplan, gruppiereKatalog, type Katalog } from "@/lib/massnahmenkatalog";
 import { quellenZeilen } from "@/lib/katalog-quellen";
 import { ergebnis, type BewertungStand } from "@/lib/bewertung";
 import { radarDaten, SKALA } from "./radar-daten";
@@ -12,7 +13,7 @@ import { kurzName } from "./kommune-input";
  * for the assessed level itself, as saved assessments do, so callers cannot pass stale
  * or mismatched values.
  */
-export type ExportStand = Pick<BewertungStand, "kontext" | "antworten" | "katalog">;
+export type ExportStand = Pick<BewertungStand, "kontext" | "antworten" | "katalog" | "material">;
 
 function h2rgb(hex: string): [number, number, number] {
   const n = parseInt(hex.replace("#", ""), 16);
@@ -334,6 +335,21 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
   function schreibeKatalog(katalog: Katalog) {
     mainHeading("Modernisierungs-Maßnahmenkatalog");
 
+    function absatz(text: string, fett = false) {
+      rb(fett); doc.setFontSize(9);
+      const zeilen: string[] = doc.splitTextToSize(text, CW - 9);
+      needBreak(zeilen.length * 4.3 + (fett ? 8 : 2));
+      rb(fett); doc.setFontSize(9); setC("#374151");
+      doc.text(zeilen, M + 6, y);
+      y += zeilen.length * 4.3 + 2;
+    }
+
+    subHeading("Vorgeschlagene Reihenfolge · erste Meilensteine");
+    for (const { zeit, massnahmen } of zeitplan(katalog)) {
+      absatz(zeit, true);
+      for (const m of massnahmen) absatz(m.titel);
+    }
+    y += 4;
     if (katalog.ausblick) {
       subHeading("Ausblick 2040");
       rb(); doc.setFontSize(9.5); setC("#374151");
@@ -399,6 +415,14 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
           my += 4.3;
         }
         y = my + 6;
+        const plan = stand.material?.find(e => materialPasst(e, m, kontext))?.plan;
+        if (plan) {
+          absatz("Umsetzungsplan", true);
+          plan.schritte.forEach((s, i) => absatz(`${i + 1}. ${s.wann} · ${s.wer}: ${s.aufgabe}`));
+          absatz("Aufwand und Nutzen · KI-Schätzung", true);
+          for (const [titel, wert] of schaetzung(plan)) absatz(`${titel}: ${wert}`);
+          y += 4;
+        }
       }
       y += 3;
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Symbol, AufklappText } from "./symbol";
 import React, { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore } from "react";
 import {
@@ -45,7 +46,7 @@ export interface KontoStart {
   /** Signed-in member. `profil` is null for accounts pending deletion or when it could not be loaded. */
   mitglied: { vorgemerkt: boolean; profil: Profil | null } | null;
   /** Saved assessment opened with ?bewertung=<id>. */
-  bewertung: { id: string; revision: number; stand: BewertungStand } | null;
+  bewertung: { id: string; vorherigeId: string | null; revision: number; stand: BewertungStand } | null;
   /** The id from ?bewertung=<id>, also when it could not be loaded. */
   angefragt: string | null;
   /** ?neu=1: start a new assessment, pre-filled from the profile. */
@@ -86,10 +87,11 @@ export default function Check(props: CheckProps) {
 }
 
 function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browser }: CheckProps & { browser: boolean }) {
+  const router = useRouter();
   const produktname = useProduktname();
   const [start] = useState(() => {
     let sitzung = browser ? (konto.bewertung
-      ? { stand: konto.bewertung.stand, bewertungId: konto.bewertung.id, revision: konto.bewertung.revision }
+      ? { stand: konto.bewertung.stand, bewertungId: konto.bewertung.id, vorherigeId: konto.bewertung.vorherigeId, revision: konto.bewertung.revision }
       : konto.neu ? null : ladeSitzung()) : null;
     const nichtGeoeffnet = !!konto.angefragt && !konto.bewertung && sitzung?.bewertungId !== konto.angefragt;
     if (nichtGeoeffnet) sitzung = null;
@@ -122,7 +124,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   const [gesamtOffen, setGesamtOffen] = useState(false);
   const melde = konto.aktiv ? meldeNutzung : undefined;
   const startId = darfSpeichern ? start.sitzung?.bewertungId ?? undefined : undefined;
-  const { beratung, messages, chatLaed, streamContent, katalog, katalogLoading, katalogError, katalogUpdated, katalogRevision, erklaerungen, erklaerungLaed } = useBeratung(initial, startAnbieter, { melde, bewertungId: startId });
+  const { beratung, material, materialAuftrag, materialFehler, messages, chatLaed, streamContent, katalog, katalogLoading, katalogError, katalogUpdated, katalogRevision, erklaerungen, erklaerungLaed } = useBeratung(initial, startAnbieter, { melde, bewertungId: startId });
 
   // Only a fresh check has a known start. Reloads and saved assessments resume without a timer.
   const beginn = useRef<number | null>(null);
@@ -215,12 +217,15 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
       antworten,
       nachrichten: messages.filter((m) => !m.error),
       katalog,
+      ...(material.length ? { material } : {}),
     };
-  }, [fragebogenVersion, kiAnbieter, phase, aktuelleFrageIndex, skips, kommune, funktion, positionFachbereich, ebene, antworten, messages, katalog]);
+  }, [fragebogenVersion, kiAnbieter, phase, aktuelleFrageIndex, skips, kommune, funktion, positionFachbereich, ebene, antworten, messages, katalog, material]);
 
   const speicher = useBewertungSpeicher(stand, { aktiv: darfSpeichern, pausiert: !geladen || chatLaed });
 
   const bewertungId = darfSpeichern && speicher.status !== "konflikt" ? speicher.bewertungId : null;
+
+  const vorherigeId = bewertungId && bewertungId === start.sitzung?.bewertungId ? start.sitzung.vorherigeId : null;
 
   // Link the initialized tab state to external account/advice services after mount.
   useEffect(() => {
@@ -238,8 +243,8 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   useEffect(() => { beratung.setBewertungId(bewertungId); }, [beratung, bewertungId]);
 
   useEffect(() => {
-    if (geladen && stand) speichereSitzung({ stand, bewertungId: speicher.bewertungId, revision: speicher.revision });
-  }, [geladen, stand, speicher.bewertungId, speicher.revision]);
+    if (geladen && stand) speichereSitzung({ stand, vorherigeId, bewertungId: speicher.bewertungId, revision: speicher.revision });
+  }, [geladen, stand, vorherigeId, speicher.bewertungId, speicher.revision]);
 
   function starten(ziel: "assessment" | "chat") {
     if (!stand) return;
@@ -293,7 +298,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   );
 
   const hatAntworten = Object.keys(antworten).length > 0;
-  const beratungBegonnen = messages.length > 0 || !!katalog;
+  const beratungBegonnen = messages.length > 0 || !!katalog || material.length > 0;
   const zeigeBeratung = aiEnabled || beratungBegonnen;
   const scoreResult = phase === "ergebnis" && stand ? ergebnis(stand) : null;
 
@@ -626,6 +631,17 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
           {hinweisWiederholen && (
             <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
               style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)", lineHeight: 1.65, margin: "0 0 28px" }} />
+          )}
+          {fragebogenVersion !== FRAGEBOGEN_VERSION && (
+            <p style={{ color: "#ffd495", marginBottom: 20 }}>Die Antworten stammen aus einer anderen Fragebogenfassung. Diese Auswertung verwendet die heutigen Regeln und ist mit dem damaligen Ergebnis nicht vergleichbar.</p>
+          )}
+          {vorherigeId && bewertungId && (
+            <button type="button" className="btn-primary" style={{ ...beratungKnopfStil, marginBottom: 20 }} disabled={speicher.status === "speichert"}
+              onClick={async () => {
+                if (await speicher.sichereStand()) router.push(`/konto/vergleich?a=${encodeURIComponent(vorherigeId)}&b=${encodeURIComponent(bewertungId)}`);
+              }}>
+              Mit vorheriger Bewertung vergleichen
+            </button>
           )}
           {/* Gesamt-Score */}
           <h2 style={{ fontSize: "14px", fontWeight: 600, color: "#ffffff", letterSpacing: "0.06em", marginBottom: "14px" }}>
@@ -1092,9 +1108,13 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
             <KatalogSidebar
               key={bewertungId}
               bewertungId={bewertungId}
-              vorAuswahl={speicher.sichereKatalog}
+              vorAuswahl={async () => { await speicher.sichereStand(); }}
               kontext={stand?.kontext}
               katalog={katalog}
+              material={material}
+              auftrag={materialAuftrag}
+              materialFehler={materialFehler}
+              erstellen={aiEnabled ? beratung.erstelleMaterial : undefined}
               loading={katalogLoading}
               aktualisiert={katalogUpdated}
               onFixieren={beratung.wechsleFixierung}

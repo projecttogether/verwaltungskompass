@@ -57,3 +57,13 @@ export function anmeldecodeMail(code: string, baseURL: string) {
 export function loeschcodeMail(code: string, baseURL: string) {
   return codeMail(`${code} bestätigt die Löschung Ihres Kontos`, `Mit diesem Code bestätigen Sie die Löschung Ihres Kontos bei ${leseBetreiber().name}:`, code, "Nach der Bestätigung können Sie Ihr Konto noch 30 Tage lang wiederherstellen. Wenn Sie die Löschung nicht angefordert haben, ignorieren Sie diese E-Mail.", baseURL);
 }
+
+export function erinnerungsMail(an: string, baseURL: string): Mail {
+  const url = new URL("/konto", baseURL).href;
+  const betreff = `${leseBetreiber().name} · Zeit für Ihren nächsten Check`;
+  const text = "Sie hatten um eine einmalige Erinnerung gebeten. Öffnen Sie „Mein Bereich“ und wählen Sie bei Ihrer bisherigen Bewertung „Check wiederholen“. Danach können Sie die Ergebnisse vergleichen.";
+  return {
+    an, betreff, text: `${text}\n\n${url}`,
+    html: `<!doctype html><html lang="de"><body><p>${htmlText(text)}</p><a href="${htmlText(url)}">Mein Bereich</a></body></html>`,
+  };
+}

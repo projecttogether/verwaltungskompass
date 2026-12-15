@@ -24,3 +24,17 @@ export function setzeEnv(t: { after: (fn: () => void) => void }, werte: Record<s
     if (wert === undefined) delete process.env[name]; else process.env[name] = wert;
   }
 }
+
+export const plan = {
+  schritte: [
+    { wann: "Woche 1", wer: "Leitung", aufgabe: "Zeitfenster festlegen." },
+    { wann: "Woche 2", wer: "Team", aufgabe: "Erste Lernrunde testen." },
+  ],
+  personal: "Etwa eine Stunde pro Person", kosten: "Keine Anschaffung geplant", abhaengigkeiten: "Dienstplan",
+  nutzen: "Weniger Rückfragen", sicherheit: "mittel", begruendung: "Zeitfenster noch offen.",
+} as const;
+
+export const vorlage = {
+  titel: "Lernrunde", anleitung: "Pro Aufgabe eine Zeile ergänzen.",
+  spalten: ["Aufgabe", "Rolle"], zeilen: [["Zeitfenster festlegen", "Leitung"], ["Themen sammeln", ""]],
+};

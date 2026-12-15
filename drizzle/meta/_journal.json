@@ -36,6 +36,13 @@
       "when": 1797106665313,
       "tag": "0004_massnahmenfortschritt",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797352157174,
+      "tag": "0005_wiederholung",
+      "breakpoints": true
     }
   ]
 }

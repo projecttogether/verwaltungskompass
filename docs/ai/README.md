@@ -16,11 +16,11 @@ provider.
 
 ## How requests use the content
 
-The chat and catalogue routes use
+Chat, catalogue and implementation plan requests use
 [beratung-prompt.ts](../../src/lib/beratung-prompt.ts), through
 [ki-anfrage.ts](../../src/lib/ki-anfrage.ts), to read both files from the
 content folder on each request. They do not fetch the linked sources or use a
-retrieval index. All three advice routes add official
+retrieval index. Explanations, chat and catalogue requests add official
 municipal base data and Wegweiser Kommune structure data from
 [kommunaldaten.ts](../../src/lib/kommunaldaten.ts). The system prompt should tell
 the model how sparingly to use these data and the municipal politics section.
@@ -179,6 +179,15 @@ a contribution, that no figures or programmes are invented, and that the
 refresh keeps fitting measures and removes ones the user ruled out. For a check
 with answers, also verify that the first chat reply gives a concrete next
 step, asks at most one question and omits lists of measures.
+
+## On-demand plans and templates
+
+The [implementation route](../../src/app/api/umsetzung/route.ts) adds the plan
+instructions after the shared advice prompt. Use the role, decision authority,
+available team size and recent conversation to propose steps and explain the
+uncertainty of rough estimates. Generic draft requests use separate instructions
+and only the measure title and topic. Both use a JSON schema derived from the
+response validator. Neither request uses web search or runs during a refresh.
 
 ## Updating content
 
