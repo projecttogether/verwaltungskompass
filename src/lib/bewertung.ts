@@ -24,6 +24,8 @@ export interface BewertungStand {
   fragebogenVersion: number;
   phase: BewertungPhase;
   aktuelleFrage: number;
+  /** Explicit skips distinguish unanswered questions from those still ahead. */
+  uebersprungen?: string[];
   kontext: BewertungKontext;
   antworten: Record<string, number>;
   nachrichten: Nachricht[];
@@ -48,6 +50,7 @@ const standSchema = z.object({
   fragebogenVersion: z.number().int().positive(),
   phase: z.enum(BEWERTUNG_PHASEN),
   aktuelleFrage: z.number().int().min(0).max(FRAGEN.length - 1),
+  uebersprungen: z.array(z.enum(FRAGEN.map(f => f.id))).max(FRAGEN.length).optional(),
   kontext: z.object({
     orgName: kontextText.min(1),
     funktion: kontextText,
@@ -65,6 +68,9 @@ export function leseBewertungStand(input: unknown): BewertungStand {
   if (!parsed.success) throw new Error("Ungültiger Bewertungsstand");
   const { kontext, antworten, nachrichten, katalog, ...rest } = parsed.data;
   const score = leseReifegrad(antworten, kontext.ebene);
+  if (rest.uebersprungen) {
+    rest.uebersprungen = [...new Set(rest.uebersprungen)].filter(id => antworten[id] === undefined);
+  }
   return {
     ...rest,
     // Older tabs could reach the results after skipping every question.
@@ -75,6 +81,14 @@ export function leseBewertungStand(input: unknown): BewertungStand {
     nachrichten: nachrichten.filter((n) => !n.error).map(({ role, content, rueckfrage, unvollstaendig }) => ({ role, content, ...(rueckfrage ? { rueckfrage } : {}), ...(unvollstaendig ? { unvollstaendig } : {}) })),
     katalog: katalog === null || katalog === undefined ? null : leseKatalog(katalog),
   };
+}
+
+/** Older assessments did not distinguish skips from questions still ahead. */
+export function bisherUebersprungen(stand: BewertungStand): string[] {
+  if (stand.uebersprungen) return stand.uebersprungen;
+  const abgeschlossen = stand.phase === "ergebnis" || (stand.phase === "chat" && stand.aktuelleFrage === FRAGEN.length - 1);
+  const bis = abgeschlossen ? FRAGEN.length : stand.aktuelleFrage;
+  return FRAGEN.slice(0, bis).filter(f => stand.antworten[f.id] === undefined).map(f => f.id);
 }
 
 /** Read existing data without losing valid answers because an old catalogue was malformed. */

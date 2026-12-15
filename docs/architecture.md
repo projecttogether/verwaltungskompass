@@ -65,14 +65,24 @@ separate URLs. All question wording and answer options live in
 | `digitalisierung` | Citizen-centered services | `f9` to `f12` | 16 |
 | `kooperation` | Openness, cooperation, and democracy | `f13` to `f15` | 12 |
 
-Each question has five options with values zero through four. An omitted key
-means a skipped question. Skipping clears an earlier selection before computing
+Each question has five options with values zero through four. The live progress
+panel groups questions by topic. The optional `uebersprungen` list distinguishes
+explicit skips from open questions after going back or resuming a saved check.
+Older assessments infer skips from missing answers before the current question
+or across the whole questionnaire after completion.
+
+Only the answer map determines the score. Skipping clears an earlier selection before computing
 the result or requesting explanations, including on the last question. Skips contribute neither earned points nor possible
 points. Overall and category percentages are rounded to the nearest integer.
 The calculation uses zero for an empty denominator. With no answers there
 is no assessment result. Overviews return null for score and level, and the
 catalogue PDF omits the results and questionnaire. A zero-point answer still
 counts as an answer.
+
+The results page and both reports share the [radar data](../src/components/check/radar-daten.ts).
+The chart marks the lowest percentage, including ties, when scores differ.
+Topics without answers have no point and prevent the chart from closing.
+A zero-point answer puts a point at the centre.
 
 Maturity levels use absolute total points:
 

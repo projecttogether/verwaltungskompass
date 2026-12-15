@@ -76,7 +76,8 @@ deletion, except where noted. `POST`, `PUT`, and `DELETE` requests need an
 
 `stand` is validated by `leseBewertungStand` in
 [bewertung.ts](../src/lib/bewertung.ts): `version: 1`, `fragebogenVersion`,
-`phase`, `aktuelleFrage`, `kontext { orgName, funktion, positionFachbereich, ebene }`,
+`phase`, `aktuelleFrage`, optional `uebersprungen` (skipped question IDs),
+`kontext { orgName, funktion, positionFachbereich, ebene }`,
 `antworten`, `nachrichten` (at most 500), `katalog` (or `null`) and `kiAnbieter`
 (provider ID or `null` for “Ohne KI”, optional for older assessments).
 Bodies over 4 MB answer 413. Each account's stored states may take 20 MiB of database space;

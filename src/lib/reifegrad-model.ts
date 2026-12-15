@@ -38,14 +38,6 @@ export function getFrageText(frage: Frage, ebene: Ebene): FrageTexte {
   return frage.texte[ebene];
 }
 
-export const TEILE: Record<string, { label: string; fragen: string[] }> = {
-  A: { label: "Strategie und Wirkung", fragen: ["f1", "f2", "f3"] },
-  B: { label: "Führung und Kultur", fragen: ["f4", "f5", "f6"] },
-  C: { label: "Personal", fragen: ["f7", "f8"] },
-  D: { label: "Bürger:innen im Mittelpunkt", fragen: ["f9", "f10", "f11", "f12"] },
-  E: { label: "Offenheit, Zusammenarbeit, Demokratie", fragen: ["f13", "f14", "f15"] },
-};
-
 export const KATEGORIEN: Record<Kategorie, { label: string; beschreibung: string }> = {
   strategie: {
     label: "Strategie und Wirkung",
@@ -617,6 +609,24 @@ export const FRAGEN: Frage[] = [
   },
 ];
 
+// The questionnaire, progress panel and radar use the same order and labels.
+export const TEILE = (Object.keys(KATEGORIEN) as Kategorie[]).map(kategorie => {
+  const fragen = FRAGEN.filter(f => f.kategorie === kategorie);
+  return { kategorie, teil: fragen[0].teil, label: KATEGORIEN[kategorie].label, fragen };
+});
+
+export function frageFortschritt(antworten: Record<string, number>, skips: string[]) {
+  const teile = TEILE.map(({ teil, label, fragen }) => {
+    const status = fragen.map(({ id }) => ({
+      id,
+      status: antworten[id] !== undefined ? "beantwortet" : skips.includes(id) ? "uebersprungen" : "offen",
+    }));
+    return { teil, label, fragen: status, beantwortet: status.filter(f => f.status === "beantwortet").length };
+  });
+  const beantwortet = Object.keys(antworten).length;
+  return { teile, beantwortet, uebersprungen: skips.length, offen: FRAGEN.length - beantwortet - skips.length };
+}
+
 export interface KategorieErgebnis {
   label: string;
   score: number;
@@ -699,20 +709,26 @@ export function berechneScore(antworten: Record<string, number>, ebene: Ebene = 
   return { gesamtScore, maxScore, prozent, stufe, stufeLabel, stufeBeschreibung: STUFE_BESCHREIBUNG[stufe], kategorieScores, beantworteteFragen, gesamtFragen: FRAGEN.length };
 }
 
-export function generiereEinschaetzung(result: ScoreResult): string {
-  const mitscore = (Object.keys(result.kategorieScores) as Kategorie[])
-    .filter(k => result.kategorieScores[k].beantwortet > 0)
-    .sort((a, b) => result.kategorieScores[a].prozent - result.kategorieScores[b].prozent);
+export function bewerteteBereiche(result: ScoreResult) {
+  return Object.values(result.kategorieScores)
+    .filter(k => k.beantwortet > 0)
+    .sort((a, b) => a.prozent - b.prozent);
+}
 
+export function generiereEinschaetzung(result: ScoreResult): string {
+  const mitscore = bewerteteBereiche(result);
   if (mitscore.length === 0) return STUFE_BESCHREIBUNG[result.stufe] ?? "";
 
-  const schwächste = mitscore[0];
-  const stärkste  = mitscore[mitscore.length - 1];
-  const schwachLabel = KATEGORIEN[schwächste].label;
-  const starkLabel   = KATEGORIEN[stärkste].label;
-  const schwachPct   = result.kategorieScores[schwächste].prozent;
-  const starkPct     = result.kategorieScores[stärkste].prozent;
+  const { label: schwachLabel, prozent: schwachPct } = mitscore[0];
+  const { label: starkLabel, prozent: starkPct } = mitscore[mitscore.length - 1];
   const pct = result.prozent;
+
+  if (mitscore.length === 1) {
+    return `Sie haben im Bereich „${schwachLabel}“ ${pct}% der möglichen Punkte erreicht. Für einen Vergleich beantworten Sie auch Fragen aus anderen Bereichen.`;
+  }
+  if (schwachPct === starkPct) {
+    return `In allen bewerteten Bereichen erreichen Sie jeweils ${schwachPct}% der möglichen Punkte. Kein Bereich hebt sich als besondere Stärke oder Schwäche ab.`;
+  }
 
   if (result.stufe === "1") {
     return `Mit ${pct}% fehlen in den meisten Bereichen noch die grundlegenden Voraussetzungen für eine wirksame Modernisierung. Besonders in „${schwachLabel}" (${schwachPct}%) müssen zunächst Strukturen und klare Verantwortlichkeiten geschaffen werden – ohne diese Basis verpuffen alle weiteren Maßnahmen. Empfehlung: Starten Sie mit wenigen, machbaren Schritten, die schnell sichtbare Ergebnisse erzeugen und intern Vertrauen in den Wandel aufbauen.`;

@@ -22,7 +22,7 @@ advice. The [operator tasks](#operator-tasks) at the end are outside the code.
 
 | Data | Storage | Lifetime |
 | --- | --- | --- |
-| Municipality, department, role and level; AI choice; answers, current phase and question; conversation, with a flag on a reply that was cut off; action catalogue including pinned measures; questionnaire version; for members the saved assessment's ID and revision | `sessionStorage` key `kompass_sitzung` | Until the tab is closed (a browser may restore it when a closed tab is reopened). Signing out clears it in that tab |
+| Municipality, department, role and level; AI choice; answers, skipped question IDs, current phase and question; conversation, with a flag on a reply that was cut off; action catalogue including pinned measures; questionnaire version; for members the saved assessment's ID and revision | `sessionStorage` key `kompass_sitzung` | Until the tab is closed (a browser may restore it when a closed tab is reopened). Signing out clears it in that tab |
 | Category explanations, a reply while it streams, open selection details and notes | Page memory | Until reload or leaving the page |
 | Start time of a fresh check, only when accounts are enabled | Page memory | Until the first result, reload or leaving the check |
 | Session token | HttpOnly cookie `better-auth.session_token` (`__Secure-` prefix over HTTPS), only after sign-in | 30 days, renewed at most daily while the member uses member pages; deleted at sign-out |
@@ -162,7 +162,7 @@ codes: they are keyed by email address and expire after 10 minutes.
 | `verification` | Pending sign-in codes (hashed), keyed by `sign-in-otp-<email address>`; pending deletion codes (HMAC), keyed by account ID | Deleted when used, after five wrong attempts, or when expired at the next code check; codes expire after 10 minutes |
 | `account` | Unused: sign-in has no passwords or external providers | — |
 | `mitglied` | Profile: municipality, role, department; deletion request time | Until the account is removed |
-| `bewertung` | Saved assessments: context, AI choice, answers, phase, conversation (with the cut-off flag), catalogue including pinned measures, questionnaire version, revision, times. Selected measures retain municipality, department, level, title, category, description, current status, note, edit time and version token | Until the member removes the selection, the member or an admin deletes the assessment, or the account is removed |
+| `bewertung` | Saved assessments: context, AI choice, answers, skipped question IDs, phase, current question, conversation (with the cut-off flag), catalogue including pinned measures, questionnaire version, revision, times. Selected measures retain municipality, department, level, title, category, description, current status, note, edit time and version token | Until the member removes the selection, the member or an admin deletes the assessment, or the account is removed |
 | `einwilligung` | Account ID, text version, time of first consent to that version | Until the account is removed |
 | `kommunal_cache` | Public data per municipality key; no user data | Replaced after 24 hours |
 | `nutzung` | Calendar day, fixed event name (including the result duration range), signed-in yes/no, count | No automatic expiry |

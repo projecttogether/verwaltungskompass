@@ -4,6 +4,7 @@ import { EBENEN, KATEGORIEN, FRAGEN, getFrageText, generiereEinschaetzung, type 
 import { ausblickZeilen, gruppiereKatalog, type Katalog } from "@/lib/massnahmenkatalog";
 import { quellenZeilen } from "@/lib/katalog-quellen";
 import { ergebnis, type BewertungStand } from "@/lib/bewertung";
+import { radarDaten, SKALA } from "./radar-daten";
 import { kurzName } from "./kommune-input";
 
 /**
@@ -201,17 +202,18 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
   const BM = M + 6; // box inner left margin
   const BCW = CW - 12; // box content width
 
-  // Render all text first, then draw box border with exact measured height
   rb(); doc.setFontSize(9.5);
   const einschaetzungLines: string[] = doc.splitTextToSize(einschaetzung, BCW);
   // Actual jsPDF line height: lineHeightFactor(1.15) * fontSize / scaleFactor(pt→mm)
   const ELH = (1.15 * 9.5) / 2.8346;
 
+  const radarHoehe = 58;
+  const boxHoehe = 6 + 7 + 5 + 8 + radarHoehe + einschaetzungLines.length * ELH + 3 + 3;
+  needBreak(boxHoehe);
   const boxTop = y;
-  // Draw background fill with generous estimate (nearly white, so slight overshoot is invisible)
-  setF("#f8f9fc"); doc.setDrawColor(248, 249, 252); doc.setLineWidth(0);
-  doc.rect(M, y, CW, 6 + 7 + 5 + 8 + einschaetzungLines.length * ELH + 3 + 5 + 3, "F");
-  y += 6; // top padding
+  setF("#f8f9fc");
+  doc.roundedRect(M, y, CW, boxHoehe, 3, 3, "F");
+  y += 6;
 
   // "52% ist Ihr Modernisierungsreifegrad" — 13pt, smaller than mainHeading 15pt
   rb(true); doc.setFontSize(13);
@@ -234,17 +236,65 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
   bar(BM, y, BCW, score.prozent, pctColor);
   y += 8;
 
+  // Vector radar and selectable legend, kept together with the summary.
+  const { achsen, netz, flaeche } = radarDaten(score);
+  const cx = BM + 28;
+  const cy = y + 25;
+  const faktor = 0.2;
+  const mint = "#087563";
+  const tief = "#9a4500";
+  const gitter = "#a0aec8";
+  function polygon(punkte: [number, number][], stil: string) {
+    const schritte = punkte.slice(1).map(([x, y], i) => [x - punkte[i][0], y - punkte[i][1]]);
+    doc.lines(schritte, cx + punkte[0][0] * faktor, cy + punkte[0][1] * faktor, [faktor, faktor], stil, true);
+  }
+  if (flaeche) { setF("#beeadf"); polygon(flaeche, "F"); }
+  doc.setLineWidth(0.25); setD(gitter);
+  for (const ring of netz) polygon(ring, "S");
+  for (const a of achsen) {
+    setD(a.tief ? tief : gitter);
+    doc.line(cx, cy, cx + a.ende[0] * faktor, cy + a.ende[1] * faktor);
+  }
+  if (flaeche) {
+    setD(mint); doc.setLineWidth(0.6);
+    polygon(flaeche, "S");
+  }
+  achsen.forEach((a, i) => {
+    const farbe = a.tief ? tief : mint;
+    const zeile = y + 6 + i * 10;
+    if (a.punkt) {
+      const x = cx + a.punkt[0] * faktor;
+      const py = cy + a.punkt[1] * faktor;
+      setD(farbe); setF(farbe); doc.setLineWidth(0.8);
+      if (!flaeche) doc.line(cx, cy, x, py);
+      doc.circle(x, py, a.tief ? 1.5 : 1, "F");
+    }
+    rb(true); doc.setFontSize(9.5); setC(a.wert === null ? "#64748b" : farbe);
+    doc.text(a.teil, cx + a.buchstabe[0] * faktor, cy + a.buchstabe[1] * faktor + 1.2, { align: "center" });
+    doc.text(a.teil, BM + 66, zeile);
+    setC(a.tief ? tief : "#111827");
+    doc.text(a.wert === null ? "–" : `${a.wert} %`, BM + BCW, zeile, { align: "right" });
+    rb(a.tief); doc.text(a.label, BM + 73, zeile);
+    if (a.tief) {
+      rb(); doc.setFontSize(8);
+      doc.text("Niedrigster Wert", BM + 73, zeile + 3.5);
+    }
+  });
+  rb(); doc.setFontSize(8); setC("#475569");
+  doc.text(SKALA, cx, y + 51, { align: "center" });
+  if (!flaeche) doc.text("– Keine Fragen beantwortet", BM + BCW, y + 52, { align: "right" });
+  y += radarHoehe;
+
   // Gesamteinschätzung
   rb(); doc.setFontSize(9.5); setC("#1f2937");
   doc.text(einschaetzungLines, BM, y);
   y += einschaetzungLines.length * ELH + 3; // ein Absatz zur Fragen-Zeile
 
   // Anzahl beantworteter Fragen
-  rb(); doc.setFontSize(8.5); setC("#9ca3af");
+  rb(); doc.setFontSize(8.5); setC("#475569");
   doc.text(`${score.beantworteteFragen} von ${score.gesamtFragen} Fragen beantwortet · ${score.gesamtFragen - score.beantworteteFragen} übersprungen`, BM, y);
   y += 3; // bottom padding — box endet hier
 
-  // Draw box border with exact height (text already rendered above, border drawn on top — no fill to avoid covering text)
   setD("#dce3f2"); doc.setLineWidth(0.5);
   doc.roundedRect(M, boxTop, CW, y - boxTop, 3, 3, "D");
 
@@ -257,34 +307,22 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
     const ks = score.kategorieScores[kat];
     if (!ks) continue;
     const nichtBeantwortet = ks.beantwortet === 0;
-    const kColor = nichtBeantwortet ? "#9ca3af" : scoreColor(ks.prozent);
     const erkl = nichtBeantwortet
       ? "Keine Fragen in diesem Bereich beantwortet — keine Auswertung möglich."
       : (erklaerungen[kat] || KATEGORIEN[kat].beschreibung);
     rb(); doc.setFontSize(9);
-    const erklLines: string[] = doc.splitTextToSize(erkl, CW - 10);
-    needBreak(16 + erklLines.length * 4.8);
-
-    // Kategorie-Label + Prozent oder "–"
+    const erklLines: string[] = doc.splitTextToSize(erkl, CW);
+    needBreak(6 + erklLines.length * 4.3);
     rb(true); doc.setFontSize(10.5); setC("#111827");
-    const labelLines: string[] = doc.splitTextToSize(KATEGORIEN[kat].label, CW - 20);
-    doc.text(labelLines, M, y);
-    setC(kColor);
-    doc.text(nichtBeantwortet ? "–" : `${ks.prozent}%`, M + CW, y, { align: "right" });
-    y += labelLines.length * 5.5 - 0.5;
-
+    doc.text(KATEGORIEN[kat].label, M, y);
     if (!nichtBeantwortet) {
-      bar(M, y, CW, ks.prozent, kColor);
+      setC(scoreColor(ks.prozent));
+      doc.text(`${ks.prozent}%`, M + CW, y, { align: "right" });
     }
-    y += 7;
-
-    if (erklLines.length) {
-      rb(); doc.setFontSize(9); setC(nichtBeantwortet ? "#9ca3af" : "#374151");
-      doc.text(erklLines, M, y + 2);
-      y += erklLines.length * 4.8 + 6;
-    } else {
-      y += 4;
-    }
+    y += 5;
+    rb(); doc.setFontSize(9); setC("#374151");
+    doc.text(erklLines, M, y);
+    y += erklLines.length * 4.3 + 5;
   }
 
   // ── VOLLBERICHT: MASSNAHMENKATALOG ──────────────────────
