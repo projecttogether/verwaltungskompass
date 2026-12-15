@@ -16,6 +16,12 @@ German field names and enum values are part of the current contract.
 | `POST /api/katalog` | Create or update an action catalogue | A validated `Katalog` object |
 | `GET /api/kommunaldaten?name=<display text>` | Official base data the advice uses for a picked municipality; no AI call. With AI enabled it also starts loading municipal politics data in the background | `{ gefunden: true, ags, kurzfassung, quelle }` or `{ gefunden: false }` |
 
+All three advice routes accept `X-KI-Anbieter` with the selected provider ID
+(`mistral`, `anthropic` or `openai`). The browser sends it on every request.
+Omission works only with the legacy single-provider configuration. A missing
+required ID or an unavailable selection returns 503 before any provider call.
+The server resolves credentials, model and effort independently for each request.
+
 Advice routes allow 120 requests per 15 minutes (`KI_IP_MAX_REQUESTS`) for a
 shared anonymous identity, or per IP only when a trusted proxy header is
 configured. Signed-in members get 240 requests per account. A process-wide budget
@@ -71,8 +77,9 @@ deletion, except where noted. `POST`, `PUT`, and `DELETE` requests need an
 `stand` is validated by `leseBewertungStand` in
 [bewertung.ts](../src/lib/bewertung.ts): `version: 1`, `fragebogenVersion`,
 `phase`, `aktuelleFrage`, `kontext { orgName, funktion, positionFachbereich, ebene }`,
-`antworten`, `nachrichten` (at most 500), and `katalog` (or `null`). Bodies over
-4 MB answer 413. Each account's stored states may take 20 MiB of database space;
+`antworten`, `nachrichten` (at most 500), `katalog` (or `null`) and `kiAnbieter`
+(provider ID or `null` for “Ohne KI”, optional for older assessments).
+Bodies over 4 MB answer 413. Each account's stored states may take 20 MiB of database space;
 a `POST` or `PUT` that would exceed it answers 413 `SPEICHER_VOLL`. `POST` and `PUT`
 together allow 240 saves per account per 15 minutes, then 429 `RATE_LIMITED` with
 `Retry-After`. Lists read only the fields an overview needs, never whole states.
@@ -194,7 +201,7 @@ category scores, and question wording do not override canonical definitions.
 | 400 | Malformed JSON, invalid request shape, answers, category or previous catalogue |
 | 413 | Request body exceeds the route byte limit, or a save exceeds the account's storage (`SPEICHER_VOLL`) |
 | 429 | AI, save, or sign-in code limit reached; AI and save limits answer `RATE_LIMITED` with `Retry-After` |
-| 503 | Incomplete AI settings (provider key or `AI_MODEL`), with `AI_UNAVAILABLE` in `code` |
+| 503 | Unavailable AI settings or invalid provider choice, with `AI_UNAVAILABLE` in `code` |
 | 500 | Advice provider failure or invalid generated catalogue content; the message is generic. A chat provider failure after the reply has started breaks off the stream instead |
 
 Error responses normally contain `error`.

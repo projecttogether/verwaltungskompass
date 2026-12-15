@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { berechneScore, leseReifegrad, EBENEN, FRAGEN, FRAGEBOGEN_VERSION, KATEGORIEN, type Ebene, type Kategorie, type ScoreResult } from "./reifegrad-model";
 import { leseKatalog, type Katalog } from "./massnahmenkatalog";
+import { KI_ANBIETER, type KiAnbieter } from "./ki-auswahl";
 import type { Nachricht } from "./beratung";
 
 // A saved assessment: the state needed to resume /check. Scores are never stored;
@@ -18,6 +19,8 @@ export interface BewertungKontext {
 
 export interface BewertungStand {
   version: 1;
+  /** Missing on legacy assessments. Null means "Ohne KI". */
+  kiAnbieter?: KiAnbieter | null;
   fragebogenVersion: number;
   phase: BewertungPhase;
   aktuelleFrage: number;
@@ -41,6 +44,7 @@ const nachrichtSchema = z.object({
 });
 const standSchema = z.object({
   version: z.literal(1),
+  kiAnbieter: z.enum(KI_ANBIETER).nullable().optional(),
   fragebogenVersion: z.number().int().positive(),
   phase: z.enum(BEWERTUNG_PHASEN),
   aktuelleFrage: z.number().int().min(0).max(FRAGEN.length - 1),

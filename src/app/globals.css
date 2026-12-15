@@ -72,6 +72,8 @@
 .katalog-btn-ghost { transition: background 0.15s, border-color 0.15s; }
 .katalog-btn-ghost:hover { background: rgba(100,210,180,0.1) !important; }
 
+.ki-wechsel::backdrop { background: rgba(0, 7, 42, 0.62); }
+
 /* Chat input in /check on wide screens; the rule below raises it to 16px on narrow ones. */
 .chat-eingabe { font-size: 13px; }
 

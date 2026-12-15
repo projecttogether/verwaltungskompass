@@ -3,8 +3,9 @@
 // action catalogue at the same time, with the requests the browser sends. Every AI request
 // reaches the configured provider and costs money. See docs/deployment.md#load-test.
 //
-//   node scripts/lasttest.mjs <url> [--nutzer 40] [--ueber 0] [--pause 5] [--cookie "<Cookie header>"]
+//   node scripts/lasttest.mjs <url> [--anbieter mistral] [--nutzer 40] [--ueber 0] [--pause 5] [--cookie "<Cookie header>"]
 //
+// --anbieter  provider ID, required when using provider-specific models
 // --nutzer  simulated users (default 40)
 // --ueber   seconds over which the users start (default 0: all at once)
 // --pause   seconds a user reads between steps (default 5)
@@ -15,17 +16,17 @@ const FRAGEN = Array.from({ length: 15 }, (_, i) => `f${i + 1}`);
 
 function optionen(argv) {
   const [url, ...rest] = argv;
-  if (!url || url.startsWith("--")) throw new Error("Usage: node scripts/lasttest.mjs <url> [--nutzer 40] [--ueber 0] [--pause 5] [--cookie \"…\"]");
-  const werte = { nutzer: 40, ueber: 0, pause: 5, cookie: "" };
+  if (!url || url.startsWith("--")) throw new Error("Usage: node scripts/lasttest.mjs <url> [--anbieter mistral] [--nutzer 40] [--ueber 0] [--pause 5] [--cookie \"…\"]");
+  const werte = { nutzer: 40, ueber: 0, pause: 5, cookie: "", anbieter: "" };
   for (let i = 0; i < rest.length; i += 2) {
     const name = rest[i].replace(/^--/, "");
     if (!(name in werte) || rest[i + 1] === undefined) throw new Error(`Unknown or incomplete option: ${rest[i]}`);
-    werte[name] = name === "cookie" ? rest[i + 1] : Number(rest[i + 1]);
+    werte[name] = name === "cookie" || name === "anbieter" ? rest[i + 1] : Number(rest[i + 1]);
   }
   return { basis: url.replace(/\/$/, ""), ...werte };
 }
 
-const { basis, nutzer, ueber, pause, cookie } = optionen(process.argv.slice(2));
+const { basis, nutzer, ueber, pause, cookie, anbieter } = optionen(process.argv.slice(2));
 const messungen = [];
 const warte = (sekunden) => new Promise((resolve) => setTimeout(resolve, sekunden * 1000));
 
@@ -37,7 +38,7 @@ async function anfrage(schritt, pfad, body) {
   try {
     const res = await fetch(`${basis}${pfad}`, {
       method: body ? "POST" : "GET",
-      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(body && anbieter ? { "X-KI-Anbieter": anbieter } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(300_000),
     });

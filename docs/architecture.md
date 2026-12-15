@@ -95,6 +95,18 @@ question definitions.
 
 ## Advice and action catalogue
 
+The server exposes only the configured provider IDs, names and location labels.
+The first available option is the default for new assessments. The tab and
+saved assessment store `kiAnbieter` (an ID, or `null` for “Ohne KI”).
+[ki-auswahl.ts](../src/lib/ki-auswahl.ts) pauses AI for old or unavailable
+choices. [The selector](../src/components/check/ki-auswahl.tsx) confirms a
+new recipient before an immediate request or sharing previous advice.
+On a switch, the advice revision invalidates pending requests and explanations.
+The conversation and last accepted catalogue remain available. A pending
+user message can resume, without generating a second introduction.
+[The transport](../src/lib/beratung-http.ts) sends the selected ID as a header
+so provider validation still precedes budget and body handling.
+
 Setting an assessment context cancels earlier work, clears advice state, and
 requests explanations for categories with answered questions when AI is enabled.
 With answers, advice starts the introduction and first catalogue in parallel.

@@ -55,7 +55,7 @@ values in a JSON line in the user message. The instructions tell the model to
 treat the line as data, help with next steps and blockers and avoid proposing
 completed or dropped work again. Private notes stay out of provider requests.
 
-Provider, model and effort come from `AI_PROVIDER`, `AI_MODEL` and `AI_EFFORT`
+Available providers, models and effort come from the server environment
 (see [deployment](../deployment.md#ai-provider-and-model)); the code holds no
 model IDs. [ki-anbieter.ts](../../src/lib/ki-anbieter.ts) sends the same requests
 to Anthropic, OpenAI or Mistral. The output token limits are set in the routes:

@@ -12,9 +12,12 @@ user, and listens on `0.0.0.0:3000`.
 | `ANTHROPIC_API_KEY` | Anthropic key for category explanations, advice, and catalogue | One provider key for AI features |
 | `OPENAI_API_KEY` | OpenAI key for the same AI features | One provider key for AI features |
 | `MISTRAL_API_KEY` | Mistral key for the same AI features | One provider key for AI features |
-| `AI_MODEL` | Model ID at the chosen provider, for example `claude-sonnet-4-6`; no built-in default | For AI features |
-| `AI_PROVIDER` | `anthropic`, `openai` or `mistral`; blank uses the provider whose key is set, in that order | No |
+| `AI_MODEL` | Model ID at the chosen provider, for example `claude-sonnet-4-6`; no built-in default | For single-provider configuration |
+| `AI_PROVIDER` | `anthropic`, `openai` or `mistral`; selects the default, see the two modes below | No |
 | `AI_EFFORT` | Effort level passed to the provider unchanged; blank uses the provider default | No |
+| `AI_MODEL_MISTRAL`, `AI_MODEL_ANTHROPIC`, `AI_MODEL_OPENAI` | Enable provider selection and set the model for each offered provider | For provider selection |
+| `AI_EFFORT_MISTRAL`, `AI_EFFORT_ANTHROPIC`, `AI_EFFORT_OPENAI` | Effort for the matching provider-specific model | No |
+| `APP_SERVER_LOCATION`, `AI_STORAGE_MISTRAL`, `AI_STORAGE_ANTHROPIC`, `AI_STORAGE_OPENAI` | Public location labels in German for the app server and storage at each provider | No |
 | `DATABASE_URL` | PostgreSQL connection string | Only for accounts |
 | `BETTER_AUTH_SECRET` | Signs sessions and hashes codes; at least 32 random characters (`openssl rand -base64 32`) | Only for accounts |
 | `BETTER_AUTH_URL` | Public URL without trailing slash, for example `https://kompass.example.org` | For accounts in production |
@@ -36,8 +39,8 @@ user, and listens on `0.0.0.0:3000`.
 | `PORT` | Listening port | Container defaults to `3000` |
 | `HOSTNAME` | Listening interface for the standalone server | Container defaults to `0.0.0.0` |
 
-AI features stay off until a provider key and `AI_MODEL` are set; advice
-endpoints then return HTTP 503 with `AI_UNAVAILABLE`. At start the server logs
+AI features stay off until a provider key and matching model are set. While off,
+advice endpoints return HTTP 503 with `AI_UNAVAILABLE`. At start the server logs
 `KI aktiv: <provider>, Modell <model>.`, or `KI deaktiviert. Fehlende
 Einstellungen: …` when some AI settings are present but incomplete. See
 [AI provider and model](#ai-provider-and-model).
@@ -56,7 +59,28 @@ after changing variables. Changing keys does not require an image rebuild.
 
 ## AI provider and model
 
-AI uses Anthropic, OpenAI or Mistral. Set one provider key and `AI_MODEL`:
+For **provider selection**, set a key and the corresponding `AI_MODEL_<PROVIDER>`
+for every provider you want to offer. For instance, set `MISTRAL_API_KEY` with
+`AI_MODEL_MISTRAL` and `ANTHROPIC_API_KEY` with `AI_MODEL_ANTHROPIC`. Each
+model has its own optional `AI_EFFORT_<PROVIDER>`. As soon as one scoped model
+is set, the app ignores `AI_MODEL` and `AI_EFFORT`. Keys without scoped models
+stay inactive. Models without keys are omitted and logged at startup.
+
+`AI_PROVIDER` preselects a provider for new assessments. If it is unavailable,
+AI stays off. Without it, the first complete pair in the order Mistral,
+Anthropic, OpenAI is preselected. Users can always choose “Ohne KI”.
+Existing assessments resume only with their saved provider. A missing or
+unavailable choice pauses AI until the user chooses one.
+
+In either mode, set `APP_SERVER_LOCATION` to the app server location and
+`AI_STORAGE_<PROVIDER>` to the storage region for each provider, for example
+`EU` or `USA`. These public labels appear on the home page and in the check.
+Blank labels are omitted. Verify them against hosting, endpoint and workspace
+settings before enabling providers. They describe storage and do not restrict
+processing, routing or subprocessors. Keep the operator's privacy policy and
+home page in sync.
+
+For **one provider** without any scoped model, the original settings still apply.
 
 - `AI_PROVIDER` selects the provider. Without it, the first provider whose key
   is set is used: Anthropic, then OpenAI, then Mistral.
@@ -72,7 +96,7 @@ Mistral requests use Mistral's Chat Completions API, which has no built-in web
 search (Mistral offers it through its Agents and Conversations APIs). Advice with
 Mistral, as with OpenAI, therefore answers without web search. Reasoning models' thinking is not shown.
 
-All three advice routes use the same model. Models that think or reason before
+All three advice routes use the selected provider’s model. Models that think or reason before
 answering spend part of the output token limit (4,000, 12,000 and 32,000 tokens) on
 it. After changing the model or effort, check explanations, follow-up questions
 and catalogues. Roll back by restoring the previous values and restarting.
@@ -349,7 +373,7 @@ commit or image.
 
 | Symptom | Check |
 | --- | --- |
-| AI endpoint returns 503 | A provider key and `AI_MODEL` are set and the process has restarted; see the `KI deaktiviert` start log |
+| AI endpoint returns 503 | The selected key and model are set, the browser sends the provider ID and the process has restarted; see the `KI deaktiviert` start log |
 | AI endpoint returns 500 after changing settings | `AI_MODEL` exists at the chosen provider and accepts `AI_EFFORT`; the server log shows the provider error |
 | AI endpoint returns 500 | Provider credentials, connectivity, provider response, and server logs |
 | Docker COPY reports missing content files | `inhalte/` is committed and included in the build context |
@@ -483,7 +507,9 @@ start together and run from the machine of the script, so they share its address
 node scripts/lasttest.mjs https://kompass.example.org --nutzer 40
 ```
 
-Every AI request reaches the configured provider and costs money. Options:
+Every AI request reaches the selected provider and costs money.
+With provider-specific models, add `--anbieter mistral`, `--anbieter anthropic`
+or `--anbieter openai` to select the provider.
 `--ueber <s>` spreads the start, `--pause <s>` sets the reading time between steps
 (default 5), and `--cookie '<Cookie header>'` sends a signed-in member's cookie
 with every request, so member limits apply to that one account. The script exits

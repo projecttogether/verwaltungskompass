@@ -1,21 +1,22 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import type { KiAnbieter } from "@/lib/ki-auswahl";
 import type { BewertungStand } from "@/lib/bewertung";
 import { createBeratung, type BeratungOptionen } from "@/lib/beratung";
 import { beratungHttp } from "@/lib/beratung-http";
 
-function restore(beratung: ReturnType<typeof createBeratung>, initial: BewertungStand, aiEnabled: boolean) {
+function restore(beratung: ReturnType<typeof createBeratung>, initial: BewertungStand, kiAnbieter: KiAnbieter | null, aktiv: boolean) {
   const auswertung = initial.phase === "ergebnis" || initial.phase === "chat";
-  beratung.restoreKontext({ ...initial.kontext, orgTyp: "Kommune", antworten: initial.antworten }, initial.nachrichten, initial.katalog, auswertung && aiEnabled);
+  beratung.restoreKontext({ ...initial.kontext, kiAnbieter, orgTyp: "Kommune", antworten: initial.antworten }, initial.nachrichten, initial.katalog, auswertung && aktiv);
   if (initial.phase === "chat") beratung.start();
 }
 
-export function useBeratung(initial?: BewertungStand, aiEnabled = false, { bewertungId, ...optionen }: BeratungOptionen & { bewertungId?: string } = {}) {
+export function useBeratung(initial: BewertungStand | undefined, startAnbieter: KiAnbieter | null, { bewertungId, ...optionen }: BeratungOptionen & { bewertungId?: string } = {}) {
   const [start] = useState(initial);
   const [beratung] = useState(() => {
     const b = createBeratung(beratungHttp, optionen);
-    if (initial) restore(b, initial, false);
+    if (initial) restore(b, initial, startAnbieter, false);
     return b;
   });
   const stand = useSyncExternalStore(beratung.subscribe, beratung.getSnapshot, beratung.getSnapshot);
@@ -24,8 +25,8 @@ export function useBeratung(initial?: BewertungStand, aiEnabled = false, { bewer
   useEffect(() => {
     if (!start) return;
     beratung.setBewertungId(bewertungId ?? null);
-    restore(beratung, start, aiEnabled);
-  }, [beratung, start, aiEnabled, bewertungId]);
+    restore(beratung, start, startAnbieter, true);
+  }, [beratung, start, startAnbieter, bewertungId]);
   const version = stand.katalog?.version;
   useEffect(() => {
     if (!stand.katalogRevision || version === undefined) return;

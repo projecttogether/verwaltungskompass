@@ -1,8 +1,10 @@
 import { berechneScore, EBENEN, type Ebene, type Kategorie } from "./reifegrad-model";
 import { leseKatalog, mitFixierten, nurFixierte, type Katalog, type Massnahme } from "./massnahmenkatalog";
+import type { KiAnbieter } from "./ki-auswahl";
 import { MAX_KI_NACHRICHT_ZEICHEN } from "./ki-verlauf";
 
 export interface BeratungKontext {
+  kiAnbieter: KiAnbieter | null;
   orgName: string;
   orgTyp: string;
   funktion: string;
@@ -366,7 +368,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       cancel();
       fehlgeschlageneErklaerungen.clear();
       kontext = { ...value, antworten: { ...value.antworten } };
-      enabled = aiEnabled;
+      enabled = aiEnabled && value.kiAnbieter !== null;
       gestartet = false;
       stand = leererStand();
       publish({});
@@ -387,9 +389,15 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
     },
     aktualisiereKontext(value: BeratungKontext, aiEnabled: boolean) {
       if (gleicherKontext(value)) {
-        // Restoring on the questions pauses AI but keeps an unchanged catalogue.
-        if (enabled && !aiEnabled) cancel();
-        enabled = aiEnabled;
+        // Switching keeps the conversation and the last accepted catalogue. Explanations
+        // belong to one provider only. Late chunks and retries must die with the old revision.
+        if (kontext?.kiAnbieter !== value.kiAnbieter) {
+          cancel();
+          kontext = { ...value, antworten: { ...value.antworten } };
+          fehlgeschlageneErklaerungen.clear();
+          publish({ erklaerungen: {}, katalogError: null });
+        } else if (enabled && !aiEnabled) cancel();
+        enabled = aiEnabled && value.kiAnbieter !== null;
         ladeErklaerungen();
         if (gestartet && (!stand.katalog || stand.katalog.nurFixierte) && !stand.katalogLoading && !stand.katalogError) void refreshKatalog();
         return;
@@ -398,7 +406,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       cancel();
       fehlgeschlageneErklaerungen.clear();
       kontext = { ...value, antworten: { ...value.antworten } };
-      enabled = aiEnabled;
+      enabled = aiEnabled && value.kiAnbieter !== null;
       // Preserve the conversation, but discard output derived from older answers.
       stand = { ...leererStand(), messages, katalog: nurFixierte(stand.katalog) };
       publish({});
@@ -409,7 +417,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       cancel();
       fehlgeschlageneErklaerungen.clear();
       kontext = { ...value, antworten: { ...value.antworten } };
-      enabled = aiEnabled;
+      enabled = aiEnabled && value.kiAnbieter !== null;
       // A restored conversation must not get a second introduction; an assessment
       // restored before advice began can still start it.
       gestartet = savedMessages.length > 0;

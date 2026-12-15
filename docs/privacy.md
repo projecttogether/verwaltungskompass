@@ -10,7 +10,7 @@ advice. The [operator tasks](#operator-tasks) at the end are outside the code.
 
 | Setting | Effect |
 | --- | --- |
-| AI provider key and `AI_MODEL` | AI features send assessment data to that provider ([AI provider](#ai-provider)). Without them nothing leaves the server for AI |
+| AI provider key and matching model | AI features send assessment data to the selected provider ([AI provider](#ai-provider)). Without them nothing leaves the server for AI |
 | Account settings (`DATABASE_URL`, `BETTER_AUTH_SECRET`, mail) | Enable sign-in, saving, [daily usage counts](#daily-usage-counts), the [database](#database) and [mail provider](#mail-provider). Without them there is no database and no cookie |
 | `KONTO_EINWILLIGUNG=1` | Sign-in requires consent to the privacy policy and terms; consent is stored per text version ([consent](#consent-at-sign-in)) |
 | `KONTO_SITZUNG_IP_UA=1` | Sessions also store the IP address and user agent. Off by default |
@@ -22,7 +22,7 @@ advice. The [operator tasks](#operator-tasks) at the end are outside the code.
 
 | Data | Storage | Lifetime |
 | --- | --- | --- |
-| Municipality, department, role and level; answers, current phase and question; conversation, with a flag on a reply that was cut off; action catalogue including pinned measures; questionnaire version; for members the saved assessment's ID and revision | `sessionStorage` key `kompass_sitzung` | Until the tab is closed (a browser may restore it when a closed tab is reopened). Signing out clears it in that tab |
+| Municipality, department, role and level; AI choice; answers, current phase and question; conversation, with a flag on a reply that was cut off; action catalogue including pinned measures; questionnaire version; for members the saved assessment's ID and revision | `sessionStorage` key `kompass_sitzung` | Until the tab is closed (a browser may restore it when a closed tab is reopened). Signing out clears it in that tab |
 | Category explanations, a reply while it streams, open selection details and notes | Page memory | Until reload or leaving the page |
 | Start time of a fresh check, only when accounts are enabled | Page memory | Until the first result, reload or leaving the check |
 | Session token | HttpOnly cookie `better-auth.session_token` (`__Secure-` prefix over HTTPS), only after sign-in | 30 days, renewed at most daily while the member uses member pages; deleted at sign-out |
@@ -37,7 +37,7 @@ security policy only allows images from the application itself.
 | --- | --- | --- |
 | `POST /api/nutzung` | One fixed event name, including a duration range for results | Only with accounts enabled, on a page view or action |
 | `GET /api/kommunaldaten` | Municipality name as typed or picked | While picking a municipality, only with AI enabled |
-| `POST /api/erklaerung`, `/api/chat`, `/api/katalog` | Context, answers, recent conversation (at most 40 messages), accepted catalogue, saved assessment ID for member chat and catalogue requests | When users open results or start advice directly, only with AI enabled |
+| `POST /api/erklaerung`, `/api/chat`, `/api/katalog` | Selected provider ID in the header, context, answers, recent conversation (at most 40 messages), accepted catalogue, saved assessment ID for member chat and catalogue requests | When users open results or start advice directly, only with AI enabled |
 | `/api/auth/*`, `/api/konto*`, `/api/bewertungen*` | Email address, sign-in code, consent version, profile, assessments, selected measures, status and notes | Only with accounts, when signing in or saving |
 
 The application does not store request bodies outside the database tables
@@ -75,8 +75,17 @@ deletion leaves shared counts unchanged.
 
 ## AI provider
 
-Only with AI enabled. The server sends each request to the configured provider
-(Anthropic, OpenAI or Mistral AI) and stores neither prompts nor answers.
+Only with AI enabled. The server sends each request to the selected provider
+(Anthropic, OpenAI or Mistral AI). The operator supplies the app server and AI
+storage locations shown in the selector. These labels do not limit where the
+provider processes requests. Verify them against your contract and account.
+
+The user can change providers or select “Ohne KI”. Switching to another provider
+can share previous messages and measures after confirmation. Switching off
+stops new AI requests and cancels pending work. It leaves local and saved data
+intact and cannot recall data already sent. No automatic provider failover
+occurs. A restored assessment without an available saved choice starts with
+AI paused.
 
 | Route | Content sent to the provider |
 | --- | --- |
@@ -153,7 +162,7 @@ codes: they are keyed by email address and expire after 10 minutes.
 | `verification` | Pending sign-in codes (hashed), keyed by `sign-in-otp-<email address>`; pending deletion codes (HMAC), keyed by account ID | Deleted when used, after five wrong attempts, or when expired at the next code check; codes expire after 10 minutes |
 | `account` | Unused: sign-in has no passwords or external providers | — |
 | `mitglied` | Profile: municipality, role, department; deletion request time | Until the account is removed |
-| `bewertung` | Saved assessments: context, answers, phase, conversation (with the cut-off flag), catalogue including pinned measures, questionnaire version, revision, times. Selected measures retain municipality, department, level, title, category, description, current status, note, edit time and version token | Until the member removes the selection, the member or an admin deletes the assessment, or the account is removed |
+| `bewertung` | Saved assessments: context, AI choice, answers, phase, conversation (with the cut-off flag), catalogue including pinned measures, questionnaire version, revision, times. Selected measures retain municipality, department, level, title, category, description, current status, note, edit time and version token | Until the member removes the selection, the member or an admin deletes the assessment, or the account is removed |
 | `einwilligung` | Account ID, text version, time of first consent to that version | Until the account is removed |
 | `kommunal_cache` | Public data per municipality key; no user data | Replaced after 24 hours |
 | `nutzung` | Calendar day, fixed event name (including the result duration range), signed-in yes/no, count | No automatic expiry |

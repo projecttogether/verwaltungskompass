@@ -450,11 +450,11 @@ test("a reply cut off at the output limit reaches the browser as incomplete from
   const nutzung = nutzungsLog(t);
   chatUeberRoute(t);
   const messages = [{ role: "user" as const, content: "Beratung" }];
-  for (const [anbieter, ende] of [["anthropic", "max_tokens"], ["openai", "max_output_tokens"], ["mistral", "length"]]) {
+  for (const [anbieter, ende] of [["anthropic", "max_tokens"], ["openai", "max_output_tokens"], ["mistral", "length"]] as const) {
     process.env.AI_PROVIDER = anbieter;
     const response = await chat(request("chat", { ...kontext, assessment: { antworten: kontext.antworten }, messages }));
     assert.equal(await response.text(), "Halbe Antwort\0abgeschnitten", `${anbieter}: the stop reason reaches the browser, and the end character only marks the end`);
-    assert.deepEqual(await beratungHttp.chat(kontext, messages, new AbortController().signal, () => {}), { text: "Halbe Antwort", vollstaendig: false }, anbieter);
+    assert.deepEqual(await beratungHttp.chat({ ...kontext, kiAnbieter: anbieter }, messages, new AbortController().signal, () => {}), { text: "Halbe Antwort", vollstaendig: false }, anbieter);
     assert.equal(nutzung.at(-1)!.ende, ende, anbieter);
   }
 });
@@ -588,5 +588,55 @@ test("browser transport sends current answers and conversation without duplicate
   assert.equal(calls[2].body.nurAktualisieren, false);
   assert.equal(calls[3].body.nurAktualisieren, true);
   assert.deepEqual(calls[3].body.bisherigerKatalog, previous);
-  assert.ok(calls.every((call) => call.signal === signal));
+  assert.ok(calls.every((call) => call.signal === signal && !("kiAnbieter" in call.body)));
+  await assert.rejects(beratungHttp.erklaerung({ ...kontext, kiAnbieter: null }, "strategie", signal));
+  assert.equal(calls.length, 4, "Ohne KI never reaches the network");
+});
+
+test("the browser selects the recipient of each request and the server rejects missing or disabled choices", async (t) => {
+  const a = await loopback(t, (_body, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    res.write(anthropicStart("Antwort A"));
+    res.write(sse("content_block_stop", { type: "content_block_stop", index: 0 }));
+    res.write(sse("message_delta", { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 10 } }));
+    res.end(sse("message_stop", { type: "message_stop" }));
+  });
+  const m = await loopback(t, (body, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    const content = body.max_tokens === 32_000 ? JSON.stringify({ massnahmen: katalog().massnahmen }) : "Antwort M";
+    res.write(mistralChunk({ content }, "stop"));
+    res.end("data: [DONE]\n\n");
+  });
+  setzeEnv(t, {
+    AI_PROVIDER: "mistral", AI_MODEL: "legacy", AI_EFFORT: "high", AI_MODEL_OPENAI: undefined,
+    ANTHROPIC_BASE_URL: a.url, ANTHROPIC_API_KEY: "a", AI_MODEL_ANTHROPIC: "a-test", AI_EFFORT_ANTHROPIC: undefined,
+    MISTRAL_BASE_URL: m.url, MISTRAL_API_KEY: "m", AI_MODEL_MISTRAL: "m-test", AI_EFFORT_MISTRAL: "low",
+  });
+  const netz = globalThis.fetch;
+  const routen = new Map([["/api/chat", chat], ["/api/katalog", katalogRoute], ["/api/erklaerung", erklaerung]]);
+  t.mock.method(globalThis, "fetch", async (url: string | URL | Request, init?: RequestInit) => {
+    const route = routen.get(String(url));
+    return route ? route(new NextRequest(`http://localhost${url}`, init as ConstructorParameters<typeof NextRequest>[1])) : netz(url, init);
+  });
+  for (const handler of routen.values()) {
+    for (const id of [null, "openai", "other", ""]) {
+      const req = request("test", { ...kontext, kiAnbieter: "mistral", model: "fake" });
+      if (id !== null) req.headers.set("X-KI-Anbieter", id);
+      assert.equal((await handler(req)).status, 503);
+    }
+  }
+  const signal = new AbortController().signal;
+  const anthropic = { ...kontext, kiAnbieter: "anthropic" as const };
+  const mistral = { ...kontext, kiAnbieter: "mistral" as const };
+  const [text, antwort, massnahmen] = await Promise.all([
+    beratungHttp.erklaerung(mistral, "strategie", signal),
+    beratungHttp.chat(anthropic, [{ role: "user", content: "Frage" }], signal, () => {}),
+    beratungHttp.katalog(mistral, [], signal, null),
+  ]);
+  assert.equal(text, "Antwort M");
+  assert.equal(antwort.text, "Antwort A");
+  assert.ok(massnahmen);
+  assert.deepEqual(a.captured.map((b) => b.model), ["a-test"]);
+  assert.equal(a.captured[0].output_config, undefined);
+  assert.deepEqual(m.captured.map((b) => [b.model, b.reasoning_effort]), [["m-test", "low"], ["m-test", "low"]]);
 });

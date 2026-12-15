@@ -34,7 +34,7 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
       }
     }
   }
-  const { advice, anbieter } = getAiCapabilities();
-  const datenschutz = { kiAnbieter: anbieter, konten: konto.aktiv, datenschutzSeite: rechtstexte().datenschutz };
-  return <Check aiEnabled={advice} konto={konto} datenschutz={datenschutz} />;
+  const { optionen, serverort } = getAiCapabilities();
+  const datenschutz = { konten: konto.aktiv, datenschutzSeite: rechtstexte().datenschutz };
+  return <Check optionen={optionen} serverort={serverort} konto={konto} datenschutz={datenschutz} />;
 }

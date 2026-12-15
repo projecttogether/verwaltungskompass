@@ -41,13 +41,14 @@ cp .env.local.example .env.local
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `MISTRAL_API_KEY` | Category explanations, advice chat, and the action catalogue |
 | `AI_MODEL` | Model ID at the chosen provider, for example `claude-sonnet-4-6`; there is no built-in default |
 | `AI_PROVIDER`, `AI_EFFORT` | Optional provider choice (`anthropic`, `openai` or `mistral`) and effort level; see [deployment](docs/deployment.md#ai-provider-and-model) |
+| `AI_MODEL_MISTRAL`, `AI_MODEL_ANTHROPIC`, `AI_MODEL_OPENAI` | Offer a choice of providers with their respective keys. See [settings and location labels](docs/deployment.md#ai-provider-and-model) |
 | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `MAILERSEND_API_KEY`, `MAIL_FROM` | Member accounts; see [deployment](docs/deployment.md#member-accounts) |
 | `KOMPASS_INHALTE_DIR` | Another folder with your own content; see [operator content](docs/content.md) |
 | `KONTO_EINWILLIGUNG`, `KONTO_SITZUNG_IP_UA` | Consent at sign-in, and storing IP address and user agent with sessions (off by default); see [data storage and privacy](docs/privacy.md) |
 | `SENTRY_DSN` | Error reports from the server to Sentry; see [deployment](docs/deployment.md#error-reports) |
 
 All variables are optional and server-side. Next.js loads `.env.local`.
-AI features stay off until a provider key and `AI_MODEL` are set. Provider requests use your
+AI features stay off until a provider key and a corresponding model are set. Provider requests use your
 configured account and may incur charges. To try accounts locally without
 MailerSend, see [development](docs/development.md#member-accounts-locally).
 
@@ -69,12 +70,12 @@ count toward the percentage; maturity levels use absolute point thresholds.
 See the [scoring rules](docs/architecture.md#assessment-and-scoring) before
 interpreting partial results.
 
-The browser keeps the municipal context, answers, conversation, and catalogue
+The browser keeps the municipal context, provider choice, answers, conversation, and catalogue
 in `sessionStorage` for the current tab, so a reload restores them and closing
 the tab discards them. Signed-in members' assessments are also saved to the
 database and update automatically. AI features send relevant inputs to
-the configured AI provider; the start page and `/check` say so before the first
-AI request. [Data storage and privacy](docs/privacy.md) lists what is stored
+the selected AI provider. The browser shows the choice before the first AI
+request. “Ohne KI” keeps the questionnaire and scoring available without AI. [Data storage and privacy](docs/privacy.md) lists what is stored
 where and for how long.
 
 ## Development and checks

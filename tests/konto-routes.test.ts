@@ -55,7 +55,7 @@ test("members can only see and change their own assessments", async (t) => {
   assert.equal((await bewertungRoute.PUT(anfrage(`/api/bewertungen/${id}`, { methode: "PUT", cookie: ben, body: { stand: beispielStand(), revision: 1 } }), params(id))).status, 404);
   assert.equal((await bewertungRoute.DELETE(anfrage(`/api/bewertungen/${id}`, { methode: "DELETE", cookie: ben }), params(id))).status, 404);
 
-  const geaendert = beispielStand({ phase: "chat", antworten: {}, nachrichten: [{ role: "user", content: "Hallo" }], katalog: katalog() });
+  const geaendert = beispielStand({ phase: "chat", kiAnbieter: "mistral", antworten: {}, nachrichten: [{ role: "user", content: "Hallo" }], katalog: katalog() });
   geaendert.katalog!.massnahmen[0].fixiert = true;
   assert.equal((await bewertungRoute.PUT(anfrage(`/api/bewertungen/${id}`, { methode: "PUT", cookie: anna, body: { stand: geaendert } }), params(id))).status, 400, "saves must name a revision");
   const gespeichert = await json(await bewertungRoute.PUT(anfrage(`/api/bewertungen/${id}`, { methode: "PUT", cookie: anna, body: { stand: geaendert, revision: 1 } }), params(id)));

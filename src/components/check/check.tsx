@@ -15,6 +15,8 @@ import {
 } from "@/lib/reifegrad-model";
 import ReactMarkdown from "react-markdown";
 import { einleitung, fortsetzbareAntwort, sichtbarerText } from "@/lib/beratung";
+import { kiBeimStart, type KiAnbieter, type KiOption } from "@/lib/ki-auswahl";
+import { KiAuswahl } from "./ki-auswahl";
 import { useBeratung } from "./use-beratung";
 import { KatalogSidebar } from "./katalog-sidebar";
 import { exportiereErgebnis, exportiereVollbericht } from "./pdf-export";
@@ -64,7 +66,12 @@ const browserSnapshot = () => true;
 const serverSnapshot = () => false;
 
 /** `datenschutz`: what the privacy notice says, shown before the first AI request. */
-type CheckProps = { aiEnabled: boolean; konto: KontoStart; datenschutz: DatenschutzAngaben };
+type CheckProps = {
+  optionen: KiOption[];
+  serverort: string | null;
+  konto: KontoStart;
+  datenschutz: Omit<DatenschutzAngaben, "kiAnbieter">;
+};
 
 export default function Check(props: CheckProps) {
   const browser = useSyncExternalStore(subscribeMount, browserSnapshot, serverSnapshot);
@@ -73,7 +80,7 @@ export default function Check(props: CheckProps) {
   return <CheckInhalt key={browser ? "tab" : "server"} {...props} browser={browser} />;
 }
 
-function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { browser: boolean }) {
+function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browser }: CheckProps & { browser: boolean }) {
   const produktname = useProduktname();
   const [start] = useState(() => {
     let sitzung = browser ? (konto.bewertung
@@ -84,9 +91,14 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
     return { sitzung, nichtGeoeffnet };
   });
   const initial = start.sitzung?.stand;
+  const startAnbieter = kiBeimStart(optionen, initial);
+  const [kiAnbieter, setKiAnbieter] = useState(startAnbieter);
+  const aktiv = optionen.find((o) => o.id === kiAnbieter);
+  const aiEnabled = !!aktiv;
+  const datenschutz = { ...hinweise, kiAnbieter: aktiv?.name ?? null };
   const darfSpeichern = !!konto.mitglied && !konto.mitglied.vorgemerkt;
-  // A tab restored past the first step skipped its notice; AI requests can start on arrival.
-  const hinweisWiederholen = !!initial && initial.phase !== "kontext" && !!datenschutz.kiAnbieter;
+  // A tab restored on the results skipped the first step.
+  const hinweisWiederholen = initial?.phase === "ergebnis" && aiEnabled;
   const [phase, setPhase] = useState<Phase>(initial?.phase ?? "kontext");
   // A new assessment (?neu=1) renders pre-filled from the profile on the server.
   const startProfil = konto.mitglied?.profil ?? null;
@@ -104,7 +116,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
   const [gesamtOffen, setGesamtOffen] = useState(false);
   const melde = konto.aktiv ? meldeNutzung : undefined;
   const startId = darfSpeichern ? start.sitzung?.bewertungId ?? undefined : undefined;
-  const { beratung, messages, chatLaed, streamContent, katalog, katalogLoading, katalogError, katalogUpdated, katalogRevision, erklaerungen, erklaerungLaed } = useBeratung(initial, aiEnabled, { melde, bewertungId: startId });
+  const { beratung, messages, chatLaed, streamContent, katalog, katalogLoading, katalogError, katalogUpdated, katalogRevision, erklaerungen, erklaerungLaed } = useBeratung(initial, startAnbieter, { melde, bewertungId: startId });
 
   // Only a fresh check has a known start. Reloads and saved assessments resume without a timer.
   const beginn = useRef<number | null>(null);
@@ -189,6 +201,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
     return {
       version: 1,
       fragebogenVersion,
+      kiAnbieter,
       phase,
       aktuelleFrage: aktuelleFrageIndex,
       kontext: { orgName: kommune, funktion, positionFachbereich, ebene },
@@ -196,7 +209,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
       nachrichten: messages.filter((m) => !m.error),
       katalog,
     };
-  }, [fragebogenVersion, phase, aktuelleFrageIndex, kommune, funktion, positionFachbereich, ebene, antworten, messages, katalog]);
+  }, [fragebogenVersion, kiAnbieter, phase, aktuelleFrageIndex, kommune, funktion, positionFachbereich, ebene, antworten, messages, katalog]);
 
   const speicher = useBewertungSpeicher(stand, { aktiv: darfSpeichern, pausiert: !geladen || chatLaed });
 
@@ -273,14 +286,30 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
   );
 
   const hatAntworten = Object.keys(antworten).length > 0;
+  const beratungBegonnen = messages.length > 0 || !!katalog;
+  const zeigeBeratung = aiEnabled || beratungBegonnen;
   const scoreResult = phase === "ergebnis" && stand ? ergebnis(stand) : null;
+
+  function wechsleAnbieter(neu: KiAnbieter | null) {
+    setKiAnbieter(neu);
+    if (phase === "ergebnis" || phase === "chat") {
+      beratung.aktualisiereKontext({ orgName: kommune, orgTyp, funktion, positionFachbereich, ebene, antworten, kiAnbieter: neu }, neu !== null);
+      if (phase === "chat" && neu) beratung.start();
+    }
+  }
+
+  const auswahl = (
+    <KiAuswahl optionen={optionen} anbieter={kiAnbieter} serverort={serverort} konten={konto.aktiv}
+      kompakt={phase === "chat"} onWechsel={wechsleAnbieter}
+      bestaetigen={phase === "chat" || phase === "ergebnis" || beratungBegonnen} />
+  );
 
   // Buttons and browser history must resume the same conversation with current evidence.
   const goToPhase = useCallback((ziel: Phase, ausVerlauf = false, aktuelleAntworten = antworten) => {
     if (!kommune.trim()) ziel = "kontext";
     if (ziel === "ergebnis" && !Object.keys(aktuelleAntworten).length) ziel = "assessment";
     if (ziel === "ergebnis" || ziel === "chat") {
-      beratung.aktualisiereKontext({ orgName: kommune, orgTyp, funktion, positionFachbereich, ebene, antworten: aktuelleAntworten }, aiEnabled);
+      beratung.aktualisiereKontext({ orgName: kommune, orgTyp, funktion, positionFachbereich, ebene, antworten: aktuelleAntworten, kiAnbieter }, aiEnabled);
       if (ziel === "chat") {
         setMobileTab("chat");
         beratung.start();
@@ -294,7 +323,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
       history.pushState({ phase: ziel }, "");
     }
     setPhase(ziel);
-  }, [phase, beratung, antworten, ebene, kommune, orgTyp, funktion, positionFachbereich, aiEnabled]);
+  }, [phase, beratung, antworten, ebene, kommune, orgTyp, funktion, positionFachbereich, aiEnabled, kiAnbieter]);
 
   useEffect(() => {
     const onPopState = (e: PopStateEvent) => {
@@ -356,7 +385,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                 <label htmlFor="kommune" style={{ display: "block", fontSize: "14px", fontWeight: 600, color: "#ffffff", marginBottom: "6px" }}>
                   Für welche Kommune arbeiten Sie?
                 </label>
-                <KommuneInput id="kommune" zeigeGrunddaten={aiEnabled} value={kommune} onChange={(value) => { if (value !== kommune) beratung.verwerfeAuswertung(); setKommune(value); }} />
+                <KommuneInput id="kommune" zeigeGrunddaten={browser && aiEnabled} value={kommune} onChange={(value) => { if (value !== kommune) beratung.verwerfeAuswertung(); setKommune(value); }} />
               </div>
               <div>
                 <label htmlFor="positionFachbereich" style={{ display: "block", fontSize: "14px", fontWeight: 600, color: "#ffffff", marginBottom: "6px" }}>
@@ -416,6 +445,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                   : "Hinweis: Die folgenden Fragen zur Bestimmung des Modernisierungsgrades sind bewusst allgemein gehalten, um möglichst viele Verwaltungsbereiche abzudecken. Manche Fragen zielen auf Themen ab, die Sie in Ihrer aktuellen Position möglicherweise nicht direkt beeinflussen können."}
               </p>
             </div>
+            {auswahl}
             {/* Both paths show the notice before any provider request. */}
             <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
               style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)", lineHeight: 1.65, margin: "0 0 28px" }} />
@@ -428,14 +458,14 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
               >
                 Fragebogen starten ({FRAGEN.length} Fragen) →
               </button>
-              {aiEnabled && (
+              {zeigeBeratung && (
                 <button
                   disabled={!bereit}
                   onClick={() => starten("chat")}
                   className="btn-ghost"
                   style={{ flex: "1 1 190px", padding: "13px 12px", background: "none", border: "1px solid currentColor", borderRadius: "4px", color: bereit ? "#64d2b4" : "rgba(255,255,255,0.3)", fontSize: "15px", fontWeight: 700, cursor: bereit ? "pointer" : "not-allowed" }}
                 >
-                  {messages.length ? "Zurück zur Beratung" : "Direkt zur Beratung"} →
+                  {beratungBegonnen ? "Zurück zur Beratung" : "Direkt zur Beratung"} →
                 </button>
               )}
             </div>
@@ -453,7 +483,6 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
     const istLetzte = aktuelleFrageIndex === FRAGEN.length - 1;
     const gewaehlteAntwort = antworten[frage.id];
     const beantwortet = gewaehlteAntwort !== undefined;
-    const beratungBegonnen = aiEnabled && messages.length > 0;
     const nachUeberspringen = ohneAntwort(antworten, frage.id);
     const ohneWeitereAntwort = istLetzte && !Object.keys(nachUeberspringen).length;
 
@@ -499,7 +528,8 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
             <p style={{ fontSize: "14px", color: "#ffffff", lineHeight: 1.65, marginBottom: "12px" }}>
               {frageTexte.beschreibung}
             </p>
-            {(istLetzte || beratungBegonnen) && hinweisWiederholen && (
+            {(istLetzte || beratungBegonnen) && auswahl}
+            {(istLetzte || beratungBegonnen) && aiEnabled && (
               <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
                 style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)", lineHeight: 1.65, margin: "0 0 24px" }} />
             )}
@@ -581,7 +611,8 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
           {kopfSchmal}
         </div>
 
-        <div className={aiEnabled ? "mit-beratung-leiste" : undefined} style={{ maxWidth: "660px", margin: "0 auto", padding: "40px 24px" }}>
+        <div className={zeigeBeratung ? "mit-beratung-leiste" : undefined} style={{ maxWidth: "660px", margin: "0 auto", padding: "40px 24px" }}>
+          {auswahl}
           {hinweisWiederholen && (
             <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
               style={{ fontSize: "12px", color: "rgba(255,255,255,0.8)", lineHeight: 1.65, margin: "0 0 28px" }} />
@@ -626,17 +657,19 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
 
           {/* The advice is the core of the tool: explain it right below the result, before the details.
               Narrow and short screens also keep the button in the bar fixed to the bottom edge (globals.css). */}
-          {aiEnabled && (
+          {zeigeBeratung && (
             <div style={{ background: "rgba(100,210,180,0.12)", border: "1px solid rgba(100,210,180,0.45)", borderRadius: "4px", padding: "24px 28px", marginBottom: "36px" }}>
               <div style={{ fontSize: "12px", fontWeight: 700, color: "#64d2b4", letterSpacing: "0.06em", marginBottom: "8px" }}>Ihr nächster Schritt</div>
               <h2 style={{ fontSize: "18px", fontWeight: 700, color: "#ffffff", lineHeight: 1.35, margin: "0 0 8px" }}>
-                Finden Sie heraus, was Sie jetzt tun können
+                {aiEnabled ? "Finden Sie heraus, was Sie jetzt tun können" : "Ihre Beratung ist pausiert"}
               </h2>
               <p style={{ fontSize: "14px", color: "#ffffff", lineHeight: 1.6, margin: "0 0 18px" }}>
-                Im Gespräch mit der KI-Beratung stellen Sie einen Maßnahmenkatalog für Ihre Verwaltung zusammen: passende Maßnahmen für Ihren Stand, jeweils mit einem ersten Schritt, den Sie direkt angehen können. Den Katalog nehmen Sie als PDF mit.
+                {aiEnabled
+                  ? "Im Gespräch mit der KI-Beratung stellen Sie einen Maßnahmenkatalog für Ihre Verwaltung zusammen: passende Maßnahmen für Ihren Stand, jeweils mit einem ersten Schritt, den Sie direkt angehen können. Den Katalog nehmen Sie als PDF mit."
+                  : "Sie können Ihre bisherige Beratung ansehen, ohne die KI einzuschalten."}
               </p>
               <button onClick={zurBeratung} className="btn-primary" style={beratungKnopfStil}>
-                {messages.length > 0 ? "Zurück zur Beratung" : "Beratung starten"} →
+                {beratungBegonnen ? "Zurück zur Beratung" : "Beratung starten"} →
               </button>
             </div>
           )}
@@ -760,16 +793,16 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
           )}
           {exportFehler && <p role="alert" style={{ fontSize: "12px", color: "#f87171", marginTop: "8px" }}>{exportFehler}</p>}
 
-          {!aiEnabled && (
+          {!zeigeBeratung && (
             <p style={{ fontSize: "14px", color: "#ffffff", lineHeight: 1.6 }}>
-              Ihre Auswertung ist vollständig. KI-Beratung und Maßnahmenkatalog sind hier nicht aktiviert.
+              Ihre Auswertung ist vollständig. KI-Beratung und Maßnahmenkatalog sind ausgeschaltet.
             </p>
           )}
         </div>
-        {aiEnabled && (
+        {zeigeBeratung && (
           <div className="beratung-leiste">
             <button onClick={zurBeratung} className="btn-primary" style={{ ...beratungKnopfStil, width: "100%" }}>
-              {messages.length > 0 ? "Zurück zur Beratung" : "Beratung starten"} →
+              {beratungBegonnen ? "Zurück zur Beratung" : "Beratung starten"} →
             </button>
           </div>
         )}
@@ -834,7 +867,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
           <div className={`chat-panel${mobileTab === "katalog" ? " mobile-hidden" : ""}`} style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
             <div style={{ flex: 1, overflowY: "auto", padding: "16px 16px" }}>
               <div style={{ maxWidth: "580px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "14px" }}>
-                {messages.length === 0 && !chatLaed && (
+                {aiEnabled && messages.length === 0 && !chatLaed && (
                   <div style={{ textAlign: "center", padding: "24px 0" }}>
                     <p style={{ fontSize: "15px", fontWeight: 700, color: "#ffffff", marginBottom: "6px" }}>Ihr Maßnahmenkatalog entsteht im Gespräch.</p>
                     <p style={{ fontSize: "13px", color: "#ffffff", maxWidth: "320px", margin: "0 auto", lineHeight: 1.6 }}>
@@ -865,7 +898,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                           <div style={{ ...fadeIn, animationDelay: intro ? "0.1s" : "0s" }}>{bubble(
                             <>
                               <p style={{ fontWeight: 600, margin: "0 0 10px" }}>{frage.trim()}</p>
-                              {istLetzte && (
+                              {aiEnabled && istLetzte && (
                                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                                   {optionen.map((opt, oi) => (
                                     <button key={oi} onClick={() => sendMessage(opt)} className="btn-chip"
@@ -952,7 +985,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
               </div>
             </div>
 
-            {!chatLaed && !katalogFeedback && (() => {
+            {aiEnabled && !chatLaed && !katalogFeedback && (() => {
               const letzteAssistentMsg = [...messages].reverse().find(m => m.role === "assistant");
               const istRueckfrage = letzteAssistentMsg?.rueckfrage;
               if (istRueckfrage) return null;
@@ -999,6 +1032,10 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
             })()}
 
             <div style={{ padding: "10px 16px 16px", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+              <div style={{ maxWidth: "580px", margin: "0 auto" }}>
+                {auswahl}
+                {!aiEnabled && <p style={{ fontSize: "13px", color: "#fff", marginBottom: "8px" }}>Die Beratung ist pausiert. Das bisherige Gespräch bleibt erhalten.</p>}
+              </div>
               <div style={{ maxWidth: "580px", margin: "0 auto", display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "flex-end" }}>
                 <button
                   className="btn-ghost"
@@ -1007,24 +1044,24 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
                 >
                   {hatAntworten ? "← Zur Auswertung" : "← Zum Fragebogen"}
                 </button>
-                {katalogFeedback && (
+                {aiEnabled && katalogFeedback && (
                   <div style={{ flexBasis: "100%", display: "flex", justifyContent: "space-between", color: "#ffffff", fontSize: "13px", gap: "10px" }}>
                     <label htmlFor="chat-eingabe">Was soll sich im Katalog ändern?</label>
                     <button className="btn-text" onClick={() => setKatalogFeedback(false)} style={{ color: "#64d2b4", cursor: "pointer" }}>× Abbrechen</button>
                   </div>
                 )}
-                <ChatEingabe feld={chatFeld} wert={chatInput} onAendern={setChatInput} onSenden={() => sendMessage()} maxLaenge={MAX_EINGABE} />
-                <button
+                {aiEnabled && <ChatEingabe feld={chatFeld} wert={chatInput} onAendern={setChatInput} onSenden={() => sendMessage()} maxLaenge={MAX_EINGABE} />}
+                {aiEnabled && <button
                   onClick={() => sendMessage()}
                   disabled={!chatInput.trim() || chatLaed}
                   className="btn-primary"
                   style={{ padding: "10px 18px", background: chatInput.trim() && !chatLaed ? "#64d2b4" : "rgba(255,255,255,0.1)", color: chatInput.trim() && !chatLaed ? "#00115a" : "rgba(255,255,255,0.3)", border: "none", borderRadius: "4px", fontSize: "14px", fontWeight: 700, cursor: chatInput.trim() && !chatLaed ? "pointer" : "not-allowed" }}
                 >
                   Senden →
-                </button>
+                </button>}
               </div>
-              <DatenschutzHinweis variante={hinweisWiederholen ? "ausfuehrlich" : "chat"} {...datenschutz}
-                style={{ maxWidth: "580px", margin: "8px auto 0", fontSize: "11px", lineHeight: 1.5, color: "rgba(255,255,255,0.55)", textAlign: "center" }} />
+              <DatenschutzHinweis variante="chat" {...datenschutz}
+                style={{ maxWidth: "580px", margin: "8px auto 0", fontSize: "11px", lineHeight: 1.5, color: "rgba(255,255,255,0.75)", textAlign: "center" }} />
             </div>
           </div>
 
@@ -1049,7 +1086,7 @@ function CheckInhalt({ aiEnabled, konto, datenschutz, browser }: CheckProps & { 
               aktualisiert={katalogUpdated}
               onFixieren={beratung.wechsleFixierung}
               onFeedback={aiEnabled ? feedbackGeben : undefined}
-              onAktualisieren={() => { void beratung.refreshKatalog(); }}
+              onAktualisieren={aiEnabled ? () => { void beratung.refreshKatalog(); } : undefined}
               error={katalogError}
               chatHasMessages={aiEnabled && messages.length > 0}
               exportLaed={exportLaed}

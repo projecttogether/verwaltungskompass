@@ -75,7 +75,7 @@ type KatalogSidebarProps = {
   aktualisiert: boolean;
   onFixieren: (massnahme: Massnahme) => void;
   onFeedback?: () => void;
-  onAktualisieren: () => void;
+  onAktualisieren?: () => void;
   chatHasMessages: boolean;
   error: string | null;
   onExportieren?: () => void;
@@ -102,8 +102,8 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, aktualisiert, o
     return (
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "32px", textAlign: "center" }}>
         <h2 style={{ fontSize: "16px", fontWeight: 700, marginBottom: "8px" }}>Maßnahmenkatalog</h2>
-        <p role={error ? "alert" : undefined} style={{ fontSize: "14px", color: "rgba(0,18,90,0.55)" }}>{error ?? "Schildern Sie Ihr Anliegen im Chat. Hier erscheinen anschließend passende Maßnahmen."}</p>
-        {error && <button onClick={onAktualisieren} style={{ marginTop: "12px", fontSize: "13px", textDecoration: "underline" }}><Symbol name="aktualisieren" /> Katalog erneut erstellen</button>}
+        <p role={error ? "alert" : undefined} style={{ fontSize: "14px", color: "rgba(0,18,90,0.55)" }}>{!onAktualisieren ? "Die KI-Beratung ist pausiert." : error ?? "Schildern Sie Ihr Anliegen im Chat. Hier erscheinen anschließend passende Maßnahmen."}</p>
+        {error && onAktualisieren && <button onClick={onAktualisieren} style={{ marginTop: "12px", fontSize: "13px", textDecoration: "underline" }}><Symbol name="aktualisieren" /> Katalog erneut erstellen</button>}
       </div>
     );
   }
@@ -127,7 +127,7 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, aktualisiert, o
                 </svg>
                 Wird aktualisiert…
               </span>
-            ) : chatHasMessages && (
+            ) : chatHasMessages && onAktualisieren && (
               <button onClick={onAktualisieren} className="katalog-btn-ghost" style={{ fontSize: "12px", padding: "7px 10px", border: "1px solid #75b8a4", borderRadius: "6px", background: "#fff", cursor: "pointer", color: "#006544", whiteSpace: "nowrap" }}>
                 <Symbol name="aktualisieren" /> Aktualisieren
               </button>

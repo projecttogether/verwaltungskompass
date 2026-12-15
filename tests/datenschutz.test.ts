@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import { einwilligung, session, user } from "../src/lib/db/schema";
 import { BEDINGUNGEN_DATEI, DATENSCHUTZ_DATEI, einwilligungsFassung, leseRechtstext, meldeInhalte, rechtstexte } from "../src/lib/inhalte";
 import { RechtstextMarkdown } from "../src/components/rechtstext";
+import { KiAuswahl } from "../src/components/check/ki-auswahl";
 import { DatenschutzHinweis } from "../src/components/datenschutz-hinweis";
 import { Fusszeile } from "../src/components/fusszeile";
 import DatenschutzSeite from "../src/app/datenschutz/page";
@@ -129,6 +130,19 @@ test("the privacy notice names the AI provider only with AI, and links the priva
   assert.match(html({ variante: "ausfuehrlich", kiAnbieter: "Mistral AI", konten: false, datenschutzSeite: false }), /Auswertung oder direkt die Beratung.*Antworten.*Nachrichten.*Mistral AI/);
   assert.equal(html({ variante: "chat", kiAnbieter: null, konten: true, datenschutzSeite: true }), "");
   assert.match(html({ variante: "chat", kiAnbieter: "OpenAI", konten: false, datenschutzSeite: false }), /OpenAI/);
+});
+
+test("provider selection shows the route, storage location, search capability and opt-out", () => {
+  const optionen = [
+    { id: "mistral", name: "Mistral AI", speicherort: "EU" },
+    { id: "anthropic", name: "Anthropic", speicherort: "USA" },
+  ] as const;
+  const html = (anbieter: "mistral" | "anthropic" | null) => renderToStaticMarkup(createElement(KiAuswahl, {
+    optionen: [...optionen], serverort: "Beispielstadt", anbieter, bestaetigen: false, konten: true, onWechsel() {},
+  }));
+  assert.match(html("mistral"), /Server in Beispielstadt → Mistral AI .*EU.*Ohne Websuche/);
+  assert.match(html("anthropic"), /Server in Beispielstadt → Anthropic .*USA.*Mit Websuche/);
+  assert.match(html(null), /Ohne KI.*keine Daten an KI-Anbieter/);
 });
 
 test("with KONTO_EINWILLIGUNG, signing in needs consent to the current texts, stored once per version", async (t) => {
