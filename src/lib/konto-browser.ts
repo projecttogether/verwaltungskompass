@@ -38,6 +38,14 @@ export const kontoBrowser = {
     const daten = await senden(`/api/bewertungen/${encodeURIComponent(id)}/fortschritt`, aenderung ? "PUT" : "GET", aenderung);
     return daten.fortschritt as Fortschritt[];
   },
+  async wiederhole(id: string) {
+    const daten = await senden(`/api/bewertungen/${encodeURIComponent(id)}/wiederholung`, "POST");
+    return String(daten.id);
+  },
+  async erinnere(id: string, monate: 3 | 6 | null) {
+    const daten = await senden(`/api/bewertungen/${encodeURIComponent(id)}/wiederholung`, "PUT", { monate });
+    return daten.erinnerungAm as string | null;
+  },
   async loescheBewertung(id: string) {
     await senden(`/api/bewertungen/${encodeURIComponent(id)}`, "DELETE");
   },

@@ -1,3 +1,4 @@
+import { massnahmeSchema, teamSchema } from "./umsetzung";
 import { z } from "zod";
 import { AnfrageFehler, leseBegrenztesJson } from "./anfrage";
 import { KATEGORIEN, EBENEN, type Ebene } from "./reifegrad-model";
@@ -11,6 +12,11 @@ const kontext = { orgName: text.min(1), orgTyp: text.default("Kommune"), funktio
 const assessment = z.object({ antworten: antworten.default({}), ebene: ebene.default("gesamtverwaltung") }).default({ antworten: {}, ebene: "gesamtverwaltung" });
 const verlauf = z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(MAX_KI_NACHRICHT_ZEICHEN) }))
   .max(MAX_KI_NACHRICHTEN).refine((messages) => messages.reduce((n, m) => n + m.content.length, 0) <= MAX_KI_VERLAUF_ZEICHEN);
+
+export const umsetzungsAnfrage = z.discriminatedUnion("art", [
+  z.object({ art: z.literal("plan"), massnahme: massnahmeSchema, funktion: text, positionFachbereich: text, ebene, teamgroesse: teamSchema.optional(), verlauf }),
+  z.object({ art: z.literal("vorlage"), thema: z.string().trim().min(1).max(500), bereich: z.enum(Object.values(KATEGORIEN).map(k => k.label)) }),
+]);
 
 export const chatAnfrage = z.object({ ...kontext, bewertungId: z.uuid().optional(), assessment, messages: verlauf.refine((messages) => messages.length > 0 && messages.at(-1)?.role === "user") });
 export const katalogAnfrage = z.object({ ...kontext, bewertungId: z.uuid().optional(), assessment, chatHistory: verlauf.default([]), nurAktualisieren: z.boolean().default(false), bisherigerKatalog: z.unknown().optional() });

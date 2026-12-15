@@ -56,7 +56,7 @@ export function DatenschutzHinweis({ kiAnbieter, serverort, konten, datenschutzS
       {konten
         ? "Ohne Anmeldung speichern wir Ihren Fortschritt nur in diesem Browser-Tab, mit Anmeldung auch in Ihrem Konto."
         : "Wir speichern Ihren Fortschritt nur in diesem Browser-Tab."}
-      {kiAnbieter && ` Sobald Sie die Auswertung oder direkt die Beratung starten, sendet unser Server Ihre Angaben zu Kommune, Ebene, Fachbereich und Funktion, Ihre Antworten und Nachrichten an ${kiAnbieter}.${fortschritt} Bitte geben Sie keine vertraulichen oder personenbezogenen Daten ein.`}
+      {kiAnbieter && ` Sobald Sie die Auswertung oder direkt die Beratung starten, sendet unser Server Ihre Angaben zu Kommune, Ebene, Fachbereich und Funktion, Ihre Antworten und Nachrichten an ${kiAnbieter}.${fortschritt} Für einen Plan erhält der Anbieter die Maßnahme und die angegebene Teamgröße, für eine Vorlage nur Titel und Themenbereich. Bitte geben Sie keine vertraulichen oder personenbezogenen Daten ein.`}
       {verweis}
     </p>
   );

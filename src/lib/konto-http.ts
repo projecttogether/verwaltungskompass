@@ -1,3 +1,4 @@
+import type { ErstellErgebnis } from "./bewertungen";
 import { AnfrageFehler, leseBegrenztesJson, leseBegrenztenText } from "./anfrage";
 import { NextResponse } from "next/server";
 import { leseBewertungStand, type BewertungStand } from "./bewertung";
@@ -99,4 +100,11 @@ export async function leseFormular(req: Request): Promise<URLSearchParams> {
     throw new AnfrageFehler(400, "Ungültiges Formular.");
   }
   return new URLSearchParams(await leseBegrenztenText(req, 16 * 1024));
+}
+
+export function erstellAntwort(ergebnis: ErstellErgebnis) {
+  if (ergebnis === "nicht-gefunden") return fehler(404, "NICHT_GEFUNDEN", "Keine passende Bewertung mit Ergebnis gefunden.");
+  if (ergebnis === "zu-viele") return fehler(409, "ZU_VIELE", "Sie haben die Höchstzahl gespeicherter Bewertungen erreicht. Bitte löschen Sie ältere Bewertungen.");
+  if (ergebnis === "voll") return speicherVoll();
+  return antwort(ergebnis, 201);
 }

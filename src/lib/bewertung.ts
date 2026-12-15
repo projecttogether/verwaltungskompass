@@ -1,3 +1,4 @@
+import { materialSchema, type Material } from "./umsetzung";
 import { z } from "zod";
 import { berechneScore, leseReifegrad, EBENEN, FRAGEN, FRAGEBOGEN_VERSION, KATEGORIEN, type Ebene, type Kategorie, type ScoreResult } from "./reifegrad-model";
 import { leseKatalog, type Katalog } from "./massnahmenkatalog";
@@ -30,6 +31,7 @@ export interface BewertungStand {
   antworten: Record<string, number>;
   nachrichten: Nachricht[];
   katalog: Katalog | null;
+  material?: Material[];
 }
 
 export const MAX_NACHRICHTEN = 500;
@@ -60,6 +62,7 @@ const standSchema = z.object({
   antworten: z.record(z.string(), z.unknown()),
   nachrichten: z.array(nachrichtSchema).max(MAX_NACHRICHTEN),
   katalog: z.unknown().nullable(),
+  material: z.array(materialSchema).optional(),
 });
 
 /** Validates untrusted input (browser storage, request bodies, stored rows). Throws on invalid input. */
@@ -146,8 +149,12 @@ export interface BewertungUebersicht {
   nachrichten: number;
 }
 
+function aktuellesErgebnis(stand: BewertungStand) {
+  return stand.fragebogenVersion === FRAGEBOGEN_VERSION ? ergebnis(stand) : null;
+}
+
 export function uebersicht(stand: BewertungStand): BewertungUebersicht {
-  const score = ergebnis(stand);
+  const score = aktuellesErgebnis(stand);
   return {
     kommune: stand.kontext.orgName,
     ebene: stand.kontext.ebene,
@@ -157,7 +164,7 @@ export function uebersicht(stand: BewertungStand): BewertungUebersicht {
     prozent: score?.prozent ?? null,
     stufe: score?.stufe ?? null,
     stufeLabel: score?.stufeLabel ?? null,
-    beantworteteFragen: score?.beantworteteFragen ?? 0,
+    beantworteteFragen: Object.keys(stand.antworten).length,
     gesamtFragen: FRAGEN.length,
     massnahmen: stand.katalog?.massnahmen.length ?? 0,
     nachrichten: stand.nachrichten.length,
@@ -187,31 +194,51 @@ export interface VergleichZeile {
 export interface Vergleich {
   zeilen: VergleichZeile[];
   hinweise: string[];
+  zusammenfassung: string[];
+  radar: { vorher: ScoreResult; aktuell: ScoreResult } | null;
 }
 
 /** Compares two assessments by percentage. A category without answers has no value. */
 export function vergleiche(a: BewertungStand, b: BewertungStand): Vergleich {
-  const ea = ergebnis(a);
-  const eb = ergebnis(b);
-  const zeile = (kategorie: VergleichZeile["kategorie"], label: string, pa: number | null, pb: number | null): VergleichZeile =>
-    ({ kategorie, label, a: pa, b: pb, differenz: pa === null || pb === null ? null : pb - pa });
-  const zeilen = [
-    zeile("gesamt", "Gesamt", ea?.prozent ?? null, eb?.prozent ?? null),
-    ...(Object.keys(KATEGORIEN) as Kategorie[]).map((k) => {
-      const ka = ea?.kategorieScores[k];
-      const kb = eb?.kategorieScores[k];
-      return zeile(k, KATEGORIEN[k].label, ka?.beantwortet ? ka.prozent : null, kb?.beantwortet ? kb.prozent : null);
-    }),
-  ];
+  const ea = aktuellesErgebnis(a);
+  const eb = aktuellesErgebnis(b);
   const hinweise: string[] = [];
-  if (a.fragebogenVersion !== b.fragebogenVersion) {
-    hinweise.push("Die Bewertungen beruhen auf unterschiedlichen Fassungen des Fragebogens. Die Werte sind nur eingeschränkt vergleichbar.");
+  if (a.fragebogenVersion !== FRAGEBOGEN_VERSION || b.fragebogenVersion !== FRAGEBOGEN_VERSION) {
+    hinweise.push("Die Fassungen des Fragebogens haben sich geändert. Für ältere Fassungen werden keine Werte berechnet.");
   }
-  if (a.kontext.ebene !== b.kontext.ebene) {
+  const gleicheEbene = a.kontext.ebene === b.kontext.ebene;
+  if (!gleicheEbene) {
     hinweise.push(`Die Bewertungen betreffen unterschiedliche Ebenen (${EBENEN[a.kontext.ebene].label} und ${EBENEN[b.kontext.ebene].label}).`);
   }
-  if (!ea || !eb || ea.beantworteteFragen < ea.gesamtFragen || eb.beantworteteFragen < eb.gesamtFragen) {
-    hinweise.push("Mindestens eine Bewertung ist unvollständig. Prozentwerte beziehen sich nur auf beantwortete Fragen.");
+  if (a.kontext.orgName !== b.kontext.orgName || a.kontext.positionFachbereich !== b.kontext.positionFachbereich) {
+    hinweise.push("Kommune oder Fachbereich unterscheiden sich. Ein zeitlicher Vergleich ist nicht möglich.");
   }
-  return { zeilen, hinweise };
+  const vergleichbar = !hinweise.length;
+  if (Object.keys(a.antworten).length !== FRAGEN.length || Object.keys(b.antworten).length !== FRAGEN.length) {
+    hinweise.push("Nur beantwortete Fragen zählen. Veränderungen werden nur für Bereiche mit denselben beantworteten Fragen angezeigt.");
+  }
+  const zeile = (kategorie: VergleichZeile["kategorie"], label: string, pa: number | null, pb: number | null): VergleichZeile => {
+    const gleicheFragen = FRAGEN.every(f => (kategorie !== "gesamt" && f.kategorie !== kategorie)
+      || (a.antworten[f.id] === undefined) === (b.antworten[f.id] === undefined));
+    const differenz = vergleichbar && gleicheFragen && pa !== null && pb !== null ? pb - pa : null;
+    return { kategorie, label, a: pa, b: pb, differenz };
+  };
+  const themen = (Object.keys(KATEGORIEN) as Kategorie[]).map(k => {
+    const ka = ea?.kategorieScores[k];
+    const kb = eb?.kategorieScores[k];
+    return zeile(k, KATEGORIEN[k].label, ka?.beantwortet ? ka.prozent : null, kb?.beantwortet ? kb.prozent : null);
+  });
+  const gesamt = zeile("gesamt", "Gesamt", ea?.prozent ?? null, eb?.prozent ?? null);
+  const zusammenfassung: string[] = [];
+  for (const [richtung, text] of [[1, "Verbessert"], [0, "Unverändert"], [-1, "Zurückgegangen"]] as const) {
+    const labels = themen.filter(z => z.differenz !== null && Math.sign(z.differenz) === richtung).map(z => z.label);
+    if (labels.length) zusammenfassung.push(`${text}: ${labels.join(", ")}.`);
+  }
+  if (zusammenfassung.length) {
+    const fokus = themen.filter(z => z.b !== null && z.b < 100).sort((a, b) => a.b! - b.b!)[0];
+    zusammenfassung.push(fokus ? `Nächster Fokus: ${fokus.label} (aktuell ${fokus.b} %). Prüfen Sie hier den nächsten Schritt.`
+      : "Sichern Sie die erreichten Ergebnisse im Arbeitsalltag.");
+  }
+  const radar = ea && eb && gesamt.differenz !== null ? { vorher: ea, aktuell: eb } : null;
+  return { zeilen: [gesamt, ...themen], hinweise, zusammenfassung, radar };
 }

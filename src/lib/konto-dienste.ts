@@ -1,3 +1,4 @@
+import { erstelleErinnerungen } from "./erinnerungen";
 import { leseKontoEinstellungen, type KontoEinstellungen } from "./konto-config";
 import { verbindeDatenbank, type Datenbank } from "./db";
 import { erstelleAuth, type Auth } from "./auth";
@@ -21,6 +22,7 @@ export interface KontoDienste {
   auth: Auth;
   konten: KontoVerwaltung;
   bewertungen: Bewertungen;
+  erinnerungen: ReturnType<typeof erstelleErinnerungen>;
   admin: Admin;
 }
 
@@ -54,6 +56,7 @@ export function erstelleKontoDienste(options: {
     db,
     auth: erstelleAuth({ db, secret: einstellungen.secret, baseURL: einstellungen.baseURL, mail, rateLimit: options.rateLimit, jetzt, einwilligung, sitzungIpUa }),
     konten: erstelleKontoVerwaltung({ db, mail, secret: einstellungen.secret, baseURL: einstellungen.baseURL, jetzt }),
+    erinnerungen: erstelleErinnerungen({ db, mail, baseURL: einstellungen.baseURL, jetzt }),
     bewertungen: erstelleBewertungen({ db, jetzt }),
     admin: erstelleAdmin({ db, jetzt }),
   };

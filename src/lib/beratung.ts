@@ -1,3 +1,4 @@
+import { materialSchema, materialPasst, type Material, type MaterialArt } from "./umsetzung";
 import { berechneScore, EBENEN, type Ebene, type Kategorie } from "./reifegrad-model";
 import { leseKatalog, mitFixierten, nurFixierte, type Katalog, type Massnahme } from "./massnahmenkatalog";
 import type { KiAnbieter } from "./ki-auswahl";
@@ -31,13 +32,23 @@ export interface ChatAntwort {
   vollstaendig: boolean;
 }
 
+export interface MaterialAuftrag {
+  massnahme: Massnahme;
+  art: MaterialArt;
+  teamgroesse?: number;
+}
+
 export interface BeratungTransport {
+  umsetzung(kontext: BeratungKontext, messages: Nachricht[], auftrag: MaterialAuftrag, signal: AbortSignal): Promise<unknown>;
   erklaerung(kontext: BeratungKontext, kategorie: Kategorie, signal: AbortSignal): Promise<string>;
   chat(kontext: BeratungKontext, messages: Nachricht[], signal: AbortSignal, onChunk: (partial: string) => void, bewertungId?: string): Promise<ChatAntwort>;
   katalog(kontext: BeratungKontext, messages: Nachricht[], signal: AbortSignal, bisherigerKatalog: Katalog | null, bewertungId?: string): Promise<unknown>;
 }
 
 interface BeratungStand {
+  material: Material[];
+  materialAuftrag: MaterialAuftrag | null;
+  materialFehler: string | null;
   messages: Nachricht[];
   chatLaed: boolean;
   /** The reply being streamed, already safe to show (see `sichtbarerStream`). */
@@ -51,7 +62,7 @@ interface BeratungStand {
 }
 
 function leererStand(): BeratungStand {
-  return { messages: [], chatLaed: false, streamContent: null, katalog: null, katalogLoading: false, katalogError: null, katalogRevision: 0, erklaerungen: {}, erklaerungLaed: {} };
+  return { material: [], materialAuftrag: null, materialFehler: null, messages: [], chatLaed: false, streamContent: null, katalog: null, katalogLoading: false, katalogError: null, katalogRevision: 0, erklaerungen: {}, erklaerungLaed: {} };
 }
 
 // The reply protocol from beratung-protokoll.ts. This module is the only place that parses it.
@@ -174,7 +185,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
     katalogController = null;
     refreshPending = false;
     antwortenSeitKatalog = 0;
-    publish({ chatLaed: false, streamContent: null, katalogLoading: false, erklaerungLaed: {} });
+    publish({ materialAuftrag: null, materialFehler: null, chatLaed: false, streamContent: null, katalogLoading: false, erklaerungLaed: {} });
   }
 
   function gleicherKontext(value: BeratungKontext) {
@@ -213,6 +224,33 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
     } finally {
       controllers.delete(c);
       if (current === revision) publish({ erklaerungLaed: { ...stand.erklaerungLaed, [kategorie]: false } });
+    }
+  }
+
+  // Material belongs to the exact measure and role at request time. A refresh
+  // may move that version to the archive, but cannot overwrite it.
+  async function erstelleMaterial(auftrag: MaterialAuftrag) {
+    const { massnahme, art, teamgroesse } = auftrag;
+    const basis = kontext;
+    if (!enabled || !basis || stand.materialAuftrag || !stand.katalog?.massnahmen.includes(massnahme)) return;
+    const alt = stand.material.find(m => materialPasst(m, massnahme, basis));
+    if (alt?.[art]) return;
+    const current = revision;
+    const c = controller();
+    publish({ materialAuftrag: auftrag, materialFehler: null });
+    try {
+      const verlauf = stand.messages.filter(m => !m.error && !m.unvollstaendig);
+      const daten = await transport.umsetzung(basis, verlauf, auftrag, c.signal);
+      if (current !== revision) return;
+      const neu = materialSchema.parse({ ...alt, massnahme, kontext: basis, [art]: daten,
+        teamgroesse: art === "plan" ? teamgroesse : alt?.teamgroesse });
+      if (!neu[art]) throw new Error("Arbeitsmaterial fehlt");
+      publish({ material: [neu, ...stand.material.filter(m => m !== alt)] });
+    } catch {
+      if (current === revision) publish({ materialFehler: "Erstellung fehlgeschlagen. Bitte versuchen Sie es erneut." });
+    } finally {
+      controllers.delete(c);
+      if (current === revision) publish({ materialAuftrag: null });
     }
   }
 
@@ -408,12 +446,12 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       kontext = { ...value, antworten: { ...value.antworten } };
       enabled = aiEnabled && value.kiAnbieter !== null;
       // Preserve the conversation, but discard output derived from older answers.
-      stand = { ...leererStand(), messages, katalog: nurFixierte(stand.katalog) };
+      stand = { ...leererStand(), material: stand.material, messages, katalog: nurFixierte(stand.katalog) };
       publish({});
       ladeErklaerungen();
       if (gestartet) void refreshKatalog();
     },
-    restoreKontext(value: BeratungKontext, savedMessages: Nachricht[], savedKatalog: Katalog | null, aiEnabled: boolean) {
+    restoreKontext(value: BeratungKontext, savedMessages: Nachricht[], savedKatalog: Katalog | null, aiEnabled: boolean, material: Material[] = []) {
       cancel();
       fehlgeschlageneErklaerungen.clear();
       kontext = { ...value, antworten: { ...value.antworten } };
@@ -421,7 +459,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       // A restored conversation must not get a second introduction; an assessment
       // restored before advice began can still start it.
       gestartet = savedMessages.length > 0;
-      stand = { ...leererStand(), messages: savedMessages, katalog: savedKatalog };
+      stand = { ...leererStand(), material, messages: savedMessages, katalog: savedKatalog };
       // A refresh an incomplete reply asked for still waits for the next complete reply.
       const offen = fortsetzbareAntwort(savedMessages);
       refreshPending = offen >= 0 && savedMessages[offen].content.includes(KATALOG_MARKER);
@@ -451,6 +489,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       void sendMessage(`${person}Meine Kommune: ${kontext.orgName}. ${ebene} Ich möchte jetzt mit der Beratung starten.`);
     },
     sendMessage,
+    erstelleMaterial,
     fortsetzen,
     refreshKatalog,
     cancel,

@@ -26,7 +26,7 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
         konto.mitglied.profil = await dienste.konten.profil(mitglied.id);
         if (parameter.bewertung) {
           const gespeichert = await dienste.bewertungen.lade(mitglied.id, parameter.bewertung);
-          if (gespeichert?.stand) konto.bewertung = { id: gespeichert.id, revision: gespeichert.revision, stand: gespeichert.stand };
+          if (gespeichert?.stand) konto.bewertung = { id: gespeichert.id, vorherigeId: gespeichert.vorherigeId, revision: gespeichert.revision, stand: gespeichert.stand };
         }
       } catch (error) {
         // The assessment must keep working when the database is unavailable.

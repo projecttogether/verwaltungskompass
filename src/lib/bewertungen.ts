@@ -3,7 +3,7 @@ import { and, count, desc, eq, sql } from "drizzle-orm";
 import { auswahl, gleicheMassnahme, MAX_AUSWAHL, passtZumKontext, type Aenderung, type Fortschritt, type Status } from "./fortschritt";
 import type { Datenbank } from "./db";
 import { bewertung, user } from "./db/schema";
-import { leseBestehendenBewertungStand, uebersichtAusKopf, type BewertungKontext, type BewertungStand, type BewertungUebersicht } from "./bewertung";
+import { ergebnis, neuerBewertungStand, leseBestehendenBewertungStand, uebersichtAusKopf, type BewertungKontext, type BewertungStand, type BewertungUebersicht } from "./bewertung";
 
 export const MAX_BEWERTUNGEN_PRO_KONTO = 200;
 /**
@@ -16,6 +16,7 @@ export const MAX_SPEICHER_PRO_KONTO = 20 * 1024 * 1024;
 export interface GespeicherteBewertung {
   id: string;
   revision: number;
+  vorherigeId: string | null;
   erstelltAm: Date;
   aktualisiertAm: Date;
   /** Null when the stored state no longer matches the current questionnaire. */
@@ -24,8 +25,10 @@ export interface GespeicherteBewertung {
 
 export interface BewertungListenEintrag {
   id: string;
+  vorherigeId: string | null;
   erstelltAm: Date;
   aktualisiertAm: Date;
+  erinnerungAm: Date | null;
   uebersicht: BewertungUebersicht | null;
   status: Status[];
 }
@@ -34,7 +37,7 @@ export interface BewertungListenEintrag {
  * Results name refusals instead of throwing error classes: each Next.js route bundle
  * has its own copy of this module, so `instanceof` fails for services another bundle created.
  */
-export type ErstellErgebnis = { id: string; revision: number } | "zu-viele" | "voll";
+export type ErstellErgebnis = { id: string; revision: number } | "zu-viele" | "voll" | "nicht-gefunden";
 /** Result of a save: the new revision, or why it was refused. */
 export type SpeicherErgebnis = { revision: number } | "konflikt" | "nicht-gefunden" | "voll";
 
@@ -54,7 +57,7 @@ function laenge(pfad: "{nachrichten}" | "{katalog,massnahmen}") {
  * them all for a list would exhaust the server's memory.
  */
 export const uebersichtSpalten = {
-  kopf: sql<unknown>`${bewertung.stand} - 'nachrichten' - 'katalog'`.mapWith((wert: unknown): unknown => (typeof wert === "string" ? JSON.parse(wert) : wert)),
+  kopf: sql<unknown>`${bewertung.stand} - 'nachrichten' - 'katalog' - 'material'`.mapWith((wert: unknown): unknown => (typeof wert === "string" ? JSON.parse(wert) : wert)),
   nachrichten: laenge("{nachrichten}"),
   massnahmen: laenge("{katalog,massnahmen}"),
 };
@@ -80,14 +83,14 @@ export function erstelleBewertungen(options: { db: Datenbank; jetzt?: () => Date
     async liste(userId: string): Promise<BewertungListenEintrag[]> {
       const status = sql<Status[]>`jsonb_path_query_array(${bewertung.fortschritt}, '$[*].status')`
         .mapWith((wert: unknown): Status[] => typeof wert === "string" ? JSON.parse(wert) : wert as Status[]);
-      const zeilen = await db.select({ id: bewertung.id, erstelltAm: bewertung.erstelltAm, aktualisiertAm: bewertung.aktualisiertAm, status, ...uebersichtSpalten })
+      const zeilen = await db.select({ id: bewertung.id, vorherigeId: bewertung.vorherigeId, erinnerungAm: bewertung.erinnerungAm, erstelltAm: bewertung.erstelltAm, aktualisiertAm: bewertung.aktualisiertAm, status, ...uebersichtSpalten })
         .from(bewertung).where(eq(bewertung.userId, userId)).orderBy(desc(bewertung.aktualisiertAm));
-      return zeilen.map((z) => ({ id: z.id, erstelltAm: z.erstelltAm, aktualisiertAm: z.aktualisiertAm, uebersicht: leseUebersicht(z), status: z.status }));
+      return zeilen.map((z) => ({ id: z.id, vorherigeId: z.vorherigeId, erinnerungAm: z.erinnerungAm, erstelltAm: z.erstelltAm, aktualisiertAm: z.aktualisiertAm, uebersicht: leseUebersicht(z), status: z.status }));
     },
 
     async lade(userId: string, id: string): Promise<GespeicherteBewertung | null> {
       const [z] = await db.select().from(bewertung).where(eigene(userId, id)).limit(1);
-      return z ? { id: z.id, revision: z.revision, erstelltAm: z.erstelltAm, aktualisiertAm: z.aktualisiertAm, stand: lies(z.stand) } : null;
+      return z ? { id: z.id, vorherigeId: z.vorherigeId, revision: z.revision, erstelltAm: z.erstelltAm, aktualisiertAm: z.aktualisiertAm, stand: lies(z.stand) } : null;
     },
 
     async fortschritt(userId: string, id: string, kontext?: BewertungKontext) {
@@ -127,18 +130,27 @@ export function erstelleBewertungen(options: { db: Datenbank; jetzt?: () => Date
       });
     },
 
-    /** "zu-viele" or "voll" when the account has no room left. */
-    async erstelle(userId: string, stand: BewertungStand): Promise<ErstellErgebnis> {
-      const bytes = groesse(stand);
+    /** Repeats name the previous assessment. Only its context and AI choice carry over. */
+    async erstelle(userId: string, basis: BewertungStand | string): Promise<ErstellErgebnis> {
       return db.transaction(async (tx): Promise<ErstellErgebnis> => {
         // Locking the member's row serializes their saves, so parallel requests cannot overshoot either limit.
         await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("update");
         const [{ anzahl, belegt }] = await tx.select({ anzahl: count(), belegt: belegterSpeicher }).from(bewertung).where(eq(bewertung.userId, userId));
         if (anzahl >= MAX_BEWERTUNGEN_PRO_KONTO) return "zu-viele";
-        if (belegt + bytes > MAX_SPEICHER_PRO_KONTO) return "voll";
+        let stand: BewertungStand;
+        let vorherigeId: string | null = null;
+        if (typeof basis === "string") {
+          const [alt] = await tx.select({ stand: bewertung.stand }).from(bewertung).where(eigene(userId, basis)).for("update");
+          const vorher = alt && lies(alt.stand);
+          if (!vorher || !ergebnis(vorher)) return "nicht-gefunden";
+          vorherigeId = basis;
+          stand = { ...neuerBewertungStand(vorher.kontext), kiAnbieter: vorher.kiAnbieter ?? null };
+        } else stand = basis;
+        if (belegt + groesse(stand) > MAX_SPEICHER_PRO_KONTO) return "voll";
+        if (vorherigeId) await tx.update(bewertung).set({ erinnerungAm: null }).where(eigene(userId, vorherigeId));
         const id = randomUUID();
         const zeitpunkt = jetzt();
-        await tx.insert(bewertung).values({ id, userId, stand, revision: 1, erstelltAm: zeitpunkt, aktualisiertAm: zeitpunkt });
+        await tx.insert(bewertung).values({ id, userId, vorherigeId, stand, revision: 1, erstelltAm: zeitpunkt, aktualisiertAm: zeitpunkt });
         return { id, revision: 1 };
       });
     },

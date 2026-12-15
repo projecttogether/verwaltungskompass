@@ -22,7 +22,7 @@ advice. The [operator tasks](#operator-tasks) at the end are outside the code.
 
 | Data | Storage | Lifetime |
 | --- | --- | --- |
-| Municipality, department, role and level; AI choice; answers, skipped question IDs, current phase and question; conversation, with a flag on a reply that was cut off; action catalogue including pinned measures; questionnaire version; for members the saved assessment's ID and revision | `sessionStorage` key `kompass_sitzung` | Until the tab is closed (a browser may restore it when a closed tab is reopened). Signing out clears it in that tab |
+| Municipality, department, role and level; AI choice; answers, skipped question IDs, current phase and question; conversation, with a flag on a reply that was cut off; action catalogue including pinned measures, requested plans with optional team size, draft tables and their original measure and context; questionnaire version; for members the saved assessment's ID, previous assessment ID and revision | `sessionStorage` key `kompass_sitzung` | Until the tab is closed (a browser may restore it when a closed tab is reopened). Signing out clears it in that tab |
 | Category explanations, a reply while it streams, open selection details and notes | Page memory | Until reload or leaving the page |
 | Start time of a fresh check, only when accounts are enabled | Page memory | Until the first result, reload or leaving the check |
 | Session token | HttpOnly cookie `better-auth.session_token` (`__Secure-` prefix over HTTPS), only after sign-in | 30 days, renewed at most daily while the member uses member pages; deleted at sign-out |
@@ -38,7 +38,8 @@ security policy only allows images from the application itself.
 | `POST /api/nutzung` | One fixed event name, including a duration range for results | Only with accounts enabled, on a page view or action |
 | `GET /api/kommunaldaten` | Municipality name as typed or picked | While picking a municipality, only with AI enabled |
 | `POST /api/erklaerung`, `/api/chat`, `/api/katalog` | Selected provider ID in the header, context, answers, recent conversation (at most 40 messages), accepted catalogue, saved assessment ID for member chat and catalogue requests | When users open results or start advice directly, only with AI enabled |
-| `/api/auth/*`, `/api/konto*`, `/api/bewertungen*` | Email address, sign-in code, consent version, profile, assessments, selected measures, status and notes | Only with accounts, when signing in or saving |
+| `POST /api/umsetzung` | Selected provider ID and the plan or draft inputs below | Only when the participant requests material for a measure |
+| `/api/auth/*`, `/api/konto*`, `/api/bewertungen*` | Email address, sign-in code, consent version, profile, assessments, selected measures, status and notes, choice of reminder interval | Only with accounts, when signing in, saving or scheduling a reminder |
 
 The application does not store request bodies outside the database tables
 below. The start page and the first step of `/check` tell users, before the
@@ -92,6 +93,11 @@ AI paused.
 | Category explanations | Role, department, municipality, the category's answers with their wording, official base data of the municipality |
 | Chat | The [advice prompt](ai/README.md) (operator texts), municipality, role, department and level, official base and structure data, public municipal politics data, assessment evidence if available, the recent conversation. To continue a cut-off reply, its text up to the last whole word and a fixed instruction to continue it |
 | Catalogue | As chat, but the conversation without an incomplete reply or continuation request, plus the operator's source list, previous measures including pin flags but without their sources and the dated municipal evidence for the 2040 outlook |
+| Implementation plan | Measure without source links or pin state, role, department, level, optional team size, recent complete conversation and suggested timing |
+| Draft | Measure title and topic only |
+
+The browser generates Word and Excel files locally. Changes to a downloaded
+file stay outside the application.
 
 The outlook is part of the catalogue in the browser tab and in saved
 assessments. On refresh the server rebuilds its evidence from the municipal
@@ -128,7 +134,9 @@ municipality and AI is enabled.
 
 Only with accounts. MailerSend receives the recipient's email address and a
 message with the six-digit sign-in or deletion code, the product name and the
-application's URL. Retention follows MailerSend's terms. In development,
+application's URL. If a member opts in, MailerSend also receives the account
+address and a one-time reminder with the product name and a link to the member
+area. It contains no assessment data. Retention follows MailerSend's terms. In development,
 `KONTO_MAIL_KONSOLE=1` prints these emails to the server log instead.
 
 ## Server memory
@@ -162,7 +170,7 @@ codes: they are keyed by email address and expire after 10 minutes.
 | `verification` | Pending sign-in codes (hashed), keyed by `sign-in-otp-<email address>`; pending deletion codes (HMAC), keyed by account ID | Deleted when used, after five wrong attempts, or when expired at the next code check; codes expire after 10 minutes |
 | `account` | Unused: sign-in has no passwords or external providers | — |
 | `mitglied` | Profile: municipality, role, department; deletion request time | Until the account is removed |
-| `bewertung` | Saved assessments: context, AI choice, answers, skipped question IDs, phase, current question, conversation (with the cut-off flag), catalogue including pinned measures, questionnaire version, revision, times. Selected measures retain municipality, department, level, title, category, description, current status, note, edit time and version token | Until the member removes the selection, the member or an admin deletes the assessment, or the account is removed |
+| `bewertung` | Saved assessments: context, AI choice, answers, skipped question IDs, phase, current question, conversation (with the cut-off flag), catalogue including pinned measures, requested plans and drafts with their measure, context and optional team size, questionnaire version, revision, times, previous assessment ID and optional reminder date. Sending, cancellation, repeating or requesting account deletion clears the date. Selected measures retain municipality, department, level, title, category, description, current status, note, edit time and version token | Until the member removes the selection, the member or an admin deletes the assessment, or the account is removed |
 | `einwilligung` | Account ID, text version, time of first consent to that version | Until the account is removed |
 | `kommunal_cache` | Public data per municipality key; no user data | Replaced after 24 hours |
 | `nutzung` | Calendar day, fixed event name (including the result duration range), signed-in yes/no, count | No automatic expiry |

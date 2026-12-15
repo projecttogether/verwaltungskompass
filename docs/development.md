@@ -182,6 +182,15 @@ Privacy notices and legal pages, with and without AI settings:
 Live AI checks use the configured provider accounts. Use the automated deferred
 adapter tests for advice failure and stale-response scenarios.
 
+13. On desktop and a narrow screen, open a measure from the timeline. Request
+    a plan with team size, then a draft. Edit the Word and Excel downloads and
+    check the plan in the PDF. Refresh, reload, and confirm the draft downloads
+    again without another AI request.
+14. In the member area, schedule, change and cancel a reminder. Start a repeat,
+    verify empty answers, then compare results and check that started and
+    completed measures appear in their topics. Use captured mail in
+    [wiederholung.test.ts](../tests/wiederholung.test.ts) to test due delivery.
+
 ## Editing content
 
 Edit the start text of the landing page in [src/app/page.tsx](../src/app/page.tsx),

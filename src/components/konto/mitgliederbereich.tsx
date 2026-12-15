@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { FRAGEBOGEN_VERSION } from "@/lib/reifegrad-model";
 import type { BewertungUebersicht } from "@/lib/bewertung";
 import { STATUS, type Status } from "@/lib/fortschritt";
 import { Fortschrittsliste } from "./fortschritt";
@@ -16,6 +18,8 @@ import * as stil from "./stil";
 
 export interface BewertungKarte {
   id: string;
+  vorherigeId: string | null;
+  erinnerungAm: string | null;
   erstelltAm: string;
   aktualisiertAm: string;
   uebersicht: BewertungUebersicht | null;
@@ -70,7 +74,7 @@ function Bewertungsliste({ start }: { start: BewertungKarte[] }) {
     setFehler(null);
     try {
       await kontoBrowser.loescheBewertung(id);
-      setListe((l) => l.filter((b) => b.id !== id));
+      setListe((l) => l.filter((b) => b.id !== id).map(b => b.vorherigeId === id ? { ...b, vorherigeId: null } : b));
       setAuswahl((a) => a.filter((x) => x !== id));
     } catch {
       setFehler("Die Bewertung konnte nicht gelöscht werden.");
@@ -130,7 +134,9 @@ function Bewertungsliste({ start }: { start: BewertungKarte[] }) {
                       <>
                         <div style={{ fontSize: "15px", fontWeight: 700, overflowWrap: "anywhere" }}>{u.kommune}</div>
                         <div style={{ ...stil.klein, marginTop: "4px" }}>
-                          {u.ebeneLabel} · {PHASE_TEXT[u.phase]} · {u.beantworteteFragen} von {u.gesamtFragen} Fragen
+                          {u.ebeneLabel} · {PHASE_TEXT[u.phase]} · {u.fragebogenVersion === FRAGEBOGEN_VERSION
+                            ? `${u.beantworteteFragen} von ${u.gesamtFragen} Fragen`
+                            : "Andere Fragebogenfassung · Ergebnis nicht vergleichbar"}
                           {u.massnahmen > 0 && ` · ${u.massnahmen} Maßnahmen`}
                         </div>
                         <div style={{ ...stil.klein, marginTop: "2px" }}>Begonnen {formatiereDatum(b.erstelltAm)} · zuletzt geändert {formatiereDatumZeit(b.aktualisiertAm)}</div>
@@ -142,7 +148,7 @@ function Bewertungsliste({ start }: { start: BewertungKarte[] }) {
                       </>
                     )}
                   </div>
-                  {u && u.beantworteteFragen > 0 && (
+                  {u && u.prozent !== null && (
                     <div style={{ textAlign: "right", flexShrink: 0, marginLeft: "auto" }}>
                       <div style={{ fontSize: "22px", fontWeight: 800, color: stil.farben.mint, lineHeight: 1 }}>{u.prozent}%</div>
                       <div style={{ ...stil.klein, marginTop: "4px" }}>Stufe {u.stufe}</div>
@@ -177,6 +183,7 @@ function Bewertungsliste({ start }: { start: BewertungKarte[] }) {
                     </>
                   )}
                 </div>
+                {((u && u.beantworteteFragen > 0) || b.erinnerungAm) && <Wiederholung bewertung={b} />}
               </li>
             );
           })}
@@ -184,6 +191,49 @@ function Bewertungsliste({ start }: { start: BewertungKarte[] }) {
       )}
       {fehler && <p role="alert" style={stil.fehlerText}>{fehler}</p>}
     </section>
+  );
+}
+
+function Wiederholung({ bewertung: b }: { bewertung: BewertungKarte }) {
+  const router = useRouter();
+  const [termin, setTermin] = useState(b.erinnerungAm);
+  const [wartet, setWartet] = useState(false);
+  const [fehler, setFehler] = useState("");
+
+  async function ausfuehren(aktion: "start" | 3 | 6 | null) {
+    setWartet(true);
+    setFehler("");
+    try {
+      if (aktion === "start") {
+        const id = await kontoBrowser.wiederhole(b.id);
+        router.push(`/check?bewertung=${encodeURIComponent(id)}`);
+        return;
+      }
+      setTermin(await kontoBrowser.erinnere(b.id, aktion));
+    } catch (e) {
+      setFehler(e instanceof Error ? e.message : "Bitte versuchen Sie es erneut.");
+    }
+    setWartet(false);
+  }
+
+  return (
+    <div style={{ borderTop: "1px solid #48538d", marginTop: 16, paddingTop: 14, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+      {b.uebersicht && b.uebersicht.beantworteteFragen > 0 && <>
+        {b.vorherigeId && <a className="btn-text" style={stil.textLink} href={`/konto/vergleich?a=${b.vorherigeId}&b=${b.id}`}>Mit vorheriger Bewertung vergleichen</a>}
+        <button type="button" className="btn-ghost" style={stil.knopfRahmen} disabled={wartet} onClick={() => void ausfuehren("start")}>Check wiederholen</button>
+      </>}
+      <label style={{ ...stil.klein, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+        Einmalige E-Mail zur Wiederholung
+        <select style={{ ...stil.eingabe, width: "auto", maxWidth: "100%", padding: "8px" }} disabled={wartet} value={termin ? "aktiv" : "aus"}
+          onChange={e => void ausfuehren(e.target.value === "3" ? 3 : e.target.value === "6" ? 6 : null)}>
+          {termin && <option value="aktiv" disabled>Am {formatiereDatum(termin)}</option>}
+          <option value="aus">{termin ? "Erinnerung ausschalten" : "Aus"}</option>
+          <option value="3">In 3 Monaten</option>
+          <option value="6">In 6 Monaten</option>
+        </select>
+      </label>
+      {fehler && <p role="alert" style={stil.fehlerText}>{fehler}</p>}
+    </div>
   );
 }
 

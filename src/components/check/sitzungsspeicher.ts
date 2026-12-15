@@ -10,6 +10,7 @@ const ALTER_SCHLUESSEL = "kompass_state";
 export interface Sitzung {
   stand: BewertungStand;
   bewertungId: string | null;
+  vorherigeId?: string | null;
   /** Revision of the saved assessment this tab last wrote or loaded. */
   revision: number | null;
 }
@@ -38,12 +39,13 @@ export function ladeSitzung(): Sitzung | null {
   try {
     const roh = sessionStorage.getItem(SITZUNGS_SCHLUESSEL);
     if (roh) {
-      const gespeichert = JSON.parse(roh) as { stand?: unknown; bewertungId?: unknown; revision?: unknown };
+      const gespeichert = JSON.parse(roh) as { stand?: unknown; bewertungId?: unknown; vorherigeId?: unknown; revision?: unknown };
       let stand: BewertungStand;
       try { stand = leseBestehendenBewertungStand(gespeichert.stand); } catch { stand = ohneBeratung(gespeichert.stand); }
       return {
         stand,
         bewertungId: typeof gespeichert.bewertungId === "string" ? gespeichert.bewertungId : null,
+        ...(typeof gespeichert.vorherigeId === "string" && { vorherigeId: gespeichert.vorherigeId }),
         revision: Number.isInteger(gespeichert.revision) ? gespeichert.revision as number : null,
       };
     }

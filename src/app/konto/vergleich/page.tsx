@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { seitenKonto } from "@/lib/konto-seite";
 import { vergleiche } from "@/lib/bewertung";
+import { STATUS } from "@/lib/fortschritt";
+import { Radar } from "@/components/check/radar";
 import { EBENEN } from "@/lib/reifegrad-model";
 import { formatiereDatumZeit } from "@/lib/konto-browser";
 import { Seitenkopf } from "@/components/konto/seitenkopf";
@@ -23,8 +25,16 @@ export default async function VergleichSeite({ searchParams }: { searchParams: P
   if (!mitglied) redirect(`/anmelden?weiter=${encodeURIComponent(`/konto/vergleich?a=${idA ?? ""}&b=${idB ?? ""}`)}`);
   if (mitglied.loeschungBeantragtAm || !idA || !idB) redirect("/konto");
   const [a, b] = await Promise.all([dienste.bewertungen.lade(mitglied.id, idA), dienste.bewertungen.lade(mitglied.id, idB)]);
-  if (!a?.stand || !b?.stand) notFound();
+  if (!a || !b) notFound();
+  if (!a.stand || !b.stand) return (
+    <div style={stil.seite}>
+      <Seitenkopf><a href="/konto" style={stil.textLink}>← Mein Bereich</a></Seitenkopf>
+      <p style={stil.inhalt}>Eine Bewertung passt nicht mehr zum aktuellen Fragebogen. Ein Vergleich ist nicht möglich.</p>
+    </div>
+  );
   const vergleich = vergleiche(a.stand, b.stand);
+  const aktiv = (await dienste.bewertungen.fortschritt(mitglied.id, a.id, a.stand.kontext) ?? [])
+    .filter(f => f.status === "in_umsetzung" || f.status === "erledigt");
   const kopf = (x: typeof a) => ({ datum: formatiereDatumZeit(x.erstelltAm), kommune: x.stand!.kontext.orgName, ebene: EBENEN[x.stand!.kontext.ebene].label });
   const ka = kopf(a);
   const kb = kopf(b);
@@ -36,6 +46,14 @@ export default async function VergleichSeite({ searchParams }: { searchParams: P
       <div style={stil.inhalt}>
         <h1 style={stil.titel}>Vergleich</h1>
         <p style={{ ...stil.text, marginBottom: "24px" }}>Prozent der erreichbaren Punkte je Bereich. Die Veränderung zeigt die Differenz in Prozentpunkten.</p>
+        {!!vergleich.zusammenfassung.length && (
+          <section style={{ ...stil.karte, marginBottom: 20 }}>
+            <h2 style={stil.abschnittTitel}>Ihre Entwicklung</h2>
+            {vergleich.zusammenfassung.map(text => <p key={text} style={stil.text}>{text}</p>)}
+            {vergleich.radar && <Radar score={vergleich.radar.aktuell} vorher={vergleich.radar.vorher} />}
+          </section>
+        )}
+        {!!aktiv.length && <p style={{ ...stil.klein, marginBottom: 12 }}>Die Tabelle zeigt auch Ihre begonnenen und erledigten Maßnahmen aus der ersten Bewertung. Daraus lässt sich keine Ursache für Veränderungen ableiten.</p>}
         <div style={{ ...stil.karte, padding: "8px 14px", overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "460px" }}>
             <thead>
@@ -49,9 +67,14 @@ export default async function VergleichSeite({ searchParams }: { searchParams: P
             <tbody>
               {vergleich.zeilen.map((z) => (
                 <tr key={z.kategorie}>
-                  <th scope="row" style={{ ...zelle, textAlign: "left", fontWeight: z.kategorie === "gesamt" ? 700 : 400, whiteSpace: "normal" }}>{z.label}</th>
-                  <td style={zelle}>{z.a === null ? <span style={stil.klein}>nicht beantwortet</span> : `${z.a}%`}</td>
-                  <td style={zelle}>{z.b === null ? <span style={stil.klein}>nicht beantwortet</span> : `${z.b}%`}</td>
+                  <th scope="row" style={{ ...zelle, textAlign: "left", fontWeight: z.kategorie === "gesamt" ? 700 : 400, whiteSpace: "normal", overflowWrap: "anywhere", minWidth: 140 }}>
+                    {z.label}
+                    {aktiv.filter(f => f.massnahme.bereich === z.label).map(f => (
+                      <div key={f.fassung} style={{ ...stil.klein, marginTop: 6 }}>{STATUS[f.status]} · {f.massnahme.titel}</div>
+                    ))}
+                  </th>
+                  <td style={zelle}>{z.a === null ? <span style={stil.klein}>–</span> : `${z.a}%`}</td>
+                  <td style={zelle}>{z.b === null ? <span style={stil.klein}>–</span> : `${z.b}%`}</td>
                   <td style={zelle}><Differenz wert={z.differenz} /></td>
                 </tr>
               ))}

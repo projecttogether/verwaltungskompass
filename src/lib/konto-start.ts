@@ -41,6 +41,11 @@ function planeBereinigung() {
     } catch (error) {
       console.error("Kontobereinigung fehlgeschlagen:", error);
     }
+    try {
+      await getKontoDienste()?.erinnerungen.sendeFaellige();
+    } catch {
+      console.error("Erinnerungen konnten nicht abgerufen werden.");
+    }
   };
   void bereinige();
   setInterval(bereinige, BEREINIGUNG_MS).unref();

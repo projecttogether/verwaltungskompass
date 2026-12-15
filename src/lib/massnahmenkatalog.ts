@@ -196,3 +196,15 @@ export function exportiereKatalog(katalog: Katalog): string {
   }
   return lines.join("\n");
 }
+
+export const ZEITRAEUME = ["Erste 4 Wochen", "Bis Monat 3", "Bis Monat 12"] as const;
+
+/** A target for the first milestone, not a deadline or a prediction of completion. */
+export function zeitraum(m: Pick<Massnahme, "aufwand" | "verantwortung">) {
+  return ZEITRAEUME[Number(m.aufwand === "hoch") + Number(m.verantwortung === "fremd")];
+}
+
+export function zeitplan(katalog: Katalog) {
+  return ZEITRAEUME.map(zeit => ({ zeit, massnahmen: katalog.massnahmen.filter(m => zeitraum(m) === zeit) }))
+    .filter(gruppe => gruppe.massnahmen.length);
+}
