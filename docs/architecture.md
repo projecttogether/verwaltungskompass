@@ -13,6 +13,8 @@ job queue; a timer in the server process removes expired accounts.
 | --- | --- |
 | [reifegrad-model.ts](../src/lib/reifegrad-model.ts) | Questionnaire, categories, scoring, input validation, and evidence formatting |
 | [beratung.ts](../src/lib/beratung.ts) | Conversation state, explanations, follow-up parsing, continuation of incomplete replies, and catalogue request ordering |
+| [organisation.ts](../src/lib/organisation.ts), [organisationen.ts](../src/lib/organisationen.ts) | Invitations, membership, snapshot access and minimum group sizes |
+| [dokumente.ts](../src/lib/dokumente.ts), [dokument-lesen.ts](../src/components/check/dokument-lesen.ts) | Advice attachment limits, prompt boundary and browser extraction |
 | [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the advice endpoints and the end of the chat stream |
 | [massnahmenkatalog.ts](../src/lib/massnahmenkatalog.ts) | Catalogue acceptance, metadata, grouping, and Markdown export |
 | [katalog-quellen.ts](../src/lib/katalog-quellen.ts) | Catalogue source validation, matching against request data and labels shared by display and exports |
@@ -395,12 +397,32 @@ waiting at most 15 seconds, and retries failed migrations in the background.
 After the first successful migration it removes expired accounts, then every
 six hours. The assessment never waits on the database.
 
+### Organisation access
+
+An account can remain independent or belong to several organisations. Each
+creator chooses a permanent visibility mode and administers only that
+organisation. Invitations require a matching signed-in address and are consumed
+in the membership transaction. Reissuing an invitation invalidates the old link.
+
+On explicit sharing the server reads the chosen revision of an owned assessment
+and copies the level, version and answers. Named shares also copy the catalogue.
+The organisation admin sees the member email and sharing time in named mode.
+Private assessment queries remain owner-scoped. Members can withdraw shares
+or leave while keeping the original assessment. Deleting the assessment also
+removes its shares.
+
+Anonymous sharing allows one active assessment per member. The server computes
+means from current-version results, suppressing the entire report below three
+members and each topic below three respondents. It never sends other members'
+rows to the browser. The first release groups the organisation as a whole.
+
 ## State lifetime and external services
 
 | Data | Owner | Lifetime |
 | --- | --- | --- |
 | Assessment context, answers, results, conversation, catalogue | Browser `sessionStorage` (`kompass_sitzung`), written through `sitzungsspeicher.ts` | Until the tab closes or the member signs out; a reload restores it |
 | Saved assessments, profile, accounts, sessions | PostgreSQL, when accounts are enabled | Until deleted; accounts 30 days after a deletion request |
+| Attached document names and extracted text | Advice controller in page memory | Cleared on removal, reload, leaving the check or provider change |
 | Category explanations | Browser page memory | Requested again after a reload |
 | Advice instructions, reference examples, product name, footer, privacy policy, terms, home page sections | Operator content in `inhalte/` or `KOMPASS_INHALTE_DIR` | Until a file update or deployment |
 

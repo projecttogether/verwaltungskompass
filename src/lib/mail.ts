@@ -67,3 +67,13 @@ export function erinnerungsMail(an: string, baseURL: string): Mail {
     html: `<!doctype html><html lang="de"><body><p>${htmlText(text)}</p><a href="${htmlText(url)}">Mein Bereich</a></body></html>`,
   };
 }
+
+export function einladungsMail(an: string, baseURL: string, id: string, modus: "anonym" | "namentlich"): Mail {
+  const url = new URL(`/konto/einladung/${id}`, baseURL).href;
+  const betreff = `${leseBetreiber().name} · Einladung zu einer Organisation`;
+  const text = `Sie wurden zu einer Organisation eingeladen. Freigaben sind ${modus} und freiwillig. Melden Sie sich mit dieser E-Mail-Adresse an, um die Einladung zu prüfen. Der persönliche Link ist sieben Tage lang einmal gültig. Falls Sie keine Einladung erwartet haben, ignorieren Sie diese Nachricht.`;
+  return {
+    an, betreff, text: `${text}\n\n${url}`,
+    html: `<!doctype html><html lang="de"><body><p>${htmlText(text)}</p><a href="${htmlText(url)}">Einladung ansehen</a></body></html>`,
+  };
+}

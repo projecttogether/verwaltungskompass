@@ -1,0 +1,136 @@
+import { notFound } from "next/navigation";
+import { organisationsKonto } from "@/lib/konto-seite";
+import { formatiereDatumZeit } from "@/lib/konto-browser";
+import { MODI, SICHTBARKEIT, beitragsErgebnis } from "@/lib/organisation";
+import { EBENEN, TEILE, getFrageText, type Ebene, type ScoreResult } from "@/lib/reifegrad-model";
+import { gruppiereKatalog, ausblickZeilen } from "@/lib/massnahmenkatalog";
+import { Seitenkopf } from "@/components/konto/seitenkopf";
+import { OrgFormular } from "@/components/konto/organisation";
+import { KatalogQuellen } from "@/components/katalog-quellen";
+import * as stil from "@/components/konto/stil";
+
+export const metadata = { title: "Organisation" };
+
+function Ergebnisse({ score, ebene }: { score: ScoreResult | null; ebene?: Ebene }) {
+  if (!score) return <p>Andere Fragebogenfassung · Ergebnisse nicht vergleichbar.</p>;
+  return (
+    <>
+      <p>Gesamt {score.prozent} % · Stufe {score.stufe}</p>
+      {TEILE.map(({ label, kategorie, fragen }) => {
+        const k = score.kategorieScores[kategorie];
+        return (
+          <div key={kategorie} style={{ marginTop: ebene ? 14 : 4 }}>
+            <strong>{label}</strong> · {k.beantwortet ? `${k.prozent} %` : "nicht beantwortet"}
+            {ebene && k.fragen.map((f, i) => (
+              <details key={f.id} style={{ marginTop: 8 }} open={f.antwort !== undefined}>
+                <summary style={{ cursor: "pointer", color: stil.farben.mint }}>{f.titel} · {f.antwort === undefined ? "nicht beantwortet" : `${f.antwort}/${f.max}`}</summary>
+                <p style={{ marginBlock: 6 }}>{getFrageText(fragen[i], ebene).beschreibung}</p>
+                {f.option && <p><strong>Antwort</strong> · {f.option}</p>}
+              </details>
+            ))}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+export default async function OrganisationSeite({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ bewertung?: string }>;
+}) {
+  const { id } = await params;
+  const { bewertung } = await searchParams;
+  const pfad = `/konto/organisation/${encodeURIComponent(id)}`;
+  const { dienste, mitglied } = await organisationsKonto(pfad);
+  const service = dienste.organisationen;
+  if (bewertung) {
+    const teil = await service.freigabe(mitglied.id, id, bewertung);
+    if (!teil) notFound();
+    const { katalog } = teil;
+    return (
+      <div style={stil.seite}>
+        <Seitenkopf><a href={pfad} style={stil.textLink}>← Zur Organisation</a></Seitenkopf>
+        <main style={{ ...stil.inhalt, ...stil.text, margin: "0 auto", overflowWrap: "anywhere" }}>
+          <h1 style={stil.titel}>{teil.email}</h1>
+          <p>Freigegeben am {formatiereDatumZeit(teil.geteiltAm)} · {EBENEN[teil.stand.ebene].label}</p>
+          <section style={{ ...stil.karte, marginBlock: 20 }}><Ergebnisse score={beitragsErgebnis(teil.stand)} ebene={teil.stand.ebene} /></section>
+          <h2 style={stil.abschnittTitel}>Maßnahmenkatalog</h2>
+          {!katalog && <p>Kein Katalog zum Zeitpunkt der Freigabe.</p>}
+          {katalog && <p style={stil.klein}>{katalog.org_name} · {katalog.disclaimer}</p>}
+          {katalog?.ausblick && ausblickZeilen(katalog.ausblick).map((text, i) => <p key={i}>{text}</p>)}
+          {katalog && gruppiereKatalog(katalog).map(g => g.massnahmen.map((m, i) => (
+            <article key={i} style={{ ...stil.karte, marginBlock: 12 }}>
+              <h3><strong>{m.titel}</strong> · {m.bereich}</h3>
+              <p style={stil.klein}>{g.label} · Aufwand {m.aufwand}{m.fixiert && " · fixiert"}</p>
+              <p>{m.beschreibung}</p>
+              {m.verantwortung === "fremd" && <p>Entscheidung durch {m.wer} · Eigener Beitrag · {m.eigener_beitrag}</p>}
+              {m.quellen?.length ? <div style={{ background: "white", padding: 8, borderRadius: 6, marginTop: 10 }}><KatalogQuellen quellen={m.quellen} /></div> : null}
+            </article>
+          )))}
+        </main>
+      </div>
+    );
+  }
+  const ansicht = await service.ansicht(mitglied.id, id);
+  if (!ansicht) notFound();
+  const { org, eigeneFreigaben, werte, freigaben } = ansicht;
+  const bewertungen = await dienste.bewertungen.liste(mitglied.id);
+  const anonym = org.modus === "anonym";
+  const auswahl = bewertungen.filter(b => eigeneFreigaben.some(f => f.id === b.id) || (b.uebersicht?.prozent != null && (!anonym || !eigeneFreigaben.length)));
+  return (
+    <div style={stil.seite}>
+      <Seitenkopf><a href="/konto" style={stil.textLink}>← Mein Bereich</a></Seitenkopf>
+      <main style={{ ...stil.inhalt, display: "grid", gap: 18, overflowWrap: "anywhere" }}>
+        <header>
+          <h1 style={stil.titel}>{org.name}</h1>
+          <p style={stil.text}><strong>{MODI[org.modus]}</strong> · {SICHTBARKEIT[org.modus]}</p>
+        </header>
+        {org.admin && <>
+          <details style={stil.karte}>
+            <summary className="cursor-pointer" style={stil.textLink}>Mitglied per E-Mail einladen</summary>
+            <OrgFormular daten={{ aktion: "einladen", id }} text="Einladung senden" />
+          </details>
+          <section style={{ ...stil.karte, ...stil.text }}>
+            <h2 style={stil.abschnittTitel}>{anonym ? "Durchschnitt der Organisation" : "Freigegebene Bewertungen"}</h2>
+            {anonym ? werte ? werte.map(({ label, wert }) => (
+              <p key={label}>{label} · {wert === null ? "zu wenige Antworten" : `${wert} %`}</p>
+            )) : <p>Noch keine Auswertung verfügbar. Pro Bereich sind mindestens drei Beiträge erforderlich.</p>
+              : !freigaben.length ? <p>Noch keine Freigaben.</p> : freigaben.map(f => (
+                <article key={f.id} style={{ borderTop: "1px solid #48538d", marginTop: 12, paddingTop: 12 }}>
+                  <strong>{f.email}</strong> · {formatiereDatumZeit(f.geteiltAm)} · {EBENEN[f.stand.ebene].label}
+                  <Ergebnisse score={beitragsErgebnis(f.stand)} />
+                  <a style={stil.textLink} href={`${pfad}?bewertung=${f.id}`}>Antworten und Katalog ansehen →</a>
+                </article>
+              ))}
+          </section>
+        </>}
+        <section style={stil.karte}>
+          <h2 style={stil.abschnittTitel}>Meine Freigaben</h2>
+          <p style={stil.text}>Sie teilen den aktuellen Stand. Spätere Änderungen bleiben privat. {anonym && "Pro Mitglied zählt eine Bewertung. "}Sie können Ihre Freigabe jederzeit zurückziehen.</p>
+          {!auswahl.length && <p style={stil.text}>Noch keine passende Bewertung. <a style={stil.textLink} href="/check?neu=1">Check starten →</a></p>}
+          {auswahl.map(b => {
+            const geteilt = eigeneFreigaben.find(f => f.id === b.id);
+            return (
+              <div key={b.id} style={{ borderTop: "1px solid #48538d", marginTop: 14, paddingTop: 14 }}>
+                <p style={stil.text}><strong>{b.uebersicht?.kommune}</strong> · {b.uebersicht?.ebeneLabel} · {formatiereDatumZeit(b.erstelltAm)}</p>
+                {geteilt ? <>
+                  <p style={stil.klein}>Freigegeben am {formatiereDatumZeit(geteilt.geteiltAm)}</p>
+                  <OrgFormular daten={{ aktion: "zurueckziehen", id, bewertung: b.id }} text="Freigabe zurückziehen" />
+                </> : <details>
+                  <summary className="cursor-pointer" style={stil.textLink}>Freigabe prüfen · {b.uebersicht?.prozent} %</summary>
+                  <a style={stil.textLink} href={`/check?bewertung=${b.id}`} target="_blank" rel="noopener">Bewertung öffnen ↗</a>
+                  <OrgFormular daten={{ aktion: "freigeben", id, modus: org.modus, bewertung: b.id, revision: b.revision }}
+                    text={anonym ? "Anonym beitragen" : "Stand namentlich freigeben"} />
+                </details>}
+              </div>
+            );
+          })}
+        </section>
+        <details style={stil.karte}>
+          <summary className="cursor-pointer" style={stil.textLink}>Mitgliedschaft verwalten</summary>
+          <OrgFormular daten={{ aktion: org.admin ? "aufloesen" : "austreten", id }} text={org.admin ? "Organisation auflösen" : "Organisation verlassen"} />
+        </details>
+      </main>
+    </div>
+  );
+}

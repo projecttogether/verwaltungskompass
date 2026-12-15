@@ -1,3 +1,4 @@
+import type { Dokument } from "./dokumente";
 import { materialSchema, materialPasst, type Material, type MaterialArt } from "./umsetzung";
 import { berechneScore, EBENEN, type Ebene, type Kategorie } from "./reifegrad-model";
 import { leseKatalog, mitFixierten, nurFixierte, type Katalog, type Massnahme } from "./massnahmenkatalog";
@@ -41,11 +42,12 @@ export interface MaterialAuftrag {
 export interface BeratungTransport {
   umsetzung(kontext: BeratungKontext, messages: Nachricht[], auftrag: MaterialAuftrag, signal: AbortSignal): Promise<unknown>;
   erklaerung(kontext: BeratungKontext, kategorie: Kategorie, signal: AbortSignal): Promise<string>;
-  chat(kontext: BeratungKontext, messages: Nachricht[], signal: AbortSignal, onChunk: (partial: string) => void, bewertungId?: string): Promise<ChatAntwort>;
-  katalog(kontext: BeratungKontext, messages: Nachricht[], signal: AbortSignal, bisherigerKatalog: Katalog | null, bewertungId?: string): Promise<unknown>;
+  chat(kontext: BeratungKontext, messages: Nachricht[], signal: AbortSignal, onChunk: (partial: string) => void, bewertungId?: string, dokumente?: string[]): Promise<ChatAntwort>;
+  katalog(kontext: BeratungKontext, messages: Nachricht[], signal: AbortSignal, bisherigerKatalog: Katalog | null, bewertungId?: string, dokumente?: string[]): Promise<unknown>;
 }
 
 interface BeratungStand {
+  dokumente: Dokument[];
   material: Material[];
   materialAuftrag: MaterialAuftrag | null;
   materialFehler: string | null;
@@ -62,11 +64,19 @@ interface BeratungStand {
 }
 
 function leererStand(): BeratungStand {
-  return { material: [], materialAuftrag: null, materialFehler: null, messages: [], chatLaed: false, streamContent: null, katalog: null, katalogLoading: false, katalogError: null, katalogRevision: 0, erklaerungen: {}, erklaerungLaed: {} };
+  return { dokumente: [], material: [], materialAuftrag: null, materialFehler: null, messages: [], chatLaed: false, streamContent: null, katalog: null, katalogLoading: false, katalogError: null, katalogRevision: 0, erklaerungen: {}, erklaerungLaed: {} };
 }
 
 // The reply protocol from beratung-protokoll.ts. This module is the only place that parses it.
 const RUECKFRAGE = "RÜCKFRAGE:";
+const DIAGRAMME = ["[DIAGRAMM_BEREICHE]", "[DIAGRAMM_SCHULDEN]"] as const;
+
+export function teileAntwort(antwort: string) {
+  const diagramm = DIAGRAMME.find(token => antwort.includes(token));
+  const text = DIAGRAMME.reduce<string>((t, token) => t.replaceAll(token, ""), antwort);
+  return { text, diagramm };
+}
+
 const KATALOG_MARKER = "[KATALOG_AKTUALISIEREN]";
 // Every reply, also one grown by continuations, must fit the per-message limit of later requests
 // and saved assessments, with room for a kept refresh marker. A reply with less room left than
@@ -98,7 +108,7 @@ function angeschnittenesToken(text: string, token: string) {
  */
 export function sichtbarerStream(teil: string): string {
   const text = teil.replaceAll(KATALOG_MARKER, "");
-  const schnitte = [text.indexOf(RUECKFRAGE), angeschnittenesToken(text, RUECKFRAGE), angeschnittenesToken(text, KATALOG_MARKER)].filter((i) => i >= 0);
+  const schnitte = [text.indexOf(RUECKFRAGE), angeschnittenesToken(text, RUECKFRAGE), ...[KATALOG_MARKER, ...DIAGRAMME].map(t => angeschnittenesToken(text, t))].filter((i) => i >= 0);
   return schnitte.length > 0 ? text.slice(0, Math.min(...schnitte)).trimEnd() : text;
 }
 
@@ -186,6 +196,10 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
     refreshPending = false;
     antwortenSeitKatalog = 0;
     publish({ materialAuftrag: null, materialFehler: null, chatLaed: false, streamContent: null, katalogLoading: false, erklaerungLaed: {} });
+  }
+
+  function dokumentTexte() {
+    return stand.dokumente.length ? stand.dokumente.map(d => d.text) : undefined;
   }
 
   function gleicherKontext(value: BeratungKontext) {
@@ -287,7 +301,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
       for (let attempt = 0; attempt <= delays.length; attempt++) {
         if (!isCurrent() || c.signal.aborted) return;
         try {
-          katalog = leseKatalog(await transport.katalog(kontext, messages, c.signal, stand.katalog, bewertungId), "ki");
+          katalog = leseKatalog(await transport.katalog(kontext, messages, c.signal, stand.katalog, bewertungId, dokumentTexte()), "ki");
           success = true;
           break;
         } catch (e) {
@@ -349,7 +363,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
         verlauf,
         c.signal,
         (partial) => { if (current === revision) publish({ streamContent: sichtbarerStream(aufGrenze(fortgesetzt(basis, partial))) }); },
-        bewertungId,
+        bewertungId, dokumentTexte(),
       );
       if (current !== revision) return;
       if (!antwort.text.trim()) throw new Error("Leere Beratungsantwort");
@@ -397,6 +411,13 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
 
   return {
     getSnapshot: () => stand,
+    setzeDokumente(dokumente: Dokument[]) {
+      if (stand.katalogLoading) {
+        katalogController?.abort();
+        katalogRequest++;
+      }
+      publish({ dokumente, katalogLoading: false });
+    },
     setBewertungId(id: string | null) { bewertungId = id ?? undefined; },
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -433,7 +454,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
           cancel();
           kontext = { ...value, antworten: { ...value.antworten } };
           fehlgeschlageneErklaerungen.clear();
-          publish({ erklaerungen: {}, katalogError: null });
+          publish({ dokumente: [], erklaerungen: {}, katalogError: null });
         } else if (enabled && !aiEnabled) cancel();
         enabled = aiEnabled && value.kiAnbieter !== null;
         ladeErklaerungen();
@@ -441,12 +462,13 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
         return;
       }
       const messages = stand.messages;
+      const dokumente = kontext?.kiAnbieter === value.kiAnbieter ? stand.dokumente : [];
       cancel();
       fehlgeschlageneErklaerungen.clear();
       kontext = { ...value, antworten: { ...value.antworten } };
       enabled = aiEnabled && value.kiAnbieter !== null;
       // Preserve the conversation, but discard output derived from older answers.
-      stand = { ...leererStand(), material: stand.material, messages, katalog: nurFixierte(stand.katalog) };
+      stand = { ...leererStand(), material: stand.material, messages, dokumente, katalog: nurFixierte(stand.katalog) };
       publish({});
       ladeErklaerungen();
       if (gestartet) void refreshKatalog();

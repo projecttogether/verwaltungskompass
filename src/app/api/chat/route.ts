@@ -1,3 +1,4 @@
+import { DOKUMENT_HINWEIS, dokumentKontext } from "@/lib/dokumente";
 import { NextRequest, NextResponse } from "next/server";
 import { chatAnfrage } from "@/lib/beratung-anfrage";
 import { massnahmenstand, FORTSCHRITT_HINWEIS } from "@/lib/fortschritt-beratung";
@@ -11,7 +12,7 @@ export async function POST(req: NextRequest) {
   return beantworteKiAnfrage(req, {
     route: "chat",
     schema: chatAnfrage,
-    async vorbereiten({ bewertungId, orgName, orgTyp, assessment, messages, funktion, positionFachbereich }) {
+    async vorbereiten({ dokumente, bewertungId, orgName, orgTyp, assessment, messages, funktion, positionFachbereich }) {
       let assessmentContext: string;
       try {
         assessmentContext = formatiereReifegrad(leseReifegrad(assessment.antworten, assessment.ebene));
@@ -39,9 +40,14 @@ export async function POST(req: NextRequest) {
         const letzte = messages[messages.length - 1];
         letzte.content = stand + letzte.content;
       }
+      if (dokumente?.length) {
+        anweisungen += `\n\n${DOKUMENT_HINWEIS}`;
+        const letzte = messages[messages.length - 1];
+        letzte.content = dokumentKontext(dokumente) + letzte.content;
+      }
       anweisungen += `\n\n${CHAT_PRUEFUNG}`;
 
-      return { mitBeratungsPrompt: true, anweisungen, nachrichten: messages, maxTokens: 12_000, verlaufCachen: true, websuche: "chat" };
+      return { mitBeratungsPrompt: true, anweisungen, nachrichten: messages, maxTokens: 12_000, verlaufCachen: !dokumente?.length, websuche: dokumente?.length ? undefined : "chat" };
     },
   });
 }

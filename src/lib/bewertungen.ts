@@ -24,6 +24,7 @@ export interface GespeicherteBewertung {
 }
 
 export interface BewertungListenEintrag {
+  revision: number;
   id: string;
   vorherigeId: string | null;
   erstelltAm: Date;
@@ -83,9 +84,9 @@ export function erstelleBewertungen(options: { db: Datenbank; jetzt?: () => Date
     async liste(userId: string): Promise<BewertungListenEintrag[]> {
       const status = sql<Status[]>`jsonb_path_query_array(${bewertung.fortschritt}, '$[*].status')`
         .mapWith((wert: unknown): Status[] => typeof wert === "string" ? JSON.parse(wert) : wert as Status[]);
-      const zeilen = await db.select({ id: bewertung.id, vorherigeId: bewertung.vorherigeId, erinnerungAm: bewertung.erinnerungAm, erstelltAm: bewertung.erstelltAm, aktualisiertAm: bewertung.aktualisiertAm, status, ...uebersichtSpalten })
+      const zeilen = await db.select({ id: bewertung.id, revision: bewertung.revision, vorherigeId: bewertung.vorherigeId, erinnerungAm: bewertung.erinnerungAm, erstelltAm: bewertung.erstelltAm, aktualisiertAm: bewertung.aktualisiertAm, status, ...uebersichtSpalten })
         .from(bewertung).where(eq(bewertung.userId, userId)).orderBy(desc(bewertung.aktualisiertAm));
-      return zeilen.map((z) => ({ id: z.id, vorherigeId: z.vorherigeId, erinnerungAm: z.erinnerungAm, erstelltAm: z.erstelltAm, aktualisiertAm: z.aktualisiertAm, uebersicht: leseUebersicht(z), status: z.status }));
+      return zeilen.map((z) => ({ id: z.id, revision: z.revision, vorherigeId: z.vorherigeId, erinnerungAm: z.erinnerungAm, erstelltAm: z.erstelltAm, aktualisiertAm: z.aktualisiertAm, uebersicht: leseUebersicht(z), status: z.status }));
     },
 
     async lade(userId: string, id: string): Promise<GespeicherteBewertung | null> {

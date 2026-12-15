@@ -141,7 +141,7 @@ test("provider selection shows the route, storage location, search capability an
     optionen: [...optionen], serverort: "Beispielstadt", anbieter, bestaetigen: false, konten: true, onWechsel() {},
   }));
   assert.match(html("mistral"), /Server in Beispielstadt → Mistral AI .*EU.*Ohne Websuche/);
-  assert.match(html("anthropic"), /Server in Beispielstadt → Anthropic .*USA.*Mit Websuche/);
+  assert.match(html("anthropic"), /Server in Beispielstadt → Anthropic .*USA.*Mit Websuche, außer bei angehängten Dokumenten/);
   assert.match(html(null), /Ohne KI.*keine Daten an KI-Anbieter/);
 });
 

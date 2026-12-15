@@ -14,7 +14,7 @@ interface Props {
 }
 
 function hinweis(option: KiOption) {
-  if (option.id === "anthropic") return "Mit Websuche. Verarbeitung weltweit möglich.";
+  if (option.id === "anthropic") return "Mit Websuche, außer bei angehängten Dokumenten. Verarbeitung weltweit möglich.";
   if (option.id === "mistral") return "Ohne Websuche. Dienstleister können Daten auch außerhalb der Speicherregion verarbeiten.";
   return "Ohne Websuche.";
 }
@@ -59,7 +59,7 @@ export function KiAuswahl({ optionen, anbieter, serverort, bestaetigen, konten, 
           <p style={{ margin: "12px 0 20px" }}>
             Nach dem Wechsel kann {ziel.name} Ihre Angaben zur Verwaltung, Ihre Antworten, den bisherigen Gesprächsverlauf und bisherige Maßnahmen mit ihren Fixierungen erhalten.
             {konten && " Dazu gehören Titel und Status ausgewählter Maßnahmen. Notizen bleiben im Konto."}
-            {" "}Der Wechsel löscht keine bereits übermittelten Daten.
+            {" "}Anhänge werden entfernt. Frühere Antworten und Kataloge können Auszüge enthalten. Der Wechsel löscht keine bereits übermittelten Daten.
           </p>
         </>}
         <form method="dialog" style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: "12px" }}>

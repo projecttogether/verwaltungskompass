@@ -43,6 +43,13 @@
       "when": 1797352157174,
       "tag": "0005_wiederholung",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797357126716,
+      "tag": "0006_organisationen",
+      "breakpoints": true
     }
   ]
 }

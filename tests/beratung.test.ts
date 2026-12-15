@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createBeratung, einleitung, fortsetzbareAntwort, sichtbarerText, type BeratungTransport, type BeratungKontext, type ChatAntwort, type Nachricht } from "../src/lib/beratung";
+import { createBeratung, teileAntwort, sichtbarerStream, einleitung, fortsetzbareAntwort, sichtbarerText, type BeratungTransport, type BeratungKontext, type ChatAntwort, type Nachricht } from "../src/lib/beratung";
 import { materialPasst } from "../src/lib/umsetzung";
 import { deferred, katalog, kontext, settle, plan, vorlage } from "./fixtures";
 import { MAX_KI_NACHRICHT_ZEICHEN, waehleKiVerlauf } from "../src/lib/ki-verlauf";
@@ -849,4 +849,36 @@ test("bad or stale implementation responses cannot replace saved work", async ()
   await anfrage;
   assert.deepEqual(b.getSnapshot().material, []);
   assert.equal(b.getSnapshot().materialAuftrag, null);
+});
+
+test("document text stays out of history, cancels stale catalogues and clears on a provider change", async () => {
+  const alt = deferred<unknown>();
+  const aufrufe: (string[] | undefined)[] = [];
+  const b = setup({
+    chat: async (...args) => { aufrufe.push(args[5]); return fertig("Antwort"); },
+    katalog: async (...args) => { aufrufe.push(args[5]); return alt.promise; },
+  });
+  const doc = { name: "privat.txt", text: "Interne Notiz" };
+  b.setzeDokumente([doc]);
+  await b.sendMessage("Frage");
+  const refresh = b.refreshKatalog();
+  assert.deepEqual(aufrufe, [[doc.text], [doc.text]]);
+  assert.doesNotMatch(JSON.stringify(b.getSnapshot().messages), /privat|Interne Notiz/);
+  b.setzeDokumente([]);
+  alt.resolve(katalog());
+  await refresh;
+  assert.equal(b.getSnapshot().katalog, null);
+  b.setzeDokumente([doc]);
+  b.aktualisiereKontext({ ...kontext, kiAnbieter: "openai" }, true);
+  assert.deepEqual(b.getSnapshot().dokumente, []);
+  await b.sendMessage("Noch eine Frage");
+  assert.equal(aufrufe.at(-1), undefined);
+});
+
+test("chart markers are hidden in partial replies and only select a known comparison", () => {
+  assert.equal(sichtbarerStream("Antwort [DIAGRAMM_SCHUL"), "Antwort");
+  const { text, diagramm } = teileAntwort("Vergleich [DIAGRAMM_BEREICHE][DIAGRAMM_SCHULDEN]");
+  assert.equal(text, "Vergleich ");
+  assert.equal(diagramm, "[DIAGRAMM_BEREICHE]");
+  assert.equal(teileAntwort("Vergleich [DIAGRAMM_BEREICHE: 95]").diagramm, undefined);
 });

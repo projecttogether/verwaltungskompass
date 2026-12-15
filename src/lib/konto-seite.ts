@@ -27,3 +27,11 @@ export async function adminSeite(weiter: string) {
   if (!mitglied.admin || mitglied.loeschungBeantragtAm) notFound();
   return { dienste, mitglied };
 }
+
+export async function organisationsKonto(weiter: string) {
+  const { dienste, mitglied } = await seitenKonto();
+  if (!dienste) notFound();
+  if (!mitglied) redirect(`/anmelden?weiter=${encodeURIComponent(weiter)}`);
+  if (mitglied.loeschungBeantragtAm) redirect("/konto");
+  return { dienste, mitglied };
+}

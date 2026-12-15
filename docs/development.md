@@ -191,6 +191,16 @@ adapter tests for advice failure and stale-response scenarios.
     completed measures appear in their topics. Use captured mail in
     [wiederholung.test.ts](../tests/wiederholung.test.ts) to test due delivery.
 
+15. Use a loopback provider on desktop and a phone viewport. Request a
+    Markdown table and each supported comparison. Check scrolling, labels
+    and omitted values for missing data. Attach PDF, DOCX and text samples,
+    try an unreadable file and inspect chat and catalogue requests. Check
+    tab and member saves, removal, provider changes and reload.
+16. Create both organisation modes, invite a second account using captured
+    mail and join. Share a result, edit the original, verify the admin view
+    and withdraw. In anonymous mode check two and three members, then leave
+    and check that the aggregate disappears.
+
 ## Editing content
 
 Edit the start text of the landing page in [src/app/page.tsx](../src/app/page.tsx),

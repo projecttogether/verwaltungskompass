@@ -1,3 +1,4 @@
+import { dokumentTexte } from "./dokumente";
 import { massnahmeSchema, teamSchema } from "./umsetzung";
 import { z } from "zod";
 import { AnfrageFehler, leseBegrenztesJson } from "./anfrage";
@@ -18,8 +19,8 @@ export const umsetzungsAnfrage = z.discriminatedUnion("art", [
   z.object({ art: z.literal("vorlage"), thema: z.string().trim().min(1).max(500), bereich: z.enum(Object.values(KATEGORIEN).map(k => k.label)) }),
 ]);
 
-export const chatAnfrage = z.object({ ...kontext, bewertungId: z.uuid().optional(), assessment, messages: verlauf.refine((messages) => messages.length > 0 && messages.at(-1)?.role === "user") });
-export const katalogAnfrage = z.object({ ...kontext, bewertungId: z.uuid().optional(), assessment, chatHistory: verlauf.default([]), nurAktualisieren: z.boolean().default(false), bisherigerKatalog: z.unknown().optional() });
+export const chatAnfrage = z.object({ ...kontext, dokumente: dokumentTexte.optional(), bewertungId: z.uuid().optional(), assessment, messages: verlauf.refine((messages) => messages.length > 0 && messages.at(-1)?.role === "user") });
+export const katalogAnfrage = z.object({ ...kontext, dokumente: dokumentTexte.optional(), bewertungId: z.uuid().optional(), assessment, chatHistory: verlauf.default([]), nurAktualisieren: z.boolean().default(false), bisherigerKatalog: z.unknown().optional() });
 export const erklaerungAnfrage = z.object({ ...kontext, antworten, ebene: ebene.default("gesamtverwaltung"), kategorie: z.enum(Object.keys(KATEGORIEN) as [keyof typeof KATEGORIEN, ...Array<keyof typeof KATEGORIEN>]) });
 
 export async function leseKiAnfrage<T extends z.ZodType>(req: Request, schema: T): Promise<z.output<T> | Response> {

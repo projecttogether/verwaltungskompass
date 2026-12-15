@@ -23,6 +23,7 @@ advice. The [operator tasks](#operator-tasks) at the end are outside the code.
 | Data | Storage | Lifetime |
 | --- | --- | --- |
 | Municipality, department, role and level; AI choice; answers, skipped question IDs, current phase and question; conversation, with a flag on a reply that was cut off; action catalogue including pinned measures, requested plans with optional team size, draft tables and their original measure and context; questionnaire version; for members the saved assessment's ID, previous assessment ID and revision | `sessionStorage` key `kompass_sitzung` | Until the tab is closed (a browser may restore it when a closed tab is reopened). Signing out clears it in that tab |
+| Attached file names and extracted text | Page memory only for this check | Cleared on removal, reload, leaving the check or switching providers, including switching AI off |
 | Category explanations, a reply while it streams, open selection details and notes | Page memory | Until reload or leaving the page |
 | Start time of a fresh check, only when accounts are enabled | Page memory | Until the first result, reload or leaving the check |
 | Session token | HttpOnly cookie `better-auth.session_token` (`__Secure-` prefix over HTTPS), only after sign-in | 30 days, renewed at most daily while the member uses member pages; deleted at sign-out |
@@ -36,9 +37,10 @@ security policy only allows images from the application itself.
 | Request | Data sent to the server | When |
 | --- | --- | --- |
 | `POST /api/nutzung` | One fixed event name, including a duration range for results | Only with accounts enabled, on a page view or action |
-| `GET /api/kommunaldaten` | Municipality name as typed or picked | While picking a municipality, only with AI enabled |
-| `POST /api/erklaerung`, `/api/chat`, `/api/katalog` | Selected provider ID in the header, context, answers, recent conversation (at most 40 messages), accepted catalogue, saved assessment ID for member chat and catalogue requests | When users open results or start advice directly, only with AI enabled |
+| `GET /api/kommunaldaten` | Municipality name as typed or picked | During municipality selection with AI enabled or when displaying a debt comparison in a reply |
+| `POST /api/erklaerung`, `/api/chat`, `/api/katalog` | Selected provider ID in the header, context, answers, recent conversation (at most 40 messages), accepted catalogue, optional extracted document text for chat and catalogue only, saved assessment ID for member chat and catalogue requests | When users open results or start advice directly, only with AI enabled |
 | `POST /api/umsetzung` | Selected provider ID and the plan or draft inputs below | Only when the participant requests material for a measure |
+| `POST /api/organisationen` | Action, organisation name and mode, invited email, invitation or organisation ID, assessment ID and revision as applicable | Only when a member acts on an organisation or a share |
 | `/api/auth/*`, `/api/konto*`, `/api/bewertungen*` | Email address, sign-in code, consent version, profile, assessments, selected measures, status and notes, choice of reminder interval | Only with accounts, when signing in, saving or scheduling a reminder |
 
 The application does not store request bodies outside the database tables
@@ -83,8 +85,7 @@ provider processes requests. Verify them against your contract and account.
 
 The user can change providers or select “Ohne KI”. Switching to another provider
 can share previous messages and measures after confirmation. Switching off
-stops new AI requests and cancels pending work. It leaves local and saved data
-intact and cannot recall data already sent. No automatic provider failover
+stops new AI requests and cancels pending work. It clears attachments, keeps the conversation and saved data and cannot recall data already sent. No automatic provider failover
 occurs. A restored assessment without an available saved choice starts with
 AI paused.
 
@@ -95,6 +96,17 @@ AI paused.
 | Catalogue | As chat, but the conversation without an incomplete reply or continuation request, plus the operator's source list, previous measures including pin flags but without their sources and the dated municipal evidence for the 2040 outlook |
 | Implementation plan | Measure without source links or pin state, role, department, level, optional team size, recent complete conversation and suggested timing |
 | Draft | Measure title and topic only |
+
+Guests and members can attach PDF, DOCX and UTF-8 text files in the chat.
+Before selection the app names the provider and asks users to exclude personal
+data. The browser extracts text locally. The app forwards only numbered text
+through its server to that provider on subsequent chat and catalogue requests,
+including automatic refreshes. The app keeps no file or extracted text in
+browser storage, saved assessments or logs. Requests with attachments omit web
+search and explicit conversation caching. The provider's retention terms still
+apply. Removing a document cannot recall prior requests. Replies and catalogues
+can quote the text and may later be saved, exported, included in another
+request or, for a named catalogue, shared with an organisation admin.
 
 The browser generates Word and Excel files locally. Changes to a downloaded
 file stay outside the application.
@@ -109,7 +121,7 @@ department and level. The provider receives no progress notes, edit times,
 entry tokens or account and assessment IDs. Notes are also excluded from
 tab storage, admin views and PDF exports.
 
-With Anthropic, chat and catalogue generation can run Anthropic's web search.
+Without attachments, Anthropic chat and catalogue generation can run Anthropic's web search.
 The model derives queries from the request and may include the municipality.
 The catalogue instructions limit searches to public topics and places.
 The app stores selected source titles, types, dates and URLs with the catalogue
@@ -136,7 +148,8 @@ Only with accounts. MailerSend receives the recipient's email address and a
 message with the six-digit sign-in or deletion code, the product name and the
 application's URL. If a member opts in, MailerSend also receives the account
 address and a one-time reminder with the product name and a link to the member
-area. It contains no assessment data. Retention follows MailerSend's terms. In development,
+area. It contains no assessment data. For organisation invitations MailerSend
+receives the invited address, visibility mode and one-time link. Retention follows MailerSend's terms. In development,
 `KONTO_MAIL_KONSOLE=1` prints these emails to the server log instead.
 
 ## Server memory
@@ -148,6 +161,7 @@ window ends ([limiter.ts](../src/lib/limiter.ts)); Better Auth prunes its own.
 | --- | --- | --- |
 | Client IP address (IPv6 per /64) or account ID, with a request count | AI request limits | 15 minutes |
 | Email address (lower case), with a count | Sign-in codes per address | 10 minutes and 24 hours |
+| Account ID, with a count | Organisation invitation limit | 1 hour |
 | Account ID, with a count | Saves and deletion codes per account | 15 and 10 minutes |
 | One shared count per server process | Usage reporting limit | 1 minute |
 | Client IP address and request path, with a count | Better Auth request limits | 1 to 10 minutes |
@@ -160,8 +174,9 @@ identity instead of addresses.
 ## Database
 
 Only with accounts, in PostgreSQL ([schema.ts](../src/lib/db/schema.ts)).
-Deleting an account deletes all its rows in every table, except pending sign-in
-codes: they are keyed by email address and expire after 10 minutes.
+Account deletion removes user-linked rows. Pending invitations use the
+recipient email address and expire after seven days. Sign-in codes also use
+the email address and expire after ten minutes.
 
 | Table | Contents | Lifetime |
 | --- | --- | --- |
@@ -172,8 +187,20 @@ codes: they are keyed by email address and expire after 10 minutes.
 | `mitglied` | Profile: municipality, role, department; deletion request time | Until the account is removed |
 | `bewertung` | Saved assessments: context, AI choice, answers, skipped question IDs, phase, current question, conversation (with the cut-off flag), catalogue including pinned measures, requested plans and drafts with their measure, context and optional team size, questionnaire version, revision, times, previous assessment ID and optional reminder date. Sending, cancellation, repeating or requesting account deletion clears the date. Selected measures retain municipality, department, level, title, category, description, current status, note, edit time and version token | Until the member removes the selection, the member or an admin deletes the assessment, or the account is removed |
 | `einwilligung` | Account ID, text version, time of first consent to that version | Until the account is removed |
+| `organisation`, `zugehoerigkeit` | Name, fixed visibility, creator as admin, member IDs | Membership ends on leaving or account removal. Dissolving the organisation or removing its admin account deletes the organisation and related records |
+| `einladung` | Recipient email, organisation ID, random link ID and expiry | Consumed at acceptance, replaced on resend, expires after seven days and purged on the next six-hour cleanup |
+| `freigabe` | Organisation, member and assessment IDs, sharing time, questionnaire version, level, answers, and in named mode the catalogue | Removed on withdrawal, leaving, deleting the assessment, requesting account deletion or dissolving the organisation |
 | `kommunal_cache` | Public data per municipality key; no user data | Replaced after 24 hours |
 | `nutzung` | Calendar day, fixed event name (including the result duration range), signed-in yes/no, count | No automatic expiry |
+
+Organisation membership alone shares nothing. In named mode the organisation
+admin sees the sharing member's email, time, answers, recomputed scores and
+catalogue snapshot. Later changes, chat, source documents, implementation
+materials, tracking status and notes stay private. In anonymous mode the admin
+receives only organisation-wide means with at least three distinct contributors
+per displayed value. This is anonymity in the organisation view. The database
+retains a member link so the application can enforce one contribution per
+member and honour withdrawal. These roles confer no platform admin access.
 
 A member deletes their account with an emailed code. All sessions end at once,
 and the account with everything above is removed 30 days later, unless the
@@ -217,7 +244,7 @@ depends on the container runtime or log collector.
 | --- | --- |
 | Start | Content folder and product name, missing content files, AI provider and model, missing account settings, consent text version, removed accounts and cleaned sessions |
 | `KI-Nutzung` per provider call | Route, provider, model, token counts, stop reason, duration. No prompts, answers, names or addresses |
-| Errors | Provider, database and mail errors with their messages; an invalid AI reply may appear partly in a parse error; municipal politics fetch failures name the municipality key |
+| Errors | Provider, database and mail errors with their messages; AI requests with attachments use generic provider and parsing errors, otherwise an invalid AI reply may appear partly in a parse error; municipal politics fetch failures name the municipality key |
 
 Next.js does not log requests in production.
 

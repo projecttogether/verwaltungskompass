@@ -15,8 +15,8 @@ import {
   type Ebene,
   type Kategorie,
 } from "@/lib/reifegrad-model";
-import ReactMarkdown from "react-markdown";
-import { einleitung, fortsetzbareAntwort, sichtbarerText } from "@/lib/beratung";
+import { BeratungText } from "./beratung-text";
+import { einleitung, fortsetzbareAntwort, sichtbarerStream, sichtbarerText } from "@/lib/beratung";
 import { kiBeimStart, type KiAnbieter, type KiOption } from "@/lib/ki-auswahl";
 import { Radar } from "./radar";
 import radarStil from "./radar.module.css";
@@ -24,6 +24,7 @@ import { Fortschritt } from "./fortschritt";
 import fortschrittStil from "./fortschritt.module.css";
 import { KiAuswahl } from "./ki-auswahl";
 import { useBeratung } from "./use-beratung";
+import { Dokumente } from "./dokumente";
 import { KatalogSidebar } from "./katalog-sidebar";
 import { exportiereErgebnis, exportiereVollbericht } from "./pdf-export";
 import { KommuneInput, kurzName } from "./kommune-input";
@@ -37,12 +38,14 @@ import { ergebnisEreignis } from "@/lib/nutzung";
 import { DatenschutzHinweis, type DatenschutzAngaben } from "@/components/datenschutz-hinweis";
 import { LogoLink, useProduktname } from "@/components/marke";
 import { bisherUebersprungen, ergebnis, type BewertungStand, type BewertungPhase as Phase } from "@/lib/bewertung";
+import { MODI, type Organisation } from "@/lib/organisation";
 import { kontoBrowser } from "@/lib/konto-browser";
 import type { Profil } from "@/lib/konten";
 
 /** Account state from the server page. All of it is empty when accounts are disabled. */
 export interface KontoStart {
   aktiv: boolean;
+  organisationen: Organisation[];
   /** Signed-in member. `profil` is null for accounts pending deletion or when it could not be loaded. */
   mitglied: { vorgemerkt: boolean; profil: Profil | null } | null;
   /** Saved assessment opened with ?bewertung=<id>. */
@@ -124,7 +127,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   const [gesamtOffen, setGesamtOffen] = useState(false);
   const melde = konto.aktiv ? meldeNutzung : undefined;
   const startId = darfSpeichern ? start.sitzung?.bewertungId ?? undefined : undefined;
-  const { beratung, material, materialAuftrag, materialFehler, messages, chatLaed, streamContent, katalog, katalogLoading, katalogError, katalogUpdated, katalogRevision, erklaerungen, erklaerungLaed } = useBeratung(initial, startAnbieter, { melde, bewertungId: startId });
+  const { beratung, dokumente, material, materialAuftrag, materialFehler, messages, chatLaed, streamContent, katalog, katalogLoading, katalogError, katalogUpdated, katalogRevision, erklaerungen, erklaerungLaed } = useBeratung(initial, startAnbieter, { melde, bewertungId: startId });
 
   // Only a fresh check has a known start. Reloads and saved assessments resume without a timer.
   const beginn = useRef<number | null>(null);
@@ -145,7 +148,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
     let timer: ReturnType<typeof setTimeout>;
     const advance = () => {
       streamLaenge.current.laenge = Math.min(streamLaenge.current.laenge + 6, target.length);
-      setStreamAnzeige({ nachrichten: messages.length, text: target.slice(0, streamLaenge.current.laenge) });
+      setStreamAnzeige({ nachrichten: messages.length, text: sichtbarerStream(target.slice(0, streamLaenge.current.laenge)) });
       if (streamLaenge.current.laenge < target.length) timer = setTimeout(advance, 16);
     };
     timer = setTimeout(advance, 0);
@@ -303,6 +306,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   const scoreResult = phase === "ergebnis" && stand ? ergebnis(stand) : null;
 
   function wechsleAnbieter(neu: KiAnbieter | null) {
+    if (dokumente.length) beratung.setzeDokumente([]);
     setKiAnbieter(neu);
     if (phase === "ergebnis" || phase === "chat") {
       beratung.aktualisiereKontext({ orgName: kommune, orgTyp, funktion, positionFachbereich, ebene, antworten, kiAnbieter: neu }, neu !== null);
@@ -310,6 +314,11 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
     }
   }
 
+  const sichtbarkeit = konto.organisationen.length > 0 && (
+    <p style={{ fontSize: 13, color: "#d1d7f0", marginBottom: 14, overflowWrap: "anywhere" }}>
+      Diese Bewertung bleibt bis zu Ihrer Freigabe privat. {konto.organisationen.map(o => `${o.name} (${MODI[o.modus]})`).join(" · ")}
+    </p>
+  );
   const auswahl = (
     <KiAuswahl optionen={optionen} anbieter={kiAnbieter} serverort={serverort} konten={konto.aktiv}
       kompakt={phase === "chat"} onWechsel={wechsleAnbieter}
@@ -457,6 +466,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
                   : "Hinweis: Die folgenden Fragen zur Bestimmung des Modernisierungsgrades sind bewusst allgemein gehalten, um möglichst viele Verwaltungsbereiche abzudecken. Manche Fragen zielen auf Themen ab, die Sie in Ihrer aktuellen Position möglicherweise nicht direkt beeinflussen können."}
               </p>
             </div>
+            {sichtbarkeit}
             {auswahl}
             {/* Both paths show the notice before any provider request. */}
             <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
@@ -542,6 +552,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
             <p style={{ fontSize: "14px", color: "#ffffff", lineHeight: 1.65, marginBottom: "12px" }}>
               {frageTexte.beschreibung}
             </p>
+            {aktuelleFrageIndex === 0 && sichtbarkeit}
             {(istLetzte || beratungBegonnen) && auswahl}
             {(istLetzte || beratungBegonnen) && aiEnabled && (
               <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
@@ -915,7 +926,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
                       const bubble = (children: React.ReactNode) => (
                         <div style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
                           <HexAvatar />
-                          <div style={{ maxWidth: "85%", padding: "10px 14px", background: "rgba(160,135,255,0.12)", border: "1px solid rgba(160,135,255,0.5)", borderRadius: "4px 12px 12px 12px", color: "#ffffff", fontSize: "12px", lineHeight: 1.6 }}>
+                          <div style={{ minWidth: 0, maxWidth: "85%", padding: "10px 14px", background: "rgba(160,135,255,0.12)", border: "1px solid rgba(160,135,255,0.5)", borderRadius: "4px 12px 12px 12px", color: "#ffffff", fontSize: "12px", lineHeight: 1.6 }}>
                             {children}
                           </div>
                         </div>
@@ -923,7 +934,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
                       const fadeIn = { animation: "msgFadeIn 0.2s ease both" };
                       return (
                         <React.Fragment key={i}>
-                          {intro && <div style={fadeIn}>{bubble(<div className="prose prose-sm" style={{ maxWidth: "none", fontSize: "12px", lineHeight: 1.6 }}><ReactMarkdown>{intro}</ReactMarkdown></div>)}</div>}
+                          {intro && <div style={fadeIn}>{bubble(<div className="prose prose-sm" style={{ maxWidth: "none", fontSize: "12px", lineHeight: 1.6 }}><BeratungText stand={stand}>{intro}</BeratungText></div>)}</div>}
                           <div style={{ ...fadeIn, animationDelay: intro ? "0.1s" : "0s" }}>{bubble(
                             <>
                               <p style={{ fontWeight: 600, margin: "0 0 10px" }}>{frage.trim()}</p>
@@ -950,11 +961,11 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
                   return (
                   <div key={i} style={{ display: "flex", flexDirection: m.role === "user" ? "row-reverse" : "row", gap: "10px", alignItems: "flex-start" }}>
                     {m.role === "assistant" && <HexAvatar />}
-                    <div style={{ maxWidth: "85%", padding: "10px 14px", borderRadius: m.role === "user" ? "12px 12px 4px 12px" : "4px 12px 12px 12px", background: m.role === "user" ? "rgba(255,255,255,0.15)" : "rgba(160,135,255,0.12)", color: "#ffffff", fontSize: "12px", lineHeight: 1.6, border: m.role === "user" ? "1px solid rgba(255,255,255,0.4)" : "1px solid rgba(160,135,255,0.5)" }}>
+                    <div style={{ minWidth: 0, maxWidth: "85%", padding: "10px 14px", borderRadius: m.role === "user" ? "12px 12px 4px 12px" : "4px 12px 12px 12px", background: m.role === "user" ? "rgba(255,255,255,0.15)" : "rgba(160,135,255,0.12)", color: "#ffffff", fontSize: "12px", lineHeight: 1.6, border: m.role === "user" ? "1px solid rgba(255,255,255,0.4)" : "1px solid rgba(160,135,255,0.5)" }}>
                       {m.role === "assistant" ? (
                         <>
                           <div className="prose prose-sm" style={{ maxWidth: "none", fontSize: "12px", lineHeight: 1.6 }}>
-                            <ReactMarkdown>{wirdFortgesetzt ? streamContent ?? sichtbarerText(m) : sichtbarerText(m)}</ReactMarkdown>
+                            <BeratungText stand={stand}>{wirdFortgesetzt ? streamContent ?? sichtbarerText(m) : sichtbarerText(m)}</BeratungText>
                           </div>
                           {m.unvollstaendig && (
                             <div role="status" style={{ marginTop: "8px", paddingTop: "8px", borderTop: "1px solid rgba(255,255,255,0.15)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", color: "rgba(255,255,255,0.8)" }}>
@@ -980,11 +991,11 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
                 {chatLaed && !messages.at(-1)?.unvollstaendig && (
                   <div style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
                     <HexAvatar />
-                    <div style={{ maxWidth: "85%", padding: "10px 14px", background: "rgba(160,135,255,0.12)", border: "1px solid rgba(160,135,255,0.5)", borderRadius: "4px 12px 12px 12px", color: "#ffffff", fontSize: "12px", lineHeight: 1.6 }}>
+                    <div style={{ minWidth: 0, maxWidth: "85%", padding: "10px 14px", background: "rgba(160,135,255,0.12)", border: "1px solid rgba(160,135,255,0.5)", borderRadius: "4px 12px 12px 12px", color: "#ffffff", fontSize: "12px", lineHeight: 1.6 }}>
                       {(() => {
                         return displayedStream ? (
                         <div className="prose prose-sm" style={{ maxWidth: "none", fontSize: "12px", lineHeight: 1.6 }}>
-                          <ReactMarkdown>{displayedStream}</ReactMarkdown>
+                          <BeratungText stand={stand}>{displayedStream}</BeratungText>
                         </div>
                         ) : (
                         <div style={{ display: "flex", gap: "5px", alignItems: "center", padding: "2px 0" }}>
@@ -1063,6 +1074,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
             <div style={{ padding: "10px 16px 16px", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
               <div style={{ maxWidth: "580px", margin: "0 auto" }}>
                 {auswahl}
+                {aktiv && <Dokumente key={aktiv.id} anbieter={aktiv.name} dokumente={dokumente} setzen={beratung.setzeDokumente} gesperrt={chatLaed} />}
                 {!aiEnabled && <p style={{ fontSize: "13px", color: "#fff", marginBottom: "8px" }}>Die Beratung ist pausiert. Das bisherige Gespräch bleibt erhalten.</p>}
               </div>
               <div style={{ maxWidth: "580px", margin: "0 auto", display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "flex-end" }}>
