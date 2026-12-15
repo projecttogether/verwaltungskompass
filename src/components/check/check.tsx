@@ -286,6 +286,8 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   );
 
   const hatAntworten = Object.keys(antworten).length > 0;
+  const beratungBegonnen = messages.length > 0 || !!katalog;
+  const zeigeBeratung = aiEnabled || beratungBegonnen;
   const scoreResult = phase === "ergebnis" && stand ? ergebnis(stand) : null;
 
   function wechsleAnbieter(neu: KiAnbieter | null) {
@@ -299,7 +301,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   const auswahl = (
     <KiAuswahl optionen={optionen} anbieter={kiAnbieter} serverort={serverort} konten={konto.aktiv}
       kompakt={phase === "chat"} onWechsel={wechsleAnbieter}
-      bestaetigen={phase === "chat" || phase === "ergebnis" || messages.length > 0 || !!katalog} />
+      bestaetigen={phase === "chat" || phase === "ergebnis" || beratungBegonnen} />
   );
 
   // Buttons and browser history must resume the same conversation with current evidence.
@@ -456,14 +458,14 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
               >
                 Fragebogen starten ({FRAGEN.length} Fragen) →
               </button>
-              {aiEnabled && (
+              {zeigeBeratung && (
                 <button
                   disabled={!bereit}
                   onClick={() => starten("chat")}
                   className="btn-ghost"
                   style={{ flex: "1 1 190px", padding: "13px 12px", background: "none", border: "1px solid currentColor", borderRadius: "4px", color: bereit ? "#64d2b4" : "rgba(255,255,255,0.3)", fontSize: "15px", fontWeight: 700, cursor: bereit ? "pointer" : "not-allowed" }}
                 >
-                  {messages.length ? "Zurück zur Beratung" : "Direkt zur Beratung"} →
+                  {beratungBegonnen ? "Zurück zur Beratung" : "Direkt zur Beratung"} →
                 </button>
               )}
             </div>
@@ -481,7 +483,6 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
     const istLetzte = aktuelleFrageIndex === FRAGEN.length - 1;
     const gewaehlteAntwort = antworten[frage.id];
     const beantwortet = gewaehlteAntwort !== undefined;
-    const beratungBegonnen = messages.length > 0;
     const nachUeberspringen = ohneAntwort(antworten, frage.id);
     const ohneWeitereAntwort = istLetzte && !Object.keys(nachUeberspringen).length;
 
@@ -580,7 +581,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
                 {istLetzte ? "Zur Auswertung" : "Nächste Frage"} →
               </button>
             </div>
-            {aiEnabled && beratungBegonnen && (
+            {beratungBegonnen && (
               <button onClick={() => goToPhase("chat")} className="btn-text"
                 style={{ marginTop: "20px", background: "none", border: "none", padding: "8px 0", color: "#64d2b4", fontSize: "14px", cursor: "pointer" }}>
                 Zurück zur Beratung →
@@ -610,7 +611,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
           {kopfSchmal}
         </div>
 
-        <div className={aiEnabled ? "mit-beratung-leiste" : undefined} style={{ maxWidth: "660px", margin: "0 auto", padding: "40px 24px" }}>
+        <div className={zeigeBeratung ? "mit-beratung-leiste" : undefined} style={{ maxWidth: "660px", margin: "0 auto", padding: "40px 24px" }}>
           {auswahl}
           {hinweisWiederholen && (
             <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
@@ -656,17 +657,19 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
 
           {/* The advice is the core of the tool: explain it right below the result, before the details.
               Narrow and short screens also keep the button in the bar fixed to the bottom edge (globals.css). */}
-          {aiEnabled && (
+          {zeigeBeratung && (
             <div style={{ background: "rgba(100,210,180,0.12)", border: "1px solid rgba(100,210,180,0.45)", borderRadius: "4px", padding: "24px 28px", marginBottom: "36px" }}>
               <div style={{ fontSize: "12px", fontWeight: 700, color: "#64d2b4", letterSpacing: "0.06em", marginBottom: "8px" }}>Ihr nächster Schritt</div>
               <h2 style={{ fontSize: "18px", fontWeight: 700, color: "#ffffff", lineHeight: 1.35, margin: "0 0 8px" }}>
-                Finden Sie heraus, was Sie jetzt tun können
+                {aiEnabled ? "Finden Sie heraus, was Sie jetzt tun können" : "Ihre Beratung ist pausiert"}
               </h2>
               <p style={{ fontSize: "14px", color: "#ffffff", lineHeight: 1.6, margin: "0 0 18px" }}>
-                Im Gespräch mit der KI-Beratung stellen Sie einen Maßnahmenkatalog für Ihre Verwaltung zusammen: passende Maßnahmen für Ihren Stand, jeweils mit einem ersten Schritt, den Sie direkt angehen können. Den Katalog nehmen Sie als PDF mit.
+                {aiEnabled
+                  ? "Im Gespräch mit der KI-Beratung stellen Sie einen Maßnahmenkatalog für Ihre Verwaltung zusammen: passende Maßnahmen für Ihren Stand, jeweils mit einem ersten Schritt, den Sie direkt angehen können. Den Katalog nehmen Sie als PDF mit."
+                  : "Sie können Ihre bisherige Beratung ansehen, ohne die KI einzuschalten."}
               </p>
               <button onClick={zurBeratung} className="btn-primary" style={beratungKnopfStil}>
-                {messages.length > 0 ? "Zurück zur Beratung" : "Beratung starten"} →
+                {beratungBegonnen ? "Zurück zur Beratung" : "Beratung starten"} →
               </button>
             </div>
           )}
@@ -790,16 +793,16 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
           )}
           {exportFehler && <p role="alert" style={{ fontSize: "12px", color: "#f87171", marginTop: "8px" }}>{exportFehler}</p>}
 
-          {!aiEnabled && (
+          {!zeigeBeratung && (
             <p style={{ fontSize: "14px", color: "#ffffff", lineHeight: 1.6 }}>
               Ihre Auswertung ist vollständig. KI-Beratung und Maßnahmenkatalog sind ausgeschaltet.
             </p>
           )}
         </div>
-        {aiEnabled && (
+        {zeigeBeratung && (
           <div className="beratung-leiste">
             <button onClick={zurBeratung} className="btn-primary" style={{ ...beratungKnopfStil, width: "100%" }}>
-              {messages.length > 0 ? "Zurück zur Beratung" : "Beratung starten"} →
+              {beratungBegonnen ? "Zurück zur Beratung" : "Beratung starten"} →
             </button>
           </div>
         )}

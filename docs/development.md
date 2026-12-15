@@ -161,7 +161,9 @@ Privacy notices and legal pages, with and without AI settings:
     and “Ohne KI” in new, reloaded and saved assessments. Cancel a switch and
     verify that the recipient stays unchanged. Confirm it during a reply and
     verify that later requests include the new ID and old chunks stay hidden.
-    With AI off, scoring works and no advice requests leave the browser.
+    With AI off, return to an existing conversation from the questionnaire
+    and results and export its catalogue as a PDF. Scoring and navigation
+    work without sending any advice requests.
 11. `/datenschutz` and `/nutzungsbedingungen` render the content files. Point
     `KOMPASS_INHALTE_DIR` at a folder without them: both answer 404 and the
     footer and `/anmelden` links disappear.
