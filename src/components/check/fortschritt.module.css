@@ -1,0 +1,72 @@
+.fragebogen {
+  display: grid;
+  grid-template-columns: minmax(0, 620px) 316px;
+  align-items: start;
+  justify-content: center;
+  gap: clamp(24px, 4vw, 56px);
+  padding: 32px 24px;
+}
+
+.panel {
+  position: sticky;
+  top: 16px;
+  grid-column: 2;
+  grid-row: 1;
+  padding: 20px;
+  color: white;
+  background: #102169;
+  border: 1px solid #394d89;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.panel h2 { font: 400 19px var(--font-fraunces), serif; }
+.summen { display: flex; justify-content: space-between; gap: 4px; font-size: 12px; margin: 14px 0; }
+.summen b { display: block; font-size: 22px; }
+.summen span:first-child b { color: #82e4c9; }
+.summen span:nth-child(2) b { color: #cbbaff; }
+.panel li {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 9px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid #374886;
+}
+.panel li:last-child { padding-bottom: 0; }
+.panel li b { background: #304183; border-radius: 4px; line-height: 20px; text-align: center; }
+.panel li[aria-current] { color: #82e4c9; font-weight: 600; }
+.panel li[aria-current] b { background: #82e4c9; color: #00115a; }
+.anzahl { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.segmente { grid-column: 2 / -1; display: flex; gap: 5px; }
+.segmente i { flex: 1; height: 7px; border-radius: 2px; }
+.beantwortet { background: #64d2b4; }
+.uebersprungen { background: repeating-linear-gradient(120deg, #cbbaff 0 3px, #6558a8 3px 6px); }
+.offen { background: #465691; }
+.segmente [data-aktuell="true"] { outline: 1px solid white; outline-offset: 1px; }
+
+@media (min-width: 900px) and (max-height: 609px) {
+  .panel { padding: 14px; }
+  .panel li { padding: 7px 0; gap: 6px; }
+  .summen { margin: 6px 0; }
+}
+@media (max-width: 899px), (max-height: 480px) {
+  .fragebogen { grid-template-columns: minmax(0, 620px); gap: 20px; padding: 12px 16px 32px; }
+  .fragebogen :is(button, select, a) { scroll-margin-top: 192px; }
+  .panel { grid-column: 1; top: 0; z-index: 1; padding: 8px 12px; font-size: 12px; }
+  .panel h2 { display: none; }
+  .summen { margin: 0 0 6px; flex-wrap: wrap; }
+  .summen b { display: inline; font-size: inherit; }
+  .panel li { grid-template-columns: 16px 1fr 54px 30px; gap: 6px; padding: 3px 0; }
+  .panel li b { line-height: 16px; }
+  .segmente { grid-row: 1; grid-column: 3; gap: 4px; }
+  .anzahl { text-align: right; }
+}
+
+@media (max-height: 480px) {
+  .panel ol { display: flex; justify-content: space-between; }
+  .panel li { grid-template-columns: 16px auto; }
+  .panel li > span:not(.anzahl) { display: none; }
+  .fragebogen :is(button, select, a) { scroll-margin-top: 72px; }
+}

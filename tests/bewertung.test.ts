@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { FRAGEN, EBENEN, FRAGEBOGEN_VERSION } from "../src/lib/reifegrad-model";
-import { ergebnis, gespeicherteForm, kanonisch, leseBewertungStand, uebersicht, vergleiche } from "../src/lib/bewertung";
+import { bisherUebersprungen, ergebnis, gespeicherteForm, kanonisch, leseBewertungStand, uebersicht, vergleiche } from "../src/lib/bewertung";
 import { beispielStand } from "./konto-fixtures";
 import { katalog } from "./fixtures";
 
@@ -42,10 +42,20 @@ test("saved state is validated with the canonical answer and catalogue rules", (
     { ...stand, kontext: { ...stand.kontext, ebene: "land" } },
     { ...stand, katalog: { massnahmen: [] } },
     { ...stand, aktuelleFrage: 15 },
+    { ...stand, uebersprungen: ["f16"] },
     { ...stand, version: 2 },
   ]) {
     assert.throws(() => leseBewertungStand(ungueltig), /Ungültig/);
   }
+});
+
+test("explicit skips survive backtracking and legacy progress is inferred from the current step", () => {
+  const alt = beispielStand({ phase: "assessment", aktuelleFrage: 2, antworten: { f1: 0 } });
+  assert.deepEqual(bisherUebersprungen(alt), ["f2"]);
+  assert.equal(bisherUebersprungen({ ...alt, phase: "ergebnis" }).length, FRAGEN.length - 1);
+  const neu = leseBewertungStand({ ...alt, aktuelleFrage: 0, uebersprungen: ["f1", "f2", "f2", "f4"] });
+  assert.deepEqual(bisherUebersprungen(neu), ["f2", "f4"]);
+  assert.deepEqual(ergebnis(neu), ergebnis(alt));
 });
 
 test("overview recomputes scores from answers instead of trusting stored values", () => {

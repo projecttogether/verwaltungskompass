@@ -78,6 +78,7 @@ Tests use Node's built-in test runner with `tsx`; there is no browser test suite
 
 | File | Coverage |
 | --- | --- |
+| [check-uebersicht.test.ts](../tests/check-uebersicht.test.ts) | Progress by topic and radar values for partial, tied and complete results |
 | [reifegrad.test.ts](../tests/reifegrad.test.ts) | Answer validation, scores, cutoffs, skips, and evidence |
 | [massnahmenkatalog.test.ts](../tests/massnahmenkatalog.test.ts) | Catalogue acceptance, grouping, and export |
 | [beratung.test.ts](../tests/beratung.test.ts) | Conversation flow, follow-ups and streamed reply display, failures, cancellation, and stale replies |
@@ -119,6 +120,11 @@ question opens at the top:
    others, and inspect the score and completeness information. Select a
    zero-point answer on the last question, then skip it. The skipped count
    must include it and its points must be absent from the denominator.
+   Check the live topic counts when going back and after reloading. Compare the
+   radar and lowest scores on screen and in the result and full report PDFs.
+   Leave one topic empty and confirm it shows a dash instead of zero.
+   Skip all 15 questions, reload on the context screen and resume. All skips
+   should remain until the user answers a question or starts a new assessment.
 2. Return to the questions, change an answer, and inspect the updated result.
    With AI enabled, confirm new explanations and catalogue requests use the new
    answers, the existing conversation remains, and no second introduction is sent.

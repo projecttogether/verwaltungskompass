@@ -8,6 +8,7 @@ import {
   EBENEN,
   FRAGEBOGEN_VERSION,
   getFrageText,
+  frageFortschritt,
   ohneAntwort,
   generiereEinschaetzung,
   type Ebene,
@@ -16,6 +17,10 @@ import {
 import ReactMarkdown from "react-markdown";
 import { einleitung, fortsetzbareAntwort, sichtbarerText } from "@/lib/beratung";
 import { kiBeimStart, type KiAnbieter, type KiOption } from "@/lib/ki-auswahl";
+import { Radar } from "./radar";
+import radarStil from "./radar.module.css";
+import { Fortschritt } from "./fortschritt";
+import fortschrittStil from "./fortschritt.module.css";
 import { KiAuswahl } from "./ki-auswahl";
 import { useBeratung } from "./use-beratung";
 import { KatalogSidebar } from "./katalog-sidebar";
@@ -30,7 +35,7 @@ import { meldeNutzung } from "@/components/nutzung";
 import { ergebnisEreignis } from "@/lib/nutzung";
 import { DatenschutzHinweis, type DatenschutzAngaben } from "@/components/datenschutz-hinweis";
 import { LogoLink, useProduktname } from "@/components/marke";
-import { ergebnis, type BewertungStand, type BewertungPhase as Phase } from "@/lib/bewertung";
+import { bisherUebersprungen, ergebnis, type BewertungStand, type BewertungPhase as Phase } from "@/lib/bewertung";
 import { kontoBrowser } from "@/lib/konto-browser";
 import type { Profil } from "@/lib/konten";
 
@@ -108,6 +113,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   const [positionFachbereich, setPositionFachbereich] = useState(initial?.kontext.positionFachbereich ?? startProfil?.fachbereich ?? "");
   const [funktion, setFunktion] = useState(initial?.kontext.funktion ?? startProfil?.funktion ?? "");
   const [antworten, setAntworten] = useState<Record<string, number>>(initial?.antworten ?? {});
+  const [skips, setSkips] = useState(() => initial ? bisherUebersprungen(initial) : []);
   const [aktuelleFrageIndex, setAktuelleFrageIndex] = useState(initial?.aktuelleFrage ?? 0);
   const [chatInput, setChatInput] = useState("");
   const [katalogFeedback, setKatalogFeedback] = useState(false);
@@ -204,12 +210,13 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
       kiAnbieter,
       phase,
       aktuelleFrage: aktuelleFrageIndex,
+      uebersprungen: skips,
       kontext: { orgName: kommune, funktion, positionFachbereich, ebene },
       antworten,
       nachrichten: messages.filter((m) => !m.error),
       katalog,
     };
-  }, [fragebogenVersion, kiAnbieter, phase, aktuelleFrageIndex, kommune, funktion, positionFachbereich, ebene, antworten, messages, katalog]);
+  }, [fragebogenVersion, kiAnbieter, phase, aktuelleFrageIndex, skips, kommune, funktion, positionFachbereich, ebene, antworten, messages, katalog]);
 
   const speicher = useBewertungSpeicher(stand, { aktiv: darfSpeichern, pausiert: !geladen || chatLaed });
 
@@ -479,7 +486,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   if (phase === "assessment") {
     const frage = FRAGEN[aktuelleFrageIndex];
     const frageTexte = getFrageText(frage, ebene);
-    const fortschritt = Math.round((aktuelleFrageIndex / FRAGEN.length) * 100);
+    const fortschritt = frageFortschritt(antworten, skips);
     const istLetzte = aktuelleFrageIndex === FRAGEN.length - 1;
     const gewaehlteAntwort = antworten[frage.id];
     const beantwortet = gewaehlteAntwort !== undefined;
@@ -487,6 +494,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
     const ohneWeitereAntwort = istLetzte && !Object.keys(nachUeberspringen).length;
 
     function weiter(aktuell = antworten) {
+      if (aktuell[frage.id] === undefined && !skips.includes(frage.id)) setSkips([...skips, frage.id]);
       // The final question already starts analysis. Use the new answers before React renders again.
       if (aktuell !== antworten) {
         beratung.verwerfeAuswertung();
@@ -517,13 +525,14 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
           {kopfSchmal}
         </div>
         <div style={{ height: "2px", background: "rgba(255,255,255,0.1)" }}>
-          <div style={{ height: "100%", width: `${fortschritt}%`, background: "#64d2b4", transition: "width 0.3s ease" }} />
+          <div style={{ height: "100%", width: `${100 * (1 - fortschritt.offen / FRAGEN.length)}%`, background: "#64d2b4", transition: "width 0.3s ease" }} />
         </div>
-        <div style={{ flex: 1, display: "flex", justifyContent: "center", padding: "40px 24px" }}>
-          <div style={{ width: "100%", maxWidth: "620px" }}>
+        <div className={fortschrittStil.fragebogen}>
+          <Fortschritt stand={fortschritt} aktuell={frage.id} />
+          <div>
             <h2 style={{ fontSize: "19px", fontFamily: "var(--font-fraunces), serif", fontWeight: 400, color: "#ffffff", lineHeight: 1.4, marginBottom: "8px" }}>
               {frage.titel}{" "}
-              <span style={{ fontSize: "13px", fontFamily: "var(--font-rubik), sans-serif", fontWeight: 400, color: "rgba(255,255,255,0.55)", letterSpacing: "0" }}>({frage.teilLabel})</span>
+              <span style={{ fontSize: "13px", fontFamily: "var(--font-rubik), sans-serif", fontWeight: 400, color: "rgba(255,255,255,0.55)", letterSpacing: "0" }}>({frage.teil} · {frage.teilLabel})</span>
             </h2>
             <p style={{ fontSize: "14px", color: "#ffffff", lineHeight: 1.65, marginBottom: "12px" }}>
               {frageTexte.beschreibung}
@@ -553,6 +562,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
                       if (antworten[frage.id] === idx) return;
                       if (antworten[frage.id] === undefined) melde?.(`frage:${frage.nummer}`);
                       beratung.verwerfeAuswertung();
+                      if (skips.includes(frage.id)) setSkips(skips.filter(id => id !== frage.id));
                       setAntworten((p) => ({ ...p, [frage.id]: idx }));
                     }}
                     className={`answer-option${ausgewaehlt ? " selected" : ""}`}
@@ -611,7 +621,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
           {kopfSchmal}
         </div>
 
-        <div className={zeigeBeratung ? "mit-beratung-leiste" : undefined} style={{ maxWidth: "660px", margin: "0 auto", padding: "40px 24px" }}>
+        <div className={`${radarStil.ergebnis}${zeigeBeratung ? " mit-beratung-leiste" : ""}`}>
           {auswahl}
           {hinweisWiederholen && (
             <DatenschutzHinweis variante="ausfuehrlich" {...datenschutz}
@@ -622,21 +632,24 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
             Gesamtergebnis
           </h2>
           <div style={{ background: "rgba(160,135,255,0.15)", border: "1px solid rgba(160,135,255,0.35)", borderRadius: "4px", overflow: "hidden", marginBottom: "28px" }}>
-            <div style={{ padding: "28px 32px 22px" }}>
-              <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginBottom: "14px", flexWrap: "wrap" }}>
-                <span style={{ fontSize: "44px", fontWeight: 800, color: gesamtFarbe.dot, lineHeight: 1 }}>{scoreResult.prozent}%</span>
-                <span style={{ fontSize: "16px", color: "#ffffff", fontWeight: 400 }}>ist Ihr Modernisierungsreifegrad</span>
+            <div className={radarStil.uebersicht}>
+              <div>
+                <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginBottom: "14px", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: "44px", fontWeight: 800, color: gesamtFarbe.dot, lineHeight: 1 }}>{scoreResult.prozent}%</span>
+                  <span style={{ fontSize: "16px", color: "#ffffff", fontWeight: 400 }}>ist Ihr Modernisierungsreifegrad</span>
+                </div>
+                <div style={{ fontSize: "13px", color: "#ffffff", marginBottom: "6px" }}>
+                  {scoreResult.gesamtScore} von {scoreResult.maxScore} erreichbaren Punkten
+                </div>
+                <div style={{ fontSize: "13px", color: "rgba(255,255,255,0.85)", marginBottom: "10px" }}>
+                  {scoreResult.beantworteteFragen} von {scoreResult.gesamtFragen} Fragen beantwortet · <span style={{ whiteSpace: "nowrap" }}>{uebersprungen} übersprungen</span>
+                  {uebersprungen > 0 && <p>Der Prozentwert bezieht sich nur auf die beantworteten Fragen. Für die Reifegradstufe gelten feste Punktgrenzen.</p>}
+                </div>
+                <div style={{ height: "6px", background: "rgba(255,255,255,0.1)", borderRadius: "3px" }}>
+                  <div style={{ height: "100%", width: `${scoreResult.prozent}%`, background: gesamtFarbe.dot, borderRadius: "3px" }} />
+                </div>
               </div>
-              <div style={{ fontSize: "13px", color: "#ffffff", marginBottom: "6px" }}>
-                {scoreResult.gesamtScore} von {scoreResult.maxScore} erreichbaren Punkten
-              </div>
-              <div style={{ fontSize: "13px", color: "rgba(255,255,255,0.85)", marginBottom: "10px" }}>
-                {scoreResult.beantworteteFragen} von {scoreResult.gesamtFragen} Fragen beantwortet · <span style={{ whiteSpace: "nowrap" }}>{uebersprungen} übersprungen</span>
-                {uebersprungen > 0 && <p>Der Prozentwert bezieht sich nur auf die beantworteten Fragen. Für die Reifegradstufe gelten feste Punktgrenzen.</p>}
-              </div>
-              <div style={{ height: "6px", background: "rgba(255,255,255,0.1)", borderRadius: "3px" }}>
-                <div style={{ height: "100%", width: `${scoreResult.prozent}%`, background: gesamtFarbe.dot, borderRadius: "3px" }} />
-              </div>
+              <Radar score={scoreResult} />
             </div>
             <button
               aria-expanded={gesamtOffen}
@@ -658,7 +671,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
           {/* The advice is the core of the tool: explain it right below the result, before the details.
               Narrow and short screens also keep the button in the bar fixed to the bottom edge (globals.css). */}
           {zeigeBeratung && (
-            <div style={{ background: "rgba(100,210,180,0.12)", border: "1px solid rgba(100,210,180,0.45)", borderRadius: "4px", padding: "24px 28px", marginBottom: "36px" }}>
+            <div className={radarStil.beratung} style={{ background: "rgba(100,210,180,0.12)", border: "1px solid rgba(100,210,180,0.45)", borderRadius: "4px", padding: "24px 28px", marginBottom: "36px" }}>
               <div style={{ fontSize: "12px", fontWeight: 700, color: "#64d2b4", letterSpacing: "0.06em", marginBottom: "8px" }}>Ihr nächster Schritt</div>
               <h2 style={{ fontSize: "18px", fontWeight: 700, color: "#ffffff", lineHeight: 1.35, margin: "0 0 8px" }}>
                 {aiEnabled ? "Finden Sie heraus, was Sie jetzt tun können" : "Ihre Beratung ist pausiert"}

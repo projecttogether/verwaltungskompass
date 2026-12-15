@@ -1,0 +1,45 @@
+.ergebnis { max-width: 1000px; margin: 0 auto; padding: 28px 24px; }
+.uebersicht {
+  display: grid;
+  grid-template-columns: minmax(210px, 1fr) 2.4fr;
+  align-items: center;
+  gap: 24px;
+  padding: 22px 28px;
+}
+.radar {
+  display: grid;
+  grid-template-columns: minmax(215px, 4fr) 5fr;
+  align-items: center;
+  gap: 20px;
+  color: white;
+  font-size: 14px;
+}
+.radar svg { width: 100%; max-width: 270px; margin: 0 auto; }
+.radar p { text-align: center; color: #d3daf4; font-size: 12px; }
+.radar li {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.35;
+  padding: 9px 0;
+}
+.radar li + li { border-top: 1px solid #48538d; }
+.radar b { text-align: center; line-height: 22px; background: #394783; border-radius: 4px; }
+.radar strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.radar small { display: block; font-size: 12px; margin-top: 2px; }
+.radar .tief { color: #ffd495; }
+.radar .tief b { background: #ffd495; color: #00115a; }
+@media (min-width: 900px) {
+  .beratung { display: grid; column-gap: 28px; }
+  .beratung button { grid-column: 2; grid-row: 1 / 4; align-self: center; }
+}
+@media (max-width: 899px) {
+  .ergebnis { max-width: 700px; }
+  .uebersicht { grid-template-columns: 1fr; }
+}
+@media (max-width: 639px) {
+  .ergebnis { padding: 20px 16px; }
+  .uebersicht { padding: 22px 16px; }
+  .radar { grid-template-columns: 1fr; gap: 10px; }
+}
