@@ -188,7 +188,7 @@ export function StartseitenAbschnitte({ ansicht }: { ansicht: StartseitenAnsicht
       ))}
       <section aria-labelledby="startseite-abschluss" className={`${styles.bereich} ${styles.abschluss} ${baender.length % 2 === 0 ? styles.hell : ""}`}>
         <h2 id="startseite-abschluss" className={styles.titel}>Bereit für den Check?</h2>
-        <Link href="/check" className={`btn-start ${styles.start}`}>Jetzt starten</Link>
+        <Link href="/check" className={`btn-start ${styles.start}`}>Zum Check →</Link>
       </section>
     </>
   );

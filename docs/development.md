@@ -116,7 +116,9 @@ least 16 px text (iOS Safari zooms into smaller ones), and every step and
 question opens at the top:
 
 1. Open `/check` with no keys. Enter a municipality, answer some questions, skip
-   others, and inspect the score and completeness information.
+   others, and inspect the score and completeness information. Select a
+   zero-point answer on the last question, then skip it. The skipped count
+   must include it and its points must be absent from the denominator.
 2. Return to the questions, change an answer, and inspect the updated result.
    With AI enabled, confirm new explanations and catalogue requests use the new
    answers, the existing conversation remains, and no second introduction is sent.
@@ -127,11 +129,13 @@ question opens at the top:
 4. With advice enabled, check category explanations, the first conversation
    reply, follow-up choices, and catalogue refresh and PDF export.
 5. Confirm that returning to the conversation preserves it without another
-   introduction. A failed refresh should leave the accepted catalogue visible.
+   introduction. Pin a measure, reload, and request a change via the catalogue
+   feedback action. The pinned card, including sources, stays unchanged.
+   Unpin it and refresh again. A failed refresh should leave the accepted catalogue visible.
 
 With [accounts enabled](#member-accounts-locally):
 
-6. Signed out, finish an assessment, choose "Speichern", sign in with the code
+6. Signed out, finish an assessment, choose "Anmelden und speichern", sign in with the code
    from the log, and confirm `/check` shows "Gespeichert". Change an answer and
    confirm `/konto` reflects it.
 7. Select a measure in the catalogue, save its status and a note and reload.
@@ -158,7 +162,7 @@ Privacy notices and legal pages, with and without AI settings:
     footer and `/anmelden` links disappear.
 12. With AI enabled, enter only a municipality and choose “Direkt zur Beratung”.
     Check the opening question, reply and export the catalogue. It should contain
-    no assessment results. Reload, open “Zurück zu den Fragen”, answer one question
+    no assessment results. Reload, open “Zum Fragebogen”, answer one question
     and return to advice. Check that the conversation remains and the next
     catalogue uses the new answer.
 

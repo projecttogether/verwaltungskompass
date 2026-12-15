@@ -647,6 +647,14 @@ export interface ScoreResult {
   gesamtFragen: number;
 }
 
+/** Skipping a previously answered question also removes a zero-point answer. */
+export function ohneAntwort(antworten: Record<string, number>, id: string) {
+  if (antworten[id] === undefined) return antworten;
+  const rest = { ...antworten };
+  delete rest[id];
+  return rest;
+}
+
 export function berechneScore(antworten: Record<string, number>, ebene: Ebene = "gesamtverwaltung"): ScoreResult {
   const kategorieScores = {} as Record<Kategorie, KategorieErgebnis>;
   for (const kat of Object.keys(KATEGORIEN) as Kategorie[]) {

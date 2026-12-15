@@ -1,5 +1,6 @@
 "use client";
 
+import { Symbol, AufklappText } from "./symbol";
 import { useEffect, useState } from "react";
 import { KatalogQuellen } from "@/components/katalog-quellen";
 import { useFortschritt } from "@/components/konto/fortschritt";
@@ -19,7 +20,7 @@ const GEDANKEN = [
   "Überprüfe Vollständigkeit und Stimmigkeit …",
   "Finalisiere den Katalog …",
 ];
-import { ausblickFolgen, gruppiereKatalog, type Katalog } from "@/lib/massnahmenkatalog";
+import { ausblickFolgen, gruppiereKatalog, type Katalog, type Massnahme } from "@/lib/massnahmenkatalog";
 
 const GRUPPEN_FARBEN = {
   "eigen-niedrig": { bg: "#f0fdf4", border: "#bbf7d0", badge: "#dcfce7", badgeText: "#166534" },
@@ -71,7 +72,9 @@ type KatalogSidebarProps = {
   vorAuswahl: () => Promise<void>;
   katalog: Katalog | null;
   loading: boolean;
-  katalogRevision: number;
+  aktualisiert: boolean;
+  onFixieren: (massnahme: Massnahme) => void;
+  onFeedback?: () => void;
   onAktualisieren: () => void;
   chatHasMessages: boolean;
   error: string | null;
@@ -89,7 +92,7 @@ export function KatalogSidebar(props: KatalogSidebarProps) {
   );
 }
 
-function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision, onAktualisieren, chatHasMessages, error, onExportieren, exportLaed }: KatalogSidebarProps & { fortschritt: ReturnType<typeof useFortschritt> }) {
+function KatalogInhalt({ fortschritt, kontext, katalog, loading, aktualisiert, onFixieren, onFeedback, onAktualisieren, chatHasMessages, error, onExportieren, exportLaed }: KatalogSidebarProps & { fortschritt: ReturnType<typeof useFortschritt> }) {
   const [aufgeklapptM, setAufgeklapptM] = useState<Record<number, boolean>>({});
   const [ausblickOffen, setAusblickOffen] = useState(false);
 
@@ -100,7 +103,7 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "32px", textAlign: "center" }}>
         <h2 style={{ fontSize: "16px", fontWeight: 700, marginBottom: "8px" }}>Maßnahmenkatalog</h2>
         <p role={error ? "alert" : undefined} style={{ fontSize: "14px", color: "rgba(0,18,90,0.55)" }}>{error ?? "Schildern Sie Ihr Anliegen im Chat. Hier erscheinen anschließend passende Maßnahmen."}</p>
-        {error && <button onClick={onAktualisieren} style={{ marginTop: "12px", fontSize: "13px", textDecoration: "underline" }}>Erneut versuchen</button>}
+        {error && <button onClick={onAktualisieren} style={{ marginTop: "12px", fontSize: "13px", textDecoration: "underline" }}><Symbol name="aktualisieren" /> Katalog erneut erstellen</button>}
       </div>
     );
   }
@@ -108,13 +111,13 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision
   const auswahlListe = kontext && fortschritt.liste?.filter((f) => passtZumKontext(f.massnahme, kontext));
   const fruehere = kontext && auswahlListe?.filter((f) => !katalog.massnahmen.some((m) => gleicheMassnahme(f.massnahme, auswahl(m, kontext))));
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       {/* Katalog-Header */}
-      <div style={{ padding: "16px 20px 12px", borderBottom: "1px solid #f3f4f6", flexShrink: 0 }}>
+      <div style={{ padding: "16px 20px 12px", borderBottom: "1px solid #dfe4eb", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
           <div>
-            <p style={{ fontSize: "13px", fontWeight: 700, color: "#00125A", margin: 0 }}>Maßnahmenkatalog</p>
-            <p style={{ fontSize: "11px", color: "rgba(0,18,90,0.38)", margin: 0 }}>{katalog.massnahmen.length} Maßnahmen</p>
+            <p style={{ fontSize: "16px", fontWeight: 700, color: "#00125A", margin: 0 }}>Maßnahmenkatalog</p>
+            <p style={{ fontSize: "12px", color: "#475674", margin: 0 }}>{katalog.massnahmen.length} {katalog.massnahmen.length === 1 ? "Maßnahme" : "Maßnahmen"}</p>
           </div>
           <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
             {loading ? (
@@ -125,20 +128,27 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision
                 Wird aktualisiert…
               </span>
             ) : chatHasMessages && (
-              <button onClick={onAktualisieren} className="katalog-btn-ghost" style={{ fontSize: "11px", padding: "4px 10px", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "6px", background: "#fff", cursor: "pointer", color: "#00875A", whiteSpace: "nowrap" }}>
-                ↺ Aktualisieren
+              <button onClick={onAktualisieren} className="katalog-btn-ghost" style={{ fontSize: "12px", padding: "7px 10px", border: "1px solid #75b8a4", borderRadius: "6px", background: "#fff", cursor: "pointer", color: "#006544", whiteSpace: "nowrap" }}>
+                <Symbol name="aktualisieren" /> Aktualisieren
               </button>
             )}
             {onExportieren && (
-              <button disabled={exportLaed || loading} onClick={onExportieren} className="katalog-btn-ghost" style={{ fontSize: "11px", padding: "4px 10px", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "6px", background: "#fff", cursor: (exportLaed || loading) ? "wait" : "pointer", color: "#00875A", opacity: (exportLaed || loading) ? 0.6 : 1, whiteSpace: "nowrap" }}>
-                {exportLaed ? "Erstelle PDF…" : "↓ Exportieren"}
+              <button disabled={exportLaed || loading} onClick={onExportieren} className="katalog-btn-ghost" style={{ fontSize: "12px", padding: "7px 10px", border: "1px solid #75b8a4", borderRadius: "6px", background: "#fff", cursor: (exportLaed || loading) ? "wait" : "pointer", color: "#006544", opacity: (exportLaed || loading) ? 0.6 : 1, whiteSpace: "nowrap" }}>
+                {exportLaed ? "Erstelle PDF…" : "↓ Als PDF"}
               </button>
             )}
           </div>
         </div>
-        <p style={{ fontSize: "11px", color: "rgba(0,18,90,0.38)", lineHeight: 1.5, margin: "0 0 4px" }}>{katalog.disclaimer}</p>
-        <p style={{ fontSize: "11px", color: "rgba(0,18,90,0.38)", margin: 0 }}>
-          Version {katalogRevision}{katalogRevision <= 1 ? ", erstellt" : ", aktualisiert"} {new Date(katalog.erstellt_am).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr
+        {onFeedback ? (
+          <div style={{ fontSize: "13px", lineHeight: 1.5, color: "#00125A", marginBottom: "6px" }}>
+            Dieser KI-Entwurf lässt sich im Chat anpassen. Fixierte Maßnahmen bleiben unverändert.{" "}
+            <button type="button" className="btn-text" onClick={onFeedback} style={{ textDecoration: "underline", fontWeight: 600, cursor: "pointer" }}>
+              Änderung im Chat vorschlagen →
+            </button>
+          </div>
+        ) : <p style={{ fontSize: "13px" }}>{katalog.disclaimer}</p>}
+        <p role="status" style={{ fontSize: "12px", color: aktualisiert ? "#006544" : "#475674", margin: 0 }}>
+          {aktualisiert ? <><Symbol name="haken" /> Katalog aktualisiert</> : "Stand"} · {new Date(katalog.erstellt_am).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr
         </p>
         {fortschritt.hinweis}
         {auswahlListe && (
@@ -152,13 +162,13 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision
       </div>
 
       {/* Gruppen */}
-      <div style={{ flex: 1, overflowY: "auto", padding: "12px 20px 20px" }}>
+      <div style={{ flex: 1, minHeight: "140px", overflowY: "auto", padding: "12px 20px 20px" }}>
         {!!fruehere?.length && (
           <section className="mb-4 rounded-lg bg-slate-100 p-3 text-xs text-[#00125A]">
             <h3 className="font-semibold">Ihre Auswahl aus früheren Katalogen</h3>
             {fruehere.map((f) => (
               <button type="button" key={f.fassung} onClick={() => fortschritt.bearbeiten({ massnahme: f.massnahme, bisher: f })}
-                className="mt-2 block text-left underline">{f.massnahme.titel} · {STATUS[f.status]}</button>
+                className="mt-2 block text-left underline">{f.massnahme.titel} · {STATUS[f.status]} · Bearbeiten →</button>
             ))}
           </section>
         )}
@@ -185,16 +195,19 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision
                       style={{ width: "100%", textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: 0 }}
                     >
                       <div style={{ display: "flex", gap: "8px", alignItems: "flex-start" }}>
-                        <span style={{ flexShrink: 0, marginTop: "2px", color: "rgba(0,18,90,0.38)", fontSize: "12px" }}>{open ? "▾" : "▸"}</span>
                         <div style={{ flex: 1 }}>
                           <span style={{ fontSize: "13px", fontWeight: 600, color: "#00125A", display: "block", lineHeight: 1.4 }}>{m.titel}</span>
                           <span style={{ fontSize: "10px", padding: "1px 6px", borderRadius: "4px", background: farben.badge, color: farben.badgeText, fontWeight: 600, marginTop: "4px", display: "inline-block" }}>{m.bereich}</span>
+                          {m.fixiert && <span style={{ fontSize: "12px", fontWeight: 600, color: "#006544" }}> · Fixiert</span>}
                           {bisher && <span style={{ fontSize: "12px", fontWeight: 600, color: "#00125A" }}> · {STATUS[bisher.status]}</span>}
+                          <span style={{ display: "block", marginTop: "6px", fontSize: "12px", fontWeight: 600, color: "#00125A" }}>
+                            <AufklappText offen={open} details />
+                          </span>
                         </div>
                       </div>
                     </button>
                     {open && (
-                      <div style={{ marginTop: "8px", paddingLeft: "20px" }}>
+                      <div style={{ marginTop: "8px" }}>
                         <p style={{ fontSize: "12px", color: "#1a2e5a", lineHeight: 1.6, margin: "0 0 6px" }}>{m.beschreibung}</p>
                         {m.verantwortung === "fremd" && (
                           <>
@@ -203,10 +216,14 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision
                           </>
                         )}
                         <KatalogQuellen quellen={m.quellen} />
+                        <button type="button" className="katalog-btn-ghost" onClick={() => onFixieren(m)}
+                          style={{ fontSize: "13px", color: "#00125A", padding: "6px 10px", border: "1px solid #8794ab", borderRadius: "5px", margin: "6px 6px 0 0", cursor: "pointer" }}>
+                          {m.fixiert ? "− Fixierung lösen" : "+ Maßnahme fixieren"}
+                        </button>
                         {massnahme && auswahlListe && (
                           <button type="button" className="katalog-btn-ghost" onClick={() => fortschritt.bearbeiten({ massnahme, bisher })}
                             style={{ fontSize: "13px", color: "#00125A", padding: "6px 10px", border: "1px solid #8794ab", borderRadius: "5px", marginTop: "6px" }}>
-                            {bisher ? "Status und Notiz bearbeiten" : "Maßnahme verfolgen"}
+                            {bisher ? <><Symbol name="bearbeiten" /> Status und Notiz bearbeiten</> : "+ Maßnahme verfolgen"}
                           </button>
                         )}
                       </div>
@@ -226,8 +243,8 @@ function KatalogInhalt({ fortschritt, kontext, katalog, loading, katalogRevision
                 onClick={() => setAusblickOffen((o) => !o)}
                 style={{ width: "100%", display: "flex", gap: "8px", alignItems: "center", textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: 0, color: "#00125A", fontWeight: 700, fontSize: "15px" }}
               >
-                <span aria-hidden style={{ color: "rgba(0,18,90,0.38)", fontSize: "12px" }}>{ausblickOffen ? "▾" : "▸"}</span>
                 Ausblick 2040
+                <span style={{ fontSize: "12px", marginLeft: "auto" }}><AufklappText offen={ausblickOffen} /></span>
               </button>
             </h2>
             {ausblickOffen && (

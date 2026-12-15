@@ -31,6 +31,16 @@ test("invalid catalogue entries are rejected without silently changing classific
   assert.equal(leseKatalog({ ...valid, massnahmen: Array.from({ length: 15 }, () => item) }).massnahmen.length, 15);
 });
 
+test("only stored catalogues can supply pins, including across reloads while suggestions are pending", () => {
+  const saved = katalog();
+  saved.massnahmen[0].fixiert = true;
+  saved.nurFixierte = true;
+  assert.deepEqual(leseKatalog(JSON.parse(JSON.stringify(saved))), saved);
+  const generated = erstelleKatalog(JSON.stringify(saved), saved.org_name);
+  assert.equal(generated.massnahmen[0].fixiert, undefined);
+  assert.equal(generated.nurFixierte, undefined);
+});
+
 test("the outlook survives storage and export, without accepting model figures or invalidating legacy catalogues", () => {
   const massnahmen = katalog().massnahmen;
   const folgen = { personal: "Vertretungen einarbeiten.", leistungen: "Terminbedarf prüfen.", digitalisierung: "Anträge online vorprüfen." };

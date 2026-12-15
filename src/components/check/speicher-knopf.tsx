@@ -1,5 +1,6 @@
 "use client";
 
+import { Symbol } from "./symbol";
 import type { CSSProperties } from "react";
 import type { SpeicherStatus } from "@/lib/bewertung-speicher";
 
@@ -35,20 +36,20 @@ export function SpeicherKnopf(props: {
     if (status === "fehler") return <span role="alert" style={{ ...hinweis, color: "#f87171" }}>Speichern fehlgeschlagen</span>;
     if (status === "voll") return kompakt ? <span role="alert" style={{ ...hinweis, color: "#f87171" }}>Speicherplatz voll</span> : voll;
     // The compact header already links to the member area.
-    if (kompakt) return <span role="status" style={hinweis}>✓ Gespeichert</span>;
+    if (kompakt) return <span role="status" style={hinweis}><Symbol name="haken" /> Gespeichert</span>;
     return (
       <span role="status" style={hinweis}>
-        ✓ Gespeichert in <a href="/konto" style={{ color: "#64d2b4", textDecoration: "none" }}>Mein Bereich</a>
+        <Symbol name="haken" /> Gespeichert in <a href="/konto" style={{ color: "#64d2b4", textDecoration: "none" }}>Mein Bereich</a>
       </span>
     );
   }
   if (!angemeldet) {
-    return <a href={NACH_ANMELDUNG} className="btn-ghost" style={knopf}>Speichern</a>;
+    return <a href={NACH_ANMELDUNG} className="btn-ghost" style={knopf}>Anmelden und speichern →</a>;
   }
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
       <button type="button" onClick={onSpeichern} disabled={status === "speichert"} className="btn-ghost" style={{ ...knopf, opacity: status === "speichert" ? 0.6 : 1 }}>
-        {status === "speichert" ? "Wird gespeichert…" : "Speichern"}
+        {status === "speichert" ? "Wird gespeichert…" : <><Symbol name="haken" /> Bewertung speichern</>}
       </button>
       {status === "fehler" && <span role="alert" style={{ ...hinweis, color: "#f87171" }}>Speichern fehlgeschlagen</span>}
       {status === "voll" && voll}

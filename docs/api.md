@@ -164,7 +164,9 @@ appends the new text to the same reply.
 `/api/katalog` takes the same context and assessment, with `chatHistory` instead
 of `messages`. Set `nurAktualisieren` to `false` for the initial catalogue. For
 an update, set it to `true` and send the previously accepted catalogue as
-`bisherigerKatalog`. The browser adapter constructs these requests in
+`bisherigerKatalog`. The previous catalogue can include `fixiert: true` on
+individual measures. The browser preserves those measures when it accepts the
+response. The browser adapter constructs these requests in
 [beratung-http.ts](../src/lib/beratung-http.ts).
 
 The catalogue response has `version`, `org_name`, `erstellt_am`, `disclaimer`,

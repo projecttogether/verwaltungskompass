@@ -94,7 +94,7 @@ export default async function HomePage() {
                 fontFamily: "var(--font-rubik), sans-serif",
                 transition: "background 0.15s, transform 0.1s",
               }}>
-                Jetzt starten
+                Zum Check →
               </div>
             </Link>
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FRAGEN, KATEGORIEN, berechneScore, leseReifegrad, formatiereKategorie, formatiereReifegrad } from "../src/lib/reifegrad-model";
+import { FRAGEN, KATEGORIEN, ohneAntwort, berechneScore, leseReifegrad, formatiereKategorie, formatiereReifegrad } from "../src/lib/reifegrad-model";
 
 test("skipped questions are absent from score denominators and present in evidence", () => {
   const result = berechneScore({ f1: 4, f2: 0, f9: 2 });
@@ -54,4 +54,14 @@ test("unanswered assessments stay empty; invalid external answers are rejected",
   for (const invalid of [null, [], { f1: -1 }, { f1: 5 }, { f1: 1.5 }, { f1: "4" }, { missing: 1 }]) {
     assert.throws(() => leseReifegrad(invalid));
   }
+});
+
+test("skipping a selected zero on the last question removes it from result and evidence", () => {
+  const answers = { f1: 3, f15: 0 };
+  const skipped = ohneAntwort(answers, "f15");
+  assert.deepEqual(skipped, { f1: 3 });
+  assert.equal(answers.f15, 0);
+  assert.equal(leseReifegrad(skipped).prozent, 75);
+  assert.equal(leseReifegrad(skipped).kategorieScores.kooperation.beantwortet, 0);
+  assert.deepEqual(ohneAntwort(skipped, "f1"), {});
 });

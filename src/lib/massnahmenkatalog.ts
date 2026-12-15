@@ -8,6 +8,7 @@ type MassnahmeInhalt = {
   bereich: string;
   aufwand: "niedrig" | "hoch";
   quellen?: KatalogQuelle[];
+  fixiert?: true;
 };
 export type Massnahme = MassnahmeInhalt & (
   | { verantwortung: "eigen" }
@@ -27,6 +28,8 @@ export interface Katalog {
   disclaimer: string;
   ausblick?: Ausblick;
   massnahmen: Massnahme[];
+  /** After editing answers, only the user's pins remain until we refresh the suggestions. */
+  nurFixierte?: true;
 }
 
 const GRUPPEN = [
@@ -62,13 +65,14 @@ function leseBereich(value: unknown): string {
   throw new Error(`Unbekannter Maßnahmenbereich: ${JSON.stringify(bereich.slice(0, 80))}`);
 }
 
-function leseMassnahmen(value: unknown): Massnahme[] {
+function leseMassnahmen(value: unknown, gespeichert: boolean): Massnahme[] {
   if (!Array.isArray(value) || value.length === 0) throw new Error("Der Maßnahmenkatalog enthält keine Maßnahmen");
   return value.map((entry) => {
     const m = object(entry);
     const bereich = leseBereich(m.bereich);
     if (m.aufwand !== "niedrig" && m.aufwand !== "hoch") throw new Error("Ungültiger Aufwand");
     const inhalt: MassnahmeInhalt = { titel: text(m.titel), beschreibung: text(m.beschreibung), bereich, aufwand: m.aufwand };
+    if (gespeichert && m.fixiert === true) inhalt.fixiert = true;
     if (m.quellen !== undefined) inhalt.quellen = massnahmenQuellen.parse(m.quellen);
     if (m.verantwortung === "fremd") {
       return { ...inhalt, verantwortung: "fremd", wer: text(m.wer), eigener_beitrag: text(m.eigener_beitrag) };
@@ -78,7 +82,7 @@ function leseMassnahmen(value: unknown): Massnahme[] {
   });
 }
 
-export function leseKatalog(value: unknown): Katalog {
+export function leseKatalog(value: unknown, quelle: "gespeichert" | "ki" = "gespeichert"): Katalog {
   const k = object(value);
   if (typeof k.version !== "number" || !Number.isFinite(k.version)) throw new Error("Ungültige Katalogversion");
   const erstellt_am = text(k.erstellt_am);
@@ -86,8 +90,25 @@ export function leseKatalog(value: unknown): Katalog {
   return {
     version: k.version, org_name: text(k.org_name), erstellt_am, disclaimer: text(k.disclaimer),
     ...(k.ausblick === undefined ? {} : { ausblick: ausblickSchema.parse(k.ausblick) }),
-    massnahmen: leseMassnahmen(k.massnahmen),
+    massnahmen: leseMassnahmen(k.massnahmen, quelle === "gespeichert"),
+    ...(quelle === "gespeichert" && k.nurFixierte === true ? { nurFixierte: true } : {}),
   };
+}
+
+export function nurFixierte(katalog: Katalog | null): Katalog | null {
+  if (!katalog) return null;
+  const massnahmen = katalog.massnahmen.filter((m) => m.fixiert);
+  if (!massnahmen.length) return null;
+  const { version, org_name, erstellt_am, disclaimer } = katalog;
+  return { version, org_name, erstellt_am, disclaimer, massnahmen, nurFixierte: true };
+}
+
+/** Match continuations by their restored title. Always keep the original card, including sources. */
+export function mitFixierten(neu: Katalog, bisher: Katalog | null): Katalog {
+  const behalten = bisher?.massnahmen.filter((m) => m.fixiert);
+  if (!behalten?.length) return neu;
+  const titel = new Set(behalten.map((m) => m.titel.toLocaleLowerCase("de")));
+  return { ...neu, massnahmen: [...behalten, ...neu.massnahmen.filter((m) => !titel.has(m.titel.toLocaleLowerCase("de")))] };
 }
 
 /**
@@ -137,7 +158,7 @@ export function erstelleKatalog(antwort: string, orgName: string, bisherige: Mas
       folgen: grundlage ? folgen.safeParse(parsed.ausblick).data ?? null : null,
     },
     massnahmen: behalteTitel(massnahmen, bisherige),
-  });
+  }, "ki");
 }
 
 export function ausblickFolgen({ folgen }: Ausblick) {

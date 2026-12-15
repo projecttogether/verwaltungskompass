@@ -114,6 +114,7 @@ export function katalogAuftrag(nurAktualisieren: boolean): string {
 ${PRUEFUNG}`;
   }
   return `Aktualisiere den Maßnahmenkatalog anhand des bisherigen Beratungsgesprächs:
+- Maßnahmen mit fixiert=true bleiben unverändert. Führe sie mit bisher_nr fort, zähle sie zum Umfang und schlage sie nicht unter anderem Titel erneut vor.
 - Übernimm Maßnahmen, die weiter passen, und nenne ihre Nummer in bisher_nr. Die App behält dann ihren bisherigen Titel.
 - Passe Maßnahmen an, wenn das Gespräch Rolle, Zuständigkeit, Budget, Prioritäten oder Hindernisse geklärt hat. Schärfe dann vor allem Einordnung und ersten Schritt, und nenne auch hier bisher_nr.
 - Entferne Maßnahmen, die die Person als unpassend, unmöglich oder schon erledigt beschrieben hat.
