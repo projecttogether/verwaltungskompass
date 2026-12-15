@@ -79,6 +79,17 @@ ${quellen.map((q) => `- ${q}`).join("\n")}
 Nutze diese Angaben nur, wenn sie eine Empfehlung tatsächlich verändern, etwa durch die Größe der Verwaltung, ländliche oder städtische Lage, Alterung und Bevölkerungsentwicklung, den finanziellen Spielraum, die soziale Lage, die Rolle als Arbeitsort oder die Zusammenarbeit in Gemeindeverband und Kreis. Wenn du dich darauf stützt, nenne den Befund und die jeweilige Quelle in Kurzform. Ergänze keine weiteren Kennzahlen aus eigenem Wissen und stelle keine Vermutungen als Fakten dar.`;
 }
 
+export function schuldenVergleich(g: Grunddaten | null) {
+  if (g?.schulden?.proKopf == null || g.schulden.landProKopf == null) return null;
+  return {
+    stand: daten.schulden.stand,
+    werte: [
+      { label: kurzAnzeige(g), wert: g.schulden.proKopf },
+      { label: `Durchschnitt in ${g.bundesland}`, wert: g.schulden.landProKopf },
+    ],
+  };
+}
+
 function schuldenZeile(g: Grunddaten): string | false {
   const s = g.schulden;
   if (s?.proKopf == null) return "Schulden pro Kopf: keine Angabe in der amtlichen Schuldenstatistik";

@@ -17,6 +17,10 @@ German field names and enum values are part of the current contract.
 | `POST /api/umsetzung` | Generate a plan or editable draft on demand | A validated plan or draft |
 | `GET /api/kommunaldaten?name=<display text>` | Official base data the advice uses for a picked municipality; no AI call. With AI enabled it also starts loading municipal politics data in the background | `{ gefunden: true, ags, kurzfassung, quelle }` or `{ gefunden: false }` |
 
+Add `diagramm=schulden` to the municipal data request to receive
+`{ stand, werte: [{ label, wert }, ...] }` for municipal and state average debt
+per capita in euros, or `null` if either is missing. This reads bundled data only.
+
 All four advice routes accept `X-KI-Anbieter` with the selected provider ID
 (`mistral`, `anthropic` or `openai`). The browser sends it on every request.
 Omission works only with the legacy single-provider configuration. A missing
@@ -65,7 +69,8 @@ deletion, except where noted. `POST`, `PUT`, and `DELETE` requests need an
 | `POST /api/konto/loeschcode` | Email a code that confirms deletion (5 per 10 minutes) | `{ gesendet: true }` |
 | `POST /api/konto/loeschen` | Confirm deletion with `{ code }`; ends all sessions | `{ geloescht: true, endgueltigAm }` |
 | `POST /api/konto/wiederherstellen` | Undo a deletion request (also while marked) | `{ wiederhergestellt }`, `false` if the account was not marked |
-| `GET /api/bewertungen` | Own saved assessments with recomputed overview, selected status values, previous ID and reminder date | `{ bewertungen: [...] }` |
+| `POST /api/organisationen` | Perform one organisation action as the signed-in member | `{ id }` with the organisation ID |
+| `GET /api/bewertungen` | Own saved assessments with revision, recomputed overview, selected status values, previous ID and reminder date | `{ bewertungen: [...] }` |
 | `POST /api/bewertungen` | Save `{ stand }` as a new assessment (max. 200 per account, 409 `ZU_VIELE`) | `201 { id, revision: 1 }` |
 | `GET /api/bewertungen/{id}` | One own assessment | `{ id, vorherigeId, revision, erstelltAm, aktualisiertAm, stand }` |
 | `PUT /api/bewertungen/{id}` | Replace its state with `{ stand, revision }`; 409 `KONFLIKT` if `revision` is no longer current | `{ gespeichert: true, revision }` |
@@ -101,6 +106,15 @@ Edits send `{ fassung, status, notiz }`, removal sends `{ fassung, entfernen: tr
 Each write replaces the entry's `fassung` UUID. Stale tokens, duplicate or
 missing suggestions and the selection limit return 409.
 
+Organisation actions use the [strict request schema](../src/lib/organisation.ts)
+and the account save rate limit. Creation takes `name` and an explicit `modus`
+(`anonym` or `namentlich`). Only the creator can invite by email (30 per hour)
+or dissolve the organisation. Joining consumes `einladung` once for the invited
+address within seven days. Sharing checks the member's `bewertung` ID, current
+`revision`, organisation `id` and `modus`. Withdrawal uses both IDs. Leaving
+removes all of that member's shares in the organisation. The server renders
+views at `/konto/organisation/{id}` and named details with `?bewertung={id}`.
+
 ## Advice requests
 
 `/api/umsetzung` accepts either `{ art: "vorlage", thema, bereich }` for a generic
@@ -116,6 +130,11 @@ the top level; chat and catalogue requests send it as `assessment.ebene`. The
 level selects the question wording used for evidence. The UI sets `orgTyp` to `Kommune`; department and role
 can be empty. Answers map canonical question IDs to integer values from zero
 through four. Omit skipped questions.
+
+Chat and catalogue accept optional `dokumente`, an array of up to three
+nonempty strings totalling at most 24,000 UTF-16 code units within the request
+byte limit. The browser accepts files of at most 5 MiB each and PDFs up to
+100 pages. It sends extracted text separately from the conversation.
 
 Chat and catalogue requests accept an empty or omitted `assessment.antworten`.
 The server then sends context and conversation without assessment scores.

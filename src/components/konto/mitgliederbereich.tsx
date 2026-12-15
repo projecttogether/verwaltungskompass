@@ -1,5 +1,7 @@
 "use client";
 
+import { Organisationen } from "./organisation";
+import type { Organisation } from "@/lib/organisation";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -33,7 +35,7 @@ const PHASE_TEXT: Record<BewertungUebersicht["phase"], string> = {
   chat: "In Beratung",
 };
 
-export function Mitgliederbereich(props: { email: string; admin: boolean; profil: Profil; bewertungen: BewertungKarte[] }) {
+export function Mitgliederbereich(props: { email: string; admin: boolean; profil: Profil; organisationen: Organisation[]; bewertungen: BewertungKarte[] }) {
   useEffect(() => { void authClient.getSession(); }, []);
   return (
     <div style={stil.seite}>
@@ -51,6 +53,7 @@ export function Mitgliederbereich(props: { email: string; admin: boolean; profil
           <a href="/check?neu=1" className="btn-primary" style={stil.knopfPrimaer}>Neue Bewertung starten</a>
         </div>
         <Bewertungsliste start={props.bewertungen} />
+        <Organisationen liste={props.organisationen} />
         <ProfilFormular start={props.profil} />
         <KontoLoeschen />
       </div>
@@ -330,6 +333,8 @@ function KontoLoeschen() {
           <>
             <p style={{ ...stil.text, marginBottom: "16px" }}>
               Das Konto und alle gespeicherten Bewertungen werden nach 30 Tagen endgültig gelöscht. Bis dahin können Sie es wiederherstellen.
+              Ihre Freigaben enden sofort und bleiben auch nach einer Wiederherstellung aufgehoben.
+              Bei endgültiger Löschung werden von Ihnen geleitete Organisationen aufgelöst.
               Zur Bestätigung senden wir Ihnen einen Code per E-Mail.
             </p>
             {schritt === "start" ? (

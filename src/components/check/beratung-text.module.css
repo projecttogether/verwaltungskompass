@@ -1,0 +1,65 @@
+.antwort {
+  --tw-prose-bold: #fff;
+  --tw-prose-headings: #fff;
+  --tw-prose-links: #82e4c9;
+  overflow-wrap: anywhere;
+}
+.tabelle {
+  overflow-x: auto;
+  margin-block: 0.8em;
+  border: 1px solid #6876ab;
+  border-radius: 6px;
+}
+.tabelle table {
+  margin: 0;
+  width: 100%;
+  border-collapse: collapse;
+  color: inherit;
+  font-size: inherit;
+}
+.tabelle th, .tabelle td {
+  min-width: 7rem;
+  padding: 6px 9px;
+  vertical-align: top;
+  text-align: left;
+}
+.tabelle th {
+  color: #fff;
+  background: #394883;
+}
+.tabelle td {
+  border-top: 1px solid #6876ab;
+}
+.tabelle tr:nth-child(even) {
+  background: #ffffff0d;
+}
+.diagramm {
+  display: grid;
+  gap: 10px;
+  margin-block: 12px 4px;
+  padding-top: 10px;
+  border-top: 1px solid #6876ab;
+}
+.diagramm figcaption {
+  font-weight: 700;
+  color: #b6f5e3;
+}
+.zeile {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.zeile strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.skala {
+  margin-top: 3px;
+  background: #ffffff26;
+  border-radius: 3px;
+}
+.skala div {
+  height: 7px;
+  border-radius: inherit;
+  background: #64d2b4;
+}

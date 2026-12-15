@@ -14,6 +14,7 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
     aktiv: dienste !== null,
     mitglied: null,
     bewertung: null,
+    organisationen: [],
     angefragt: dienste && parameter.bewertung ? parameter.bewertung : null,
     neu: parameter.neu === "1",
     speichern: parameter.speichern === "1",
@@ -24,6 +25,7 @@ export default async function CheckPage({ searchParams }: { searchParams: Promis
     if (!vorgemerkt) {
       try {
         konto.mitglied.profil = await dienste.konten.profil(mitglied.id);
+        konto.organisationen = await dienste.organisationen.liste(mitglied.id);
         if (parameter.bewertung) {
           const gespeichert = await dienste.bewertungen.lade(mitglied.id, parameter.bewertung);
           if (gespeichert?.stand) konto.bewertung = { id: gespeichert.id, vorherigeId: gespeichert.vorherigeId, revision: gespeichert.revision, stand: gespeichert.stand };

@@ -14,12 +14,13 @@ export default async function KontoSeite() {
   if (mitglied.loeschungBeantragtAm) {
     return <KontoVorgemerkt email={mitglied.email} endgueltigAm={mitglied.endgueltigAm!.toISOString()} />;
   }
-  const [profil, bewertungen] = await Promise.all([dienste.konten.profil(mitglied.id), dienste.bewertungen.liste(mitglied.id)]);
+  const [profil, bewertungen, organisationen] = await Promise.all([dienste.konten.profil(mitglied.id), dienste.bewertungen.liste(mitglied.id), dienste.organisationen.liste(mitglied.id)]);
   return (
     <Mitgliederbereich
       email={mitglied.email}
       admin={mitglied.admin || mitglied.adminNeuAnmelden}
       profil={profil}
+      organisationen={organisationen}
       bewertungen={bewertungen.map((b) => ({ id: b.id, vorherigeId: b.vorherigeId, erinnerungAm: b.erinnerungAm?.toISOString() ?? null, erstelltAm: b.erstelltAm.toISOString(), aktualisiertAm: b.aktualisiertAm.toISOString(), uebersicht: b.uebersicht, status: b.status }))}
     />
   );

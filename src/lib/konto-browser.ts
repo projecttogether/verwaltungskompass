@@ -1,3 +1,4 @@
+import type { OrgAktion } from "./organisation";
 import type { BewertungStand } from "./bewertung";
 import type { Aenderung, Fortschritt } from "./fortschritt";
 import type { Profil } from "./konten";
@@ -21,6 +22,10 @@ async function senden(url: string, methode: string, body?: unknown, keepalive = 
 }
 
 export const kontoBrowser = {
+  async organisation(aktion: OrgAktion) {
+    const daten = await senden("/api/organisationen", "POST", aktion);
+    return String(daten.id);
+  },
   async erstelleBewertung(stand: BewertungStand): Promise<{ id: string; revision: number }> {
     const daten = await senden("/api/bewertungen", "POST", { stand });
     return { id: String(daten.id), revision: Number(daten.revision) };

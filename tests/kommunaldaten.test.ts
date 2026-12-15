@@ -120,3 +120,14 @@ test("base data route answers without AI and reports unknown names", async () =>
   assert.match(bekannt.quelle, /^Destatis, Stand /);
   assert.deepEqual(await (await GET(new Request("http://localhost/api/kommunaldaten?name=Irgendwo"))).json(), { gefunden: false });
 });
+
+test("debt charts use the municipality and state figures from the same official release", async () => {
+  const chart = (name: string) => GET(new Request(`http://localhost/api/kommunaldaten?diagramm=schulden&name=${encodeURIComponent(name)}`)).json();
+  const stadt = "Flensburg, Stadt (Schleswig-Holstein)";
+  const daten = findeGrunddaten(stadt)!.schulden!;
+  assert.deepEqual(await chart(stadt), {
+    stand: grunddaten.schulden.stand,
+    werte: [{ label: "Flensburg", wert: daten.proKopf }, { label: "Durchschnitt in Schleswig-Holstein", wert: daten.landProKopf }],
+  });
+  assert.equal(await chart("Freie Eingabe"), null);
+});

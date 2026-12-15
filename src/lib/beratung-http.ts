@@ -37,8 +37,8 @@ export const beratungHttp: BeratungTransport = {
     if (typeof data.erklaerung !== "string" || !data.erklaerung.trim()) throw new Error("Leere Einschätzung");
     return data.erklaerung;
   },
-  async chat({ kiAnbieter, ...kontext }, messages, signal, onChunk, bewertungId) {
-    const res = await fetch("/api/chat", { method: "POST", headers: headers(kiAnbieter), body: JSON.stringify({ ...payload(kontext, messages), bewertungId }), signal });
+  async chat({ kiAnbieter, ...kontext }, messages, signal, onChunk, bewertungId, dokumente) {
+    const res = await fetch("/api/chat", { method: "POST", headers: headers(kiAnbieter), body: JSON.stringify({ ...payload(kontext, messages), bewertungId, dokumente }), signal });
     if (!res.ok) throw new Error("KI-Beratung ist derzeit nicht verfügbar.");
     const reader = res.body?.getReader();
     if (!reader) throw new Error("Kein Stream");
@@ -58,8 +58,8 @@ export const beratungHttp: BeratungTransport = {
     const [text, ende] = full.split(CHAT_ENDE);
     return { text, vollstaendig: ende === "vollstaendig" };
   },
-  async katalog({ kiAnbieter, ...kontext }, messages, signal, bisherigerKatalog, bewertungId) {
+  async katalog({ kiAnbieter, ...kontext }, messages, signal, bisherigerKatalog, bewertungId, dokumente) {
     const { messages: chatHistory, ...body } = payload(kontext, messages);
-    return post("/api/katalog", { ...body, bewertungId, chatHistory, bisherigerKatalog, nurAktualisieren: bisherigerKatalog !== null }, signal, kiAnbieter);
+    return post("/api/katalog", { ...body, bewertungId, dokumente, chatHistory, bisherigerKatalog, nurAktualisieren: bisherigerKatalog !== null }, signal, kiAnbieter);
   },
 };

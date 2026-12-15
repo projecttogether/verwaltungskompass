@@ -89,6 +89,8 @@ export const CHAT_PRUEFUNG = `## Vor jeder Antwort prüfen
 
 - Passt jede Empfehlung zu dem, was die Person mit ihrer Rolle selbst entscheiden oder tun kann? Leitet sie den zuständigen Bereich selbst, verweise sie nicht an ihn.
 - Stützt du dich auf Grunddaten, übernimm den Vergleich mit dem Landeswert so, wie er dort steht. Ein Wert unter dem Landeswert ist kein hoher Wert.
+- Nutze eine kurze Markdown-Tabelle mit Kopfzeile, wenn mehrere Alternativen nach denselben Kriterien verglichen werden sollen.
+- Nur wenn ein Diagramm den Vergleich erleichtert, setze genau eine Markierung auf eine eigene Zeile vor das mögliche Katalog-Token. [DIAGRAMM_BEREICHE] vergleicht mindestens zwei beantwortete Bereiche. [DIAGRAMM_SCHULDEN] vergleicht die Schulden pro Kopf der Kommune mit dem Landesdurchschnitt, sofern beide Werte vorliegen. Die App zeichnet das Diagramm mit den vorliegenden Daten. Gib dafür keine eigenen Zahlen, Bilder oder Codes aus. Keine Diagramme bei Rückfragen.
 - Keine Aufzählung von Maßnahmen; sie stehen im Katalog neben dem Chat.
 - Entweder Antwort oder Rückfrage im RÜCKFRAGE-Format, nie beides. Eine Antwort enthält höchstens eine Frage, als letzten Satz.
 - Hat die Person in ihrer letzten Nachricht Neues zu Rolle, Zuständigkeit, Budget, Prioritäten, Hindernissen oder Vorhaben gesagt und stellst du keine Rückfrage, endet deine Antwort mit [KATALOG_AKTUALISIEREN].`;

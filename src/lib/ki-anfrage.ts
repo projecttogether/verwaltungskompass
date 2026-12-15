@@ -60,6 +60,9 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
 
   const body = await leseKiAnfrage(req, auftrag.schema);
   if (body instanceof Response) return body;
+  // Provider errors can echo request data. Keep document text out of logs and stream errors.
+  const fehler = (e: unknown) => body && typeof body === "object" && "dokumente" in body && body.dokumente
+    ? new Error("Fehler bei einer Anfrage mit Dokumenten.") : e;
   const aufgabe = await auftrag.vorbereiten(body);
   if (aufgabe instanceof Response) return aufgabe;
 
@@ -89,8 +92,8 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
           controller.enqueue(enc.encode(CHAT_ENDE + ende));
           controller.close();
         } catch (error) {
-          console.error(`KI-Anbieter-Fehler (${auftrag.route}):`, error);
-          controller.error(error);
+          console.error(`KI-Anbieter-Fehler (${auftrag.route}):`, fehler(error));
+          controller.error(fehler(error));
         } finally {
           slot.beenden();
         }
@@ -106,7 +109,7 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
   try {
     text = await erzeugeKiText(ki, { ...anfrage, signal: slot.signal });
   } catch (error) {
-    console.error(`KI-Anbieter-Fehler (${auftrag.route}):`, error);
+    console.error(`KI-Anbieter-Fehler (${auftrag.route}):`, fehler(error));
     return nichtVerfuegbar();
   } finally {
     slot.beenden();
@@ -115,7 +118,7 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
     return auftrag.antwort(ohneGedankenstriche(text), body);
   } catch (error) {
     // For example a catalogue that fails validation; the browser keeps its last accepted one.
-    console.error(`Ungültige KI-Antwort (${auftrag.route}):`, error);
+    console.error(`Ungültige KI-Antwort (${auftrag.route}):`, fehler(error));
     return nichtVerfuegbar();
   }
 }

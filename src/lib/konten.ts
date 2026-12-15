@@ -1,7 +1,7 @@
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, isNotNull, lte, or } from "drizzle-orm";
 import type { Datenbank } from "./db";
-import { bewertung, mitglied, session, user, verification } from "./db/schema";
+import { bewertung, einladung, freigabe, mitglied, session, user, verification } from "./db/schema";
 import { loeschcodeMail, type MailVersand } from "./mail";
 
 export const WIEDERHERSTELLUNG_TAGE = 30;
@@ -61,8 +61,10 @@ export function erstelleKontoVerwaltung(options: { db: Datenbank; mail: MailVers
   async function beantrageLoeschung(userId: string) {
     await db.transaction(async (tx) => {
       const zeitpunkt = jetzt();
+      await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("update");
       await tx.insert(mitglied).values({ userId, loeschungBeantragtAm: zeitpunkt, aktualisiertAm: zeitpunkt })
         .onConflictDoUpdate({ target: mitglied.userId, set: { loeschungBeantragtAm: zeitpunkt, aktualisiertAm: zeitpunkt } });
+      await tx.delete(freigabe).where(eq(freigabe.userId, userId));
       await tx.update(bewertung).set({ erinnerungAm: null }).where(eq(bewertung.userId, userId));
       await tx.delete(session).where(eq(session.userId, userId));
       await tx.delete(verification).where(eq(verification.identifier, loeschId(userId)));
@@ -157,8 +159,9 @@ export function erstelleKontoVerwaltung(options: { db: Datenbank; mail: MailVers
       return geaendert.length;
     },
 
-    /** Removes accounts whose restore window has passed. Returns the number removed. */
+    /** Purges expired invitations and accounts past their restore window. Returns the number of accounts removed. */
     async bereinige(): Promise<number> {
+      await db.delete(einladung).where(lte(einladung.gueltigBis, jetzt()));
       const grenze = new Date(jetzt().getTime() - WIEDERHERSTELLUNG_TAGE * TAG_MS);
       const faellig = await db.select({ userId: mitglied.userId }).from(mitglied)
         .where(and(isNotNull(mitglied.loeschungBeantragtAm), lte(mitglied.loeschungBeantragtAm, grenze)));

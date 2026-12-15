@@ -149,7 +149,7 @@ export interface BewertungUebersicht {
   nachrichten: number;
 }
 
-function aktuellesErgebnis(stand: BewertungStand) {
+export function aktuellesErgebnis(stand: BewertungStand) {
   return stand.fragebogenVersion === FRAGEBOGEN_VERSION ? ergebnis(stand) : null;
 }
 

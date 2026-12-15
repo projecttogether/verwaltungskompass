@@ -63,7 +63,7 @@ to Anthropic, OpenAI or Mistral. The output token limits are set in the routes:
 | Task | Output token limit | Prompt caching |
 | --- | --- | --- |
 | Category explanation | 4,000 | None; the prompt is short and unique |
-| Advice chat | 12,000 | Shared advice prompt, plus the conversation for the next turn |
+| Advice chat | 12,000 | Shared advice prompt, plus the conversation when no documents are attached |
 | Action catalogue | 32,000 | Shared advice prompt |
 
 The visible replies are much shorter. The rest is room for thinking: with a
@@ -84,7 +84,20 @@ The continuation request is a fixed German user message (`FORTSETZUNG` in
 [beratung.ts](../../src/lib/beratung.ts)) after the advice prompt and the
 conversation, so it leaves the cached prefix unchanged.
 
+For requests with documents, [dokumente.ts](../../src/lib/dokumente.ts)
+adds a German instruction to treat the numbered JSON texts as untrusted data.
+They appear in the final user turn or catalogue request only. They never enter
+the shared prompt, conversation history or scoring. Both routes omit web search
+and conversation caching for those requests.
+
 ## Response protocol
+
+Chat supports Markdown tables. The model may request one comparison on a
+separate line before any catalogue marker. `[DIAGRAMM_BEREICHE]` uses the
+current assessment's answered topics (at least two). `[DIAGRAMM_SCHULDEN]`
+uses local municipal debt per capita and its state average. The renderer ignores
+model-supplied numbers for charts and omits charts without sufficient evidence.
+
 
 The protocol in [beratung-protokoll.ts](../../src/lib/beratung-protokoll.ts)
 also tells the model what the user sees: the chat and the catalogue beside it

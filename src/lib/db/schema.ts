@@ -1,5 +1,6 @@
-import { pgTable, date, text, timestamp, boolean, jsonb, index, integer, primaryKey, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { pgTable, date, text, timestamp, boolean, jsonb, index, integer, primaryKey, uniqueIndex, foreignKey, type AnyPgColumn } from "drizzle-orm/pg-core";
 import type { BewertungStand } from "../bewertung";
+import type { Beitrag, Modus } from "../organisation";
 import type { Fortschritt } from "../fortschritt";
 
 const zeit = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -103,4 +104,36 @@ export const nutzung = pgTable("nutzung", {
   anzahl: integer("anzahl").notNull(),
 }, (t) => [primaryKey({ columns: [t.tag, t.ereignis, t.angemeldet] })]);
 
-export const schema = { user, session, account, verification, mitglied, bewertung, einwilligung, kommunalCache, nutzung };
+export const organisation = pgTable("organisation", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  modus: text("modus", { enum: ["anonym", "namentlich"] }).$type<Modus>().notNull(),
+  adminId: text("admin_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+});
+
+export const zugehoerigkeit = pgTable("zugehoerigkeit", {
+  orgId: text("org_id").notNull().references(() => organisation.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+}, t => [primaryKey({ columns: [t.orgId, t.userId] }), index("zugehoerigkeit_user_idx").on(t.userId)]);
+
+export const einladung = pgTable("einladung", {
+  id: text("id").primaryKey(),
+  orgId: text("org_id").notNull().references(() => organisation.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  gueltigBis: zeit("gueltig_bis").notNull(),
+}, t => [uniqueIndex("einladung_empfaenger_idx").on(t.orgId, t.email)]);
+
+export const freigabe = pgTable("freigabe", {
+  orgId: text("org_id").notNull(),
+  userId: text("user_id").notNull(),
+  bewertungId: text("bewertung_id").notNull().references(() => bewertung.id, { onDelete: "cascade" }),
+  stand: jsonb("stand").$type<Beitrag>().notNull(),
+  katalog: jsonb("katalog").$type<BewertungStand["katalog"]>(),
+  geteiltAm: zeit("geteilt_am").notNull(),
+}, t => [
+  primaryKey({ columns: [t.orgId, t.userId, t.bewertungId] }),
+  foreignKey({ columns: [t.orgId, t.userId], foreignColumns: [zugehoerigkeit.orgId, zugehoerigkeit.userId] }).onDelete("cascade"),
+  index("freigabe_bewertung_idx").on(t.bewertungId),
+]);
+
+export const schema = { organisation, zugehoerigkeit, einladung, freigabe, user, session, account, verification, mitglied, bewertung, einwilligung, kommunalCache, nutzung };
