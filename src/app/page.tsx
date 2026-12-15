@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { anbieterLabel } from "@/lib/ki-auswahl";
 import { getAiCapabilities } from "@/lib/ai-config";
 import { rechtstexte } from "@/lib/inhalte";
 import { seitenKonto } from "@/lib/konto-seite";
@@ -13,7 +14,8 @@ import styles from "@/components/startseite/startseite.module.css";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const { advice, anbieter } = getAiCapabilities();
+  const { advice, optionen, serverort } = getAiCapabilities();
+  const anbieter = new Intl.ListFormat("de", { type: "disjunction" }).format(optionen.map(anbieterLabel));
   const { dienste, mitglied } = await seitenKonto();
   const startseite = leseStartseite(advice);
   return (
@@ -101,7 +103,7 @@ export default async function HomePage() {
             <p style={{ marginTop: "14px", fontSize: "13px", color: "#ffffff" }}>
               Kostenlos, ohne Anmeldung.
             </p>
-            <DatenschutzHinweis variante="kurz" kiAnbieter={anbieter} konten={!!dienste} datenschutzSeite={rechtstexte().datenschutz}
+            <DatenschutzHinweis variante="kurz" kiAnbieter={anbieter || null} serverort={serverort} konten={!!dienste} datenschutzSeite={rechtstexte().datenschutz}
               style={{ marginTop: "8px", maxWidth: "520px", fontSize: "12px", lineHeight: 1.6, color: "rgba(255,255,255,0.75)" }} />
           </div>
           {startseite.einstieg && (

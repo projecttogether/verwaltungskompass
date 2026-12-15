@@ -1,7 +1,7 @@
 import type { BeratungKontext } from "../src/lib/beratung";
 import { erstelleKatalog } from "../src/lib/massnahmenkatalog";
 
-export const kontext: BeratungKontext = { orgName: "Testkommune", orgTyp: "Kommune", funktion: "Amtsleitung", positionFachbereich: "Personal", ebene: "gesamtverwaltung", antworten: { f1: 4 } };
+export const kontext: BeratungKontext = { kiAnbieter: "anthropic", orgName: "Testkommune", orgTyp: "Kommune", funktion: "Amtsleitung", positionFachbereich: "Personal", ebene: "gesamtverwaltung", antworten: { f1: 4 } };
 
 export function katalog(titel = "Lernzeit vereinbaren") {
   return erstelleKatalog(JSON.stringify({ massnahmen: [{ titel, beschreibung: "Wöchentliche Lernzeit mit dem Team vereinbaren.", bereich: "Personal", aufwand: "niedrig", verantwortung: "eigen" }] }), "Testkommune");

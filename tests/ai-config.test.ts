@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { kiBeimStart } from "../src/lib/ki-auswahl";
 import { fehlendeKiEinstellungen, getAiCapabilities, leseKiEinstellungen, meldeKiEinstellungen } from "../src/lib/ai-config";
 
 test("the provider follows AI_PROVIDER, otherwise the available key: Anthropic, OpenAI, Mistral", () => {
@@ -43,10 +44,37 @@ test("server start logs the active model, or why AI stays off only when it was m
   assert.ok([...info.mock.calls, ...warn.mock.calls].every((call) => !String(call.arguments[0]).includes("geheim")), "keys are never logged");
 });
 
-test("privacy notices name the configured provider's company, and none without AI", () => {
-  assert.deepEqual(getAiCapabilities({}), { advice: false, anbieter: null });
-  assert.deepEqual(getAiCapabilities({ ANTHROPIC_API_KEY: "a" }), { advice: false, anbieter: null }, "incomplete settings mean no AI");
-  assert.deepEqual(getAiCapabilities({ ANTHROPIC_API_KEY: "a", AI_MODEL: "m" }), { advice: true, anbieter: "Anthropic" });
-  assert.deepEqual(getAiCapabilities({ OPENAI_API_KEY: "o", AI_MODEL: "m" }), { advice: true, anbieter: "OpenAI" });
-  assert.deepEqual(getAiCapabilities({ AI_PROVIDER: "mistral", MISTRAL_API_KEY: "m", AI_MODEL: "m" }), { advice: true, anbieter: "Mistral AI" });
+test("only configured providers reach the browser and spare keys stay inactive", () => {
+  for (const env of [{}, { ANTHROPIC_API_KEY: "a" }]) {
+    assert.deepEqual(getAiCapabilities(env), { advice: false, optionen: [], serverort: null });
+  }
+  for (const [id, name] of [["anthropic", "Anthropic"], ["openai", "OpenAI"], ["mistral", "Mistral AI"]]) {
+    const env = { AI_PROVIDER: id, AI_MODEL: "m", ANTHROPIC_API_KEY: "a", MISTRAL_API_KEY: "m", OPENAI_API_KEY: "o" };
+    assert.deepEqual(getAiCapabilities(env), { advice: true, optionen: [{ id, name, speicherort: null }], serverort: null });
+    assert.equal(leseKiEinstellungen(env, null)?.anbieter, id);
+    assert.equal(leseKiEinstellungen(env, id === "openai" ? "anthropic" : "openai"), null);
+  }
+});
+
+test("scoped models use their own key and effort, with no silent fallback or client settings", () => {
+  const env = {
+    AI_MODEL: "legacy", AI_EFFORT: "high", OPENAI_API_KEY: "spare", APP_SERVER_LOCATION: "Beispielstadt",
+    AI_MODEL_ANTHROPIC: "model-a", ANTHROPIC_API_KEY: "key-a", AI_STORAGE_ANTHROPIC: "USA",
+    AI_MODEL_MISTRAL: "model-m", MISTRAL_API_KEY: "key-m", AI_STORAGE_MISTRAL: "EU", AI_EFFORT_MISTRAL: "low",
+  };
+  const auswahl = getAiCapabilities(env);
+  assert.deepEqual(auswahl, { advice: true, serverort: "Beispielstadt", optionen: [
+    { id: "mistral", name: "Mistral AI", speicherort: "EU" }, { id: "anthropic", name: "Anthropic", speicherort: "USA" },
+  ] });
+  assert.deepEqual(leseKiEinstellungen(env, "mistral"), { anbieter: "mistral", modell: "model-m", apiKey: "key-m", effort: "low" });
+  assert.deepEqual(leseKiEinstellungen(env, "anthropic"), { anbieter: "anthropic", modell: "model-a", apiKey: "key-a" });
+  for (const wert of [null, "", "openai", "toString", "mistral, anthropic"]) assert.equal(leseKiEinstellungen(env, wert), null);
+  assert.equal(getAiCapabilities({ ...env, AI_PROVIDER: "anthropic" }).optionen[0].id, "anthropic");
+  assert.equal(getAiCapabilities({ ...env, AI_PROVIDER: "openai" }).advice, false);
+  assert.equal(getAiCapabilities({ ...env, ANTHROPIC_API_KEY: "" }).optionen.length, 1);
+  assert.equal(kiBeimStart(auswahl.optionen), "mistral");
+  assert.equal(kiBeimStart(auswahl.optionen, { kiAnbieter: "anthropic" }), "anthropic");
+  for (const alt of [{}, { kiAnbieter: null }, { kiAnbieter: "openai" }] as const) {
+    assert.equal(kiBeimStart(auswahl.optionen, alt), null, "restoring never substitutes the current default");
+  }
 });

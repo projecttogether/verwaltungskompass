@@ -157,6 +157,11 @@ Privacy notices and legal pages, with and without AI settings:
     with AI enabled and links to the privacy policy only when
     `inhalte/datenschutz.md` exists. In the browser's network panel, no AI
     request leaves before the results page or an explicit start of direct advice.
+    Configure two loopback providers and public location labels. Check both choices
+    and “Ohne KI” in new, reloaded and saved assessments. Cancel a switch and
+    verify that the recipient stays unchanged. Confirm it during a reply and
+    verify that later requests include the new ID and old chunks stay hidden.
+    With AI off, scoring works and no advice requests leave the browser.
 11. `/datenschutz` and `/nutzungsbedingungen` render the content files. Point
     `KOMPASS_INHALTE_DIR` at a folder without them: both answer 404 and the
     footer and `/anmelden` links disappear.

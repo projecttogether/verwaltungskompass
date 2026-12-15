@@ -750,3 +750,51 @@ test("pins survive missing suggestions, answer edits and a reload before returni
   b.setKontext(kontext, true);
   assert.equal(b.getSnapshot().katalog, null, "a new assessment does not inherit pins");
 });
+
+test("switching cancels every old request, resumes a pending turn once and respects Ohne KI", async () => {
+  const alt = deferred<string>();
+  const abbrueche: AbortSignal[] = [];
+  const aufrufe: string[] = [];
+  const antwort = async (art: string, ctx: BeratungKontext, signal: AbortSignal) => {
+    aufrufe.push(`${art}:${ctx.kiAnbieter}`);
+    if (ctx.kiAnbieter === "mistral") {
+      abbrueche.push(signal);
+      return alt.promise;
+    }
+    return "Neu";
+  };
+  const b = createBeratung({
+    erklaerung: (ctx, _, signal) => antwort("text", ctx, signal),
+    chat: async (ctx, _, signal, chunk) => {
+      const text = await antwort("chat", ctx, signal);
+      chunk(text);
+      return fertig(text);
+    },
+    katalog: async (ctx, _, signal) => katalog(await antwort("katalog", ctx, signal)),
+  });
+  b.setKontext({ ...kontext, kiAnbieter: "mistral" }, true);
+  b.start();
+  b.aktualisiereKontext({ ...kontext, kiAnbieter: null }, false);
+  b.start();
+  await b.sendMessage("Pause");
+  await b.refreshKatalog();
+  assert.equal(abbrueche.length, 3);
+  assert.ok(abbrueche.every((s) => s.aborted));
+  assert.equal(aufrufe.length, 3);
+  b.aktualisiereKontext({ ...kontext, kiAnbieter: "anthropic" }, true);
+  b.start();
+  await settle();
+  alt.resolve("Veraltet");
+  await settle();
+  const stand = b.getSnapshot();
+  assert.equal(stand.messages.length, 2);
+  assert.equal(stand.messages[1].content, "Neu");
+  assert.equal(stand.streamContent, null);
+  assert.equal(stand.erklaerungen.strategie, "Neu");
+  assert.equal(stand.katalog?.massnahmen[0].titel, "Neu");
+  assert.deepEqual(aufrufe.slice(3).sort(), ["chat:anthropic", "katalog:anthropic", "text:anthropic"]);
+  b.aktualisiereKontext({ ...kontext, kiAnbieter: null }, false);
+  assert.deepEqual(b.getSnapshot().erklaerungen, {});
+  assert.equal(b.getSnapshot().katalog, stand.katalog);
+  assert.equal(b.getSnapshot().messages, stand.messages);
+});

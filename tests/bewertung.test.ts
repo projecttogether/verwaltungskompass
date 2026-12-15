@@ -22,6 +22,11 @@ test("saved state is validated with the canonical answer and catalogue rules", (
       { role: "assistant", content: "Antwort", rueckfrage: { frage: "Was?", optionen: ["A", "B"] } },
     ],
   });
+  for (const kiAnbieter of ["mistral", "anthropic", "openai", null, undefined] as const) {
+    const alt = JSON.parse(JSON.stringify({ ...stand, kiAnbieter }));
+    assert.equal(leseBewertungStand(alt).kiAnbieter, kiAnbieter);
+    assert.equal(JSON.parse(gespeicherteForm(alt)).kiAnbieter, kiAnbieter);
+  }
   const gelesen = leseBewertungStand(JSON.parse(JSON.stringify(stand)));
   assert.deepEqual(gelesen.nachrichten.map((n) => n.content), ["Frage", "Antwort"], "error notices are not saved");
   assert.equal(gelesen.katalog?.massnahmen.length, 1);
@@ -32,6 +37,7 @@ test("saved state is validated with the canonical answer and catalogue rules", (
     { ...stand, antworten: { f1: 5 } },
     { ...stand, antworten: { unbekannt: 1 } },
     { ...stand, phase: "fertig" },
+    { ...stand, kiAnbieter: "fremd" },
     { ...stand, kontext: { ...stand.kontext, orgName: " " } },
     { ...stand, kontext: { ...stand.kontext, ebene: "land" } },
     { ...stand, katalog: { massnahmen: [] } },

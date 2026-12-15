@@ -8,26 +8,31 @@ import type { BeratungTransport, BeratungKontext, Nachricht } from "./beratung";
  */
 export const CHAT_ENDE = "\0";
 
-async function post(url: string, body: object, signal: AbortSignal): Promise<Record<string, unknown>> {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+function headers(kiAnbieter: BeratungKontext["kiAnbieter"]) {
+  if (!kiAnbieter) throw new Error("KI ist ausgeschaltet.");
+  return { "Content-Type": "application/json", "X-KI-Anbieter": kiAnbieter };
+}
+
+async function post(url: string, body: object, signal: AbortSignal, kiAnbieter: BeratungKontext["kiAnbieter"]): Promise<Record<string, unknown>> {
+  const res = await fetch(url, { method: "POST", headers: headers(kiAnbieter), body: JSON.stringify(body), signal });
   if (!res.ok) throw new Error("KI-Beratung ist derzeit nicht verfügbar.");
   const data: unknown = await res.json();
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Ungültige KI-Antwort");
   return data as Record<string, unknown>;
 }
 
-function payload(kontext: BeratungKontext, messages: Nachricht[]) {
+function payload(kontext: Omit<BeratungKontext, "kiAnbieter">, messages: Nachricht[]) {
   return { ...kontext, assessment: { antworten: kontext.antworten, ebene: kontext.ebene }, messages: waehleKiVerlauf(messages) };
 }
 
 export const beratungHttp: BeratungTransport = {
-  async erklaerung(kontext, kategorie, signal) {
-    const data = await post("/api/erklaerung", { ...kontext, kategorie }, signal);
+  async erklaerung({ kiAnbieter, ...kontext }, kategorie, signal) {
+    const data = await post("/api/erklaerung", { ...kontext, kategorie }, signal, kiAnbieter);
     if (typeof data.erklaerung !== "string" || !data.erklaerung.trim()) throw new Error("Leere Einschätzung");
     return data.erklaerung;
   },
-  async chat(kontext, messages, signal, onChunk, bewertungId) {
-    const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload(kontext, messages), bewertungId }), signal });
+  async chat({ kiAnbieter, ...kontext }, messages, signal, onChunk, bewertungId) {
+    const res = await fetch("/api/chat", { method: "POST", headers: headers(kiAnbieter), body: JSON.stringify({ ...payload(kontext, messages), bewertungId }), signal });
     if (!res.ok) throw new Error("KI-Beratung ist derzeit nicht verfügbar.");
     const reader = res.body?.getReader();
     if (!reader) throw new Error("Kein Stream");
@@ -47,8 +52,8 @@ export const beratungHttp: BeratungTransport = {
     const [text, ende] = full.split(CHAT_ENDE);
     return { text, vollstaendig: ende === "vollstaendig" };
   },
-  async katalog(kontext, messages, signal, bisherigerKatalog, bewertungId) {
+  async katalog({ kiAnbieter, ...kontext }, messages, signal, bisherigerKatalog, bewertungId) {
     const { messages: chatHistory, ...body } = payload(kontext, messages);
-    return post("/api/katalog", { ...body, bewertungId, chatHistory, bisherigerKatalog, nurAktualisieren: bisherigerKatalog !== null }, signal);
+    return post("/api/katalog", { ...body, bewertungId, chatHistory, bisherigerKatalog, nurAktualisieren: bisherigerKatalog !== null }, signal, kiAnbieter);
   },
 };

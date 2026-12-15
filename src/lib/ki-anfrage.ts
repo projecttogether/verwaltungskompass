@@ -51,9 +51,9 @@ const nichtVerfuegbar = () => NextResponse.json({ error: "KI-Beratung ist derzei
  * streamed reply.
  */
 export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auftrag: KiRouteAuftrag<S>): Promise<Response> {
-  const ki = leseKiEinstellungen();
+  const ki = leseKiEinstellungen(process.env, req.headers.get("X-KI-Anbieter"));
   if (!ki) {
-    return NextResponse.json({ code: "AI_UNAVAILABLE", error: "KI-Beratung ist hier nicht aktiviert." }, { status: 503 });
+    return NextResponse.json({ code: "AI_UNAVAILABLE", error: "Die gewählte KI-Beratung ist nicht verfügbar." }, { status: 503 });
   }
   const limit = await pruefeKiLimit(req);
   if (limit) return limit;
