@@ -115,7 +115,8 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
       if (!org.admin) return { ...basis, werte: null, freigaben: [] };
       if (org.modus === "anonym") {
         const zeilen = await db.select({ stand: freigabe.stand }).from(freigabe)
-          .innerJoin(organisation, eq(organisation.id, freigabe.orgId)).where(leitung(userId, id));
+          .innerJoin(organisation, eq(organisation.id, freigabe.orgId)).where(leitung(userId, id))
+          .orderBy(freigabe.geteiltAm, freigabe.userId);
         return { ...basis, werte: mittelwerte(zeilen.map(z => z.stand)), freigaben: [] };
       }
       const freigaben = await db.select({ id: freigabe.bewertungId, email: user.email, geteiltAm: freigabe.geteiltAm, stand: freigabe.stand })
