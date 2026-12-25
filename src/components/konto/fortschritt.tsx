@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { kontoBrowser, KontoAnfrageFehler, formatiereDatumZeit } from "@/lib/konto-browser";
 import { STATUS, MAX_NOTIZ, type Fortschritt, type Status, type Aenderung } from "@/lib/fortschritt";
+import { Symbol } from "@/components/check/symbol";
 import * as stil from "./stil";
 
 type Bearbeitung = { massnahme: Fortschritt["massnahme"]; bisher?: Fortschritt };
@@ -98,10 +99,10 @@ function FortschrittDialog({ massnahme, bisher, speichern, schliessen }: Bearbei
         {fehler && <p role="alert" style={{ color: "#b91c1c", fontSize: "14px" }}>{fehler}</p>}
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <button type="submit" className="btn-primary" style={stil.knopfPrimaer} disabled={aktiv}>
-            {aktiv ? "Wird gespeichert…" : entfernen ? "Ja, entfernen" : "Fortschritt speichern"}
+            {aktiv ? "Wird gespeichert…" : entfernen ? "− Ja, entfernen" : <><Symbol name="haken" /> Fortschritt speichern</>}
           </button>
-          <button type="button" onClick={schliessen} disabled={aktiv}>Abbrechen</button>
-          {bisher && !entfernen && <button type="button" onClick={() => setEntfernen(true)} disabled={aktiv} className="text-red-700 underline">Aus Auswahl entfernen</button>}
+          <button type="button" onClick={schliessen} disabled={aktiv}>× Abbrechen</button>
+          {bisher && !entfernen && <button type="button" onClick={() => setEntfernen(true)} disabled={aktiv} className="text-red-700 underline">− Aus Auswahl entfernen</button>}
         </div>
       </form>
     </dialog>
@@ -119,7 +120,7 @@ export function Fortschrittsliste({ id, geaendert }: { id: string; geaendert: (l
           <p style={stil.text}><strong>{f.massnahme.titel}</strong> · {STATUS[f.status]}</p>
           <p style={stil.klein}>{f.massnahme.kommune} · {f.massnahme.bereich} · {formatiereDatumZeit(f.aktualisiertAm)}</p>
           {f.notiz && <p style={{ ...stil.text, whiteSpace: "pre-wrap", marginTop: "4px" }}>{f.notiz}</p>}
-          <button type="button" onClick={() => bearbeiten({ massnahme: f.massnahme, bisher: f })} style={stil.textLink}>Status und Notiz bearbeiten</button>
+          <button type="button" onClick={() => bearbeiten({ massnahme: f.massnahme, bisher: f })} style={stil.textLink}><Symbol name="bearbeiten" /> Status und Notiz bearbeiten</button>
         </div>
       ))}
       {dialog}

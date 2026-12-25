@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { SummaryText } from "./symbol";
 import { dokumentTexte, MAX_DATEIEN, MAX_MIB, MAX_ZEICHEN, type Dokument } from "@/lib/dokumente";
 
 export function Dokumente({ anbieter, dokumente, setzen, gesperrt }: {
@@ -41,9 +42,9 @@ export function Dokumente({ anbieter, dokumente, setzen, gesperrt }: {
           <div key={i} style={{ paddingBlock: 10, borderTop: "1px solid #5366ad", overflowWrap: "anywhere" }}>
             <strong>{i + 1}. {d.name}</strong> · {d.text.length} Zeichen
             <button type="button" className="btn-text" disabled={gesperrt || liest} style={{ color: "#82e4c9", marginLeft: 12, cursor: "pointer" }}
-              onClick={() => setzen(dokumente.filter((_, n) => n !== i))}>Entfernen</button>
-            <details>
-              <summary style={{ cursor: "pointer", color: "#82e4c9" }}>Erkannten Text prüfen</summary>
+              onClick={() => setzen(dokumente.filter((_, n) => n !== i))}>× Entfernen</button>
+            <details className="group">
+              <summary style={{ cursor: "pointer", color: "#82e4c9" }}>Erkannten Text prüfen <SummaryText /></summary>
               <p style={{ maxHeight: 180, overflowY: "auto", whiteSpace: "pre-wrap" }}>{d.text}</p>
             </details>
           </div>
@@ -61,7 +62,7 @@ export function Dokumente({ anbieter, dokumente, setzen, gesperrt }: {
         {liest && <p role="status">Text wird gelesen …</p>}
         {fehler && <p role="alert" style={{ color: "#ffd495" }}>{fehler}</p>}
         <button type="button" className="btn-primary" style={{ marginTop: 12, padding: "8px 14px", background: "#64d2b4", color: "#00115a", borderRadius: 4, cursor: "pointer" }}
-          onClick={() => dialog.current?.close()}>{liest ? "Abbrechen" : "Zurück zum Chat"}</button>
+          onClick={() => dialog.current?.close()}>{liest ? "× Abbrechen" : "← Zurück zum Chat"}</button>
       </dialog>
     </div>
   );

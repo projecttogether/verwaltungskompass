@@ -16,11 +16,22 @@ export function Symbol({ name }: { name: keyof typeof pfade }) {
   );
 }
 
+/** Says that a row opens and looks like a button, for rows that are buttons themselves. */
 export function AufklappText({ offen, details }: { offen: boolean; details?: boolean }) {
   return (
-    <span style={{ whiteSpace: "nowrap" }}>
-      {details ? (offen ? "Details ausblenden" : "Details anzeigen") : (offen ? "Ausblenden" : "Anzeigen")}{" "}
+    <span style={{ display: "inline-block", whiteSpace: "nowrap", border: "1px solid currentColor", borderRadius: "4px", padding: "3px 9px", fontWeight: 600 }}>
+      {details ? (offen ? "Details ausblenden" : "Details anzeigen") : (offen ? "Weniger anzeigen" : "Mehr anzeigen")}{" "}
       <Symbol name={offen ? "ausblenden" : "anzeigen"} />
     </span>
+  );
+}
+
+/** The same for a <summary> in <details className="group">, where the browser keeps the state. */
+export function SummaryText() {
+  return (
+    <>
+      <span className="group-open:hidden"><AufklappText offen={false} /></span>
+      <span className="hidden group-open:inline"><AufklappText offen /></span>
+    </>
   );
 }

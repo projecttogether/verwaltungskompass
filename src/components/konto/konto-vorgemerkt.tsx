@@ -32,7 +32,7 @@ export function KontoVorgemerkt({ email, endgueltigAm }: { email: string; endgue
           Bis dahin können Sie es mit allen Daten wiederherstellen.
         </p>
         <button type="button" onClick={() => void wiederherstellen()} disabled={laed} className="btn-primary" style={{ ...stil.knopfPrimaer, opacity: laed ? 0.6 : 1 }}>
-          {laed ? "Wird wiederhergestellt…" : "Konto wiederherstellen"}
+          {laed ? "Wird wiederhergestellt…" : "Konto wiederherstellen →"}
         </button>
         {fehler && <p role="alert" style={stil.fehlerText}>{fehler}</p>}
         <p style={{ ...stil.klein, marginTop: "24px" }}>

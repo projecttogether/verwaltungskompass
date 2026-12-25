@@ -12,6 +12,7 @@ import { Fortschrittsliste } from "./fortschritt";
 import type { Profil } from "@/lib/konten";
 import { kontoBrowser, formatiereDatum, formatiereDatumZeit } from "@/lib/konto-browser";
 import { authClient } from "@/lib/auth-client";
+import { AufklappText, Symbol } from "@/components/check/symbol";
 import { KommuneInput } from "@/components/check/kommune-input";
 import { loescheSitzung } from "@/components/check/sitzungsspeicher";
 import { Seitenkopf } from "./seitenkopf";
@@ -50,7 +51,7 @@ export function Mitgliederbereich(props: { email: string; admin: boolean; profil
             <h1 style={stil.titel}>Mein Bereich</h1>
             <p style={stil.text}>Wiederholen Sie den Check mit einer neuen Bewertung und vergleichen Sie die Ergebnisse.</p>
           </div>
-          <a href="/check?neu=1" className="btn-primary" style={stil.knopfPrimaer}>Neue Bewertung starten</a>
+          <a href="/check?neu=1" className="btn-primary" style={stil.knopfPrimaer}>Neue Bewertung starten →</a>
         </div>
         <Bewertungsliste start={props.bewertungen} />
         <Organisationen liste={props.organisationen} />
@@ -112,7 +113,7 @@ function Bewertungsliste({ start }: { start: BewertungKarte[] }) {
         <h2 id="bewertungen" style={{ ...stil.abschnittTitel, margin: 0 }}>Meine Bewertungen</h2>
         {liste.length > 1 && (
           vergleichHref
-            ? <a href={vergleichHref} className="btn-ghost" style={stil.knopfRahmen}>Auswahl vergleichen</a>
+            ? <a href={vergleichHref} className="btn-ghost" style={stil.knopfRahmen}>Auswahl vergleichen →</a>
             : <span style={stil.klein}>Zum Vergleichen zwei Bewertungen auswählen</span>
         )}
       </div>
@@ -162,10 +163,8 @@ function Bewertungsliste({ start }: { start: BewertungKarte[] }) {
                   <div style={{ marginTop: "12px" }}>
                     <button type="button" aria-expanded={offen === b.id} style={{ ...stil.textLink, textAlign: "left" }}
                       onClick={() => setOffen(offen === b.id ? null : b.id)}>
-                      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" style={{ display: "inline", transform: offen === b.id ? "rotate(90deg)" : undefined }}>
-                        <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" />
-                      </svg>{" "}
-                      Meine Maßnahmen · {b.status.filter((s) => s === "erledigt").length} von {b.status.length} erledigt
+                      Meine Maßnahmen · {b.status.filter((s) => s === "erledigt").length} von {b.status.length} erledigt{" "}
+                      <AufklappText offen={offen === b.id} />
                     </button>
                     {offen === b.id && <Fortschrittsliste id={b.id} geaendert={(neu) => {
                       setListe((alt) => alt.map((x) => x.id === b.id ? { ...x, status: neu.map((f) => f.status) } : x));
@@ -176,13 +175,13 @@ function Bewertungsliste({ start }: { start: BewertungKarte[] }) {
                   {bestaetigen === b.id ? (
                     <>
                       <span style={{ fontSize: "13px" }}>Bewertung mit allen ausgewählten Maßnahmen und Notizen endgültig löschen?</span>
-                      <button type="button" onClick={() => void loesche(b.id)} className="btn-ghost" style={stil.knopfGefahr}>Ja, löschen</button>
-                      <button type="button" onClick={() => setBestaetigen(null)} className="btn-ghost" style={stil.knopfRahmen}>Abbrechen</button>
+                      <button type="button" onClick={() => void loesche(b.id)} className="btn-ghost" style={stil.knopfGefahr}>× Ja, löschen</button>
+                      <button type="button" onClick={() => setBestaetigen(null)} className="btn-ghost" style={stil.knopfRahmen}>← Abbrechen</button>
                     </>
                   ) : (
                     <>
-                      {u && <a href={`/check?bewertung=${encodeURIComponent(b.id)}`} className="btn-ghost" style={stil.knopfRahmen}>Öffnen</a>}
-                      <button type="button" onClick={() => setBestaetigen(b.id)} className="btn-ghost" style={stil.knopfGefahr}>Löschen</button>
+                      {u && <a href={`/check?bewertung=${encodeURIComponent(b.id)}`} className="btn-ghost" style={stil.knopfRahmen}>Bewertung öffnen →</a>}
+                      <button type="button" onClick={() => setBestaetigen(b.id)} className="btn-ghost" style={stil.knopfGefahr}>× Bewertung löschen</button>
                     </>
                   )}
                 </div>
@@ -222,8 +221,8 @@ function Wiederholung({ bewertung: b }: { bewertung: BewertungKarte }) {
   return (
     <div style={{ borderTop: "1px solid #48538d", marginTop: 16, paddingTop: 14, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
       {b.uebersicht && b.uebersicht.beantworteteFragen > 0 && <>
-        {b.vorherigeId && <a className="btn-text" style={stil.textLink} href={`/konto/vergleich?a=${b.vorherigeId}&b=${b.id}`}>Mit vorheriger Bewertung vergleichen</a>}
-        <button type="button" className="btn-ghost" style={stil.knopfRahmen} disabled={wartet} onClick={() => void ausfuehren("start")}>Check wiederholen</button>
+        {b.vorherigeId && <a className="btn-text" style={stil.textLink} href={`/konto/vergleich?a=${b.vorherigeId}&b=${b.id}`}>Mit vorheriger Bewertung vergleichen →</a>}
+        <button type="button" className="btn-ghost" style={stil.knopfRahmen} disabled={wartet} onClick={() => void ausfuehren("start")}>Check wiederholen →</button>
       </>}
       <label style={{ ...stil.klein, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         Einmalige E-Mail zur Wiederholung
@@ -274,7 +273,7 @@ function ProfilFormular({ start }: { start: Profil }) {
           <input id="funktion" maxLength={300} value={profil.funktion} onChange={(e) => setze("funktion")(e.target.value)} placeholder="z. B. Sachbearbeitung, Abteilungsleitung" style={stil.eingabe} />
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
-          <button type="submit" disabled={status === "speichert"} className="btn-primary" style={stil.knopfPrimaer}>Profil speichern</button>
+          <button type="submit" disabled={status === "speichert"} className="btn-primary" style={stil.knopfPrimaer}><Symbol name="haken" /> Profil speichern</button>
           {status === "gespeichert" && <span role="status" style={{ fontSize: "13px", color: stil.farben.mint }}>✓ Gespeichert</span>}
           {status === "fehler" && <span role="alert" style={{ fontSize: "13px", color: stil.farben.rot }}>Speichern fehlgeschlagen</span>}
         </div>
@@ -327,7 +326,7 @@ function KontoLoeschen() {
               {endgueltigAm && ` Am ${formatiereDatum(endgueltigAm)} werden das Konto und alle Bewertungen endgültig gelöscht.`}
               {" "}Bis dahin können Sie es wiederherstellen, indem Sie sich erneut anmelden.
             </p>
-            <Link href="/" style={{ ...stil.textLink, display: "inline-block", marginTop: "14px" }}>Zur Startseite</Link>
+            <Link href="/" style={{ ...stil.textLink, display: "inline-block", marginTop: "14px" }}>Zur Startseite →</Link>
           </div>
         ) : (
           <>
@@ -339,7 +338,7 @@ function KontoLoeschen() {
             </p>
             {schritt === "start" ? (
               <button type="button" onClick={() => void codeAnfordern()} disabled={laed} className="btn-ghost" style={stil.knopfGefahr}>
-                {laed ? "Code wird gesendet…" : "Löschcode anfordern"}
+                {laed ? "Code wird gesendet…" : "Löschcode per E-Mail anfordern →"}
               </button>
             ) : (
               <form onSubmit={loeschen} style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "flex-end" }}>
@@ -349,7 +348,7 @@ function KontoLoeschen() {
                     style={{ ...stil.eingabe, letterSpacing: "6px", textAlign: "center" }} />
                 </div>
                 <button type="submit" disabled={laed || code.length !== 6} className="btn-ghost" style={{ ...stil.knopfGefahr, opacity: laed || code.length !== 6 ? 0.5 : 1 }}>
-                  Konto löschen
+                  × Konto löschen
                 </button>
               </form>
             )}

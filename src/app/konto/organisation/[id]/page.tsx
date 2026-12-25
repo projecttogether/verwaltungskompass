@@ -5,6 +5,7 @@ import { MODI, SICHTBARKEIT, beitragsErgebnis } from "@/lib/organisation";
 import { EBENEN, TEILE, getFrageText, type Ebene, type ScoreResult } from "@/lib/reifegrad-model";
 import { gruppiereKatalog, ausblickZeilen } from "@/lib/massnahmenkatalog";
 import { Seitenkopf } from "@/components/konto/seitenkopf";
+import { SummaryText } from "@/components/check/symbol";
 import { OrgFormular } from "@/components/konto/organisation";
 import { KatalogQuellen } from "@/components/katalog-quellen";
 import * as stil from "@/components/konto/stil";
@@ -86,8 +87,8 @@ export default async function OrganisationSeite({ params, searchParams }: {
           <p style={stil.text}><strong>{MODI[org.modus]}</strong> · {SICHTBARKEIT[org.modus]}</p>
         </header>
         {org.admin && <>
-          <details style={stil.karte}>
-            <summary className="cursor-pointer" style={stil.textLink}>Mitglied per E-Mail einladen</summary>
+          <details className="group" style={stil.karte}>
+            <summary className="cursor-pointer" style={stil.textLink}>Mitglied per E-Mail einladen <SummaryText /></summary>
             <OrgFormular daten={{ aktion: "einladen", id }} text="Einladung senden" />
           </details>
           <section style={{ ...stil.karte, ...stil.text }}>
@@ -117,8 +118,8 @@ export default async function OrganisationSeite({ params, searchParams }: {
                 {geteilt ? <>
                   <p style={stil.klein}>Freigegeben am {formatiereDatumZeit(geteilt.geteiltAm)}</p>
                   <OrgFormular daten={{ aktion: "zurueckziehen", id, bewertung: b.id }} text="Freigabe zurückziehen" />
-                </> : <details>
-                  <summary className="cursor-pointer" style={stil.textLink}>Freigabe prüfen · {b.uebersicht?.prozent} %</summary>
+                </> : <details className="group">
+                  <summary className="cursor-pointer" style={stil.textLink}>Freigabe prüfen · {b.uebersicht?.prozent} % <SummaryText /></summary>
                   <a style={stil.textLink} href={`/check?bewertung=${b.id}`} target="_blank" rel="noopener">Bewertung öffnen ↗</a>
                   <OrgFormular daten={{ aktion: "freigeben", id, modus: org.modus, bewertung: b.id, revision: b.revision }}
                     text={anonym ? "Anonym beitragen" : "Stand namentlich freigeben"} />
@@ -127,8 +128,8 @@ export default async function OrganisationSeite({ params, searchParams }: {
             );
           })}
         </section>
-        <details style={stil.karte}>
-          <summary className="cursor-pointer" style={stil.textLink}>Mitgliedschaft verwalten</summary>
+        <details className="group" style={stil.karte}>
+          <summary className="cursor-pointer" style={stil.textLink}>Mitgliedschaft verwalten <SummaryText /></summary>
           <OrgFormular daten={{ aktion: org.admin ? "aufloesen" : "austreten", id }} text={org.admin ? "Organisation auflösen" : "Organisation verlassen"} />
         </details>
       </main>

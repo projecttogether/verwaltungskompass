@@ -123,7 +123,7 @@ function KatalogInhalt({ material, auftrag, erstellen, materialFehler, fortschri
             <p style={{ fontSize: "16px", fontWeight: 700, color: "#00125A", margin: 0 }}>Maßnahmenkatalog</p>
             <p style={{ fontSize: "12px", color: "#475674", margin: 0 }}>{katalog.massnahmen.length} {katalog.massnahmen.length === 1 ? "Maßnahme" : "Maßnahmen"}</p>
           </div>
-          <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
             {loading ? (
               <span style={{ fontSize: "11px", color: "rgba(0,18,90,0.45)", display: "flex", alignItems: "center", gap: "5px" }}>
                 <svg width="10" height="11" viewBox="0 0 10 11" fill="none" style={{ animation: "hexBounce 1.2s ease-in-out infinite" }}>
@@ -133,12 +133,12 @@ function KatalogInhalt({ material, auftrag, erstellen, materialFehler, fortschri
               </span>
             ) : chatHasMessages && onAktualisieren && (
               <button onClick={onAktualisieren} className="katalog-btn-ghost" style={{ fontSize: "12px", padding: "7px 10px", border: "1px solid #75b8a4", borderRadius: "6px", background: "#fff", cursor: "pointer", color: "#006544", whiteSpace: "nowrap" }}>
-                <Symbol name="aktualisieren" /> Aktualisieren
+                <Symbol name="aktualisieren" /> Katalog aktualisieren
               </button>
             )}
             {onExportieren && (
               <button disabled={exportLaed || loading} onClick={onExportieren} className="katalog-btn-ghost" style={{ fontSize: "12px", padding: "7px 10px", border: "1px solid #75b8a4", borderRadius: "6px", background: "#fff", cursor: (exportLaed || loading) ? "wait" : "pointer", color: "#006544", opacity: (exportLaed || loading) ? 0.6 : 1, whiteSpace: "nowrap" }}>
-                {exportLaed ? "Erstelle PDF…" : "↓ Als PDF"}
+                {exportLaed ? "Erstelle PDF…" : "↓ PDF herunterladen"}
               </button>
             )}
           </div>

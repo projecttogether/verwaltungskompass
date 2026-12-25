@@ -55,6 +55,10 @@
 .btn-ghost:not(:disabled):hover { background: rgba(100,210,180,0.12) !important; border-color: rgba(100,210,180,0.75) !important; }
 .btn-ghost:not(:disabled):active { background: rgba(100,210,180,0.2) !important; }
 
+/* SummaryText already shows an arrow. */
+details.group > summary { list-style: none; }
+details.group > summary::-webkit-details-marker { display: none; }
+
 .btn-text { transition: opacity 0.15s; }
 .btn-text:hover { opacity: 0.65 !important; }
 

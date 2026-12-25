@@ -16,7 +16,7 @@ export async function abmelden() {
 export function AbmeldenKnopf() {
   return (
     <button type="button" onClick={() => void abmelden()} className="btn-ghost" style={stil.knopfRahmen}>
-      Abmelden
+      Abmelden →
     </button>
   );
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { kontoBrowser } from "@/lib/konto-browser";
 import { MODI, SICHTBARKEIT, orgAktion, type OrgAktion, type Organisation } from "@/lib/organisation";
+import { SummaryText } from "@/components/check/symbol";
 import * as stil from "./stil";
 
 type Aktion = Exclude<OrgAktion, { aktion: "erstellen" | "einladen" }> | { aktion: "erstellen" } | { aktion: "einladen"; id: string };
@@ -69,7 +70,7 @@ export function OrgFormular({ daten, text }: { daten: Aktion; text: string }) {
       {ende && <label style={stil.text}>
         <input type="checkbox" required /> {daten.aktion === "aufloesen" ? "Organisation, Einladungen und alle Freigaben endgültig löschen." : "Organisation verlassen und meine Freigaben beenden."} Persönliche Bewertungen bleiben erhalten.
       </label>}
-      <button type="submit" className="btn-ghost" disabled={wartet} style={ende ? stil.knopfGefahr : stil.knopfRahmen}>{text}</button>
+      <button type="submit" className="btn-ghost" disabled={wartet} style={ende ? stil.knopfGefahr : stil.knopfRahmen}>{text} →</button>
       {gesendet && <p role="status" style={stil.text}>Einladung gesendet.</p>}
       {fehler && <p role="alert" style={stil.fehlerText}>{fehler}</p>}
     </form>
@@ -87,8 +88,8 @@ export function Organisationen({ liste }: { liste: Organisation[] }) {
             <strong>{org.name}</strong> · {MODI[org.modus]} · {org.admin ? "Organisation verwalten" : "Freigaben verwalten"} →
           </a>
         ))}
-        <details>
-          <summary className="cursor-pointer" style={stil.textLink}>Organisation gründen und leiten</summary>
+        <details className="group">
+          <summary className="cursor-pointer" style={stil.textLink}>Organisation gründen und leiten <SummaryText /></summary>
           <OrgFormular daten={{ aktion: "erstellen" }} text="Organisation erstellen" />
         </details>
       </div>
