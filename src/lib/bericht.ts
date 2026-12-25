@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { fasseEinheitenZusammen, type EinheitWerte, type Wert } from "./anonyme-auswertung";
 import { erstelleKatalog, type Katalog, type KatalogOptionen } from "./massnahmenkatalog";
-import type { KatalogQuelle } from "./katalog-quellen";
 import { beitragsErgebnis, type Beitrag, type Modus, type OrgKontext } from "./organisation";
 import { EBENEN, FRAGEBOGEN_VERSION, TEILE, type ScoreResult } from "./reifegrad-model";
 
