@@ -4,7 +4,7 @@ import kommunen from "../src/data/kommunen.json";
 import grunddaten from "../src/data/kommunen-grunddaten.json";
 import { anzeigeText, type Kommune } from "../src/lib/kommunen";
 import { kurzName } from "../src/components/check/kommune-input";
-import { ausblickGrundlage, findeGrunddaten, formatiereKommunaldaten, GRUNDDATEN_STAND } from "../src/lib/kommunaldaten";
+import { ausblickGrundlage, findeGrunddaten, formatiereKommunaldaten, formatiereVergleichskommunen, GRUNDDATEN_STAND } from "../src/lib/kommunaldaten";
 import { GET } from "../src/app/api/kommunaldaten/route";
 
 test("every selectable municipality has a unique display text and official base data", () => {
@@ -130,4 +130,26 @@ test("debt charts use the municipality and state figures from the same official 
     werte: [{ label: "Flensburg", wert: daten.proKopf }, { label: "Durchschnitt in Schleswig-Holstein", wert: daten.landProKopf }],
   });
   assert.equal(await chart("Freie Eingabe"), null);
+});
+
+test("peers are administrations of similar size, in the same state where it has enough", () => {
+  const peers = (orgName: string) => formatiereVergleichskommunen(orgName).split("\n").filter((z) => z.startsWith("- "));
+  const zahlen = (zeilen: string[]) => zeilen.map((z) => Number(z.match(/: ([\d.]+) Einwohner/)![1].replaceAll(".", "")));
+
+  const belzig = "Bad Belzig, Stadt, Potsdam-Mittelmark (Brandenburg)";
+  const eigene = findeGrunddaten(belzig)!.einwohner!;
+  assert.equal(peers(belzig).length, 5);
+  for (const zeile of peers(belzig)) assert.match(zeile, /\(Brandenburg\)/);
+  for (const n of zahlen(peers(belzig))) assert.ok(n >= eigene / 2 && n <= eigene * 2, `${n} is not similar to ${eigene}`);
+  assert.ok(!peers(belzig).some((z) => z.includes("Bad Belzig")), "not its own peer");
+
+  // A member municipality has no administration of its own: compare its association, except in Baden-Württemberg.
+  const adenau = formatiereVergleichskommunen("Adenau, Stadt, Ahrweiler (Rheinland-Pfalz)");
+  assert.match(adenau, /Maßstab ist die zuständige Verwaltung: Verbandsgemeinde Adenau mit 1\d\.\d{3} Einwohner:innen/);
+  assert.match(adenau, /- Verbandsgemeinde /);
+  assert.match(formatiereVergleichskommunen("Bad Teinach-Zavelstein, Stadt, Calw (Baden-Württemberg)"), /zuständige Verwaltung: Bad Teinach-Zavelstein mit 3\.\d{3}/);
+
+  // Bavaria has no second city of Munich's size, so the search widens to all of Germany.
+  assert.match(peers("München, Landeshauptstadt (Bayern)").join("\n"), /Hamburg|Köln/);
+  assert.equal(formatiereVergleichskommunen("Landkreis Oder-Spree"), "", "free text has no size to compare");
 });

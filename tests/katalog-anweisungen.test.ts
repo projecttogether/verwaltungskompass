@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ANTWORTPROTOKOLL } from "../src/lib/beratung-protokoll";
+import { ANTWORTPROTOKOLL, CHAT_PRUEFUNG } from "../src/lib/beratung-protokoll";
 import { katalogAnweisungen, katalogAuftrag } from "../src/lib/katalog-anweisungen";
 import { KATEGORIEN } from "../src/lib/reifegrad-model";
 
@@ -46,7 +46,24 @@ test("the reply protocol describes the page layout and a short opening", () => {
   assert.match(ANTWORTPROTOKOLL, /Liste im Chat keine Maßnahmen auf/);
   assert.match(ANTWORTPROTOKOLL, /In Chat-Antworten siehst du den Inhalt des Katalogs nicht/, "only the chat request lacks the catalogue; a refresh receives the previous one");
   assert.match(ANTWORTPROTOKOLL, /## Einstieg in die Beratung/);
-  assert.match(ANTWORTPROTOKOLL, /höchstens eine Frage/);
+  assert.match(ANTWORTPROTOKOLL, /Höchstens eine Frage pro Antwort/);
   assert.match(ANTWORTPROTOKOLL, /Frage nicht noch einmal danach/);
   assert.match(ANTWORTPROTOKOLL, /## Rolle und Handlungsspielraum/);
+});
+
+test("the opening covers one topic, points to the catalogue and invites changes", () => {
+  const einstieg = ANTWORTPROTOKOLL.split("## Einstieg in die Beratung")[1].split("\n## ")[0];
+  const teile = ["1. Der schwächste Bereich", "2. Das eine Thema", "3. Ein konkreter erster Schritt", "4. Der Hinweis auf den Maßnahmenkatalog", "5. Die Einladung zum Anpassen"];
+  const stellen = teile.map((teil) => einstieg.indexOf(teil));
+  assert.ok(stellen.every((stelle, i) => stelle > (stellen[i - 1] ?? -1)), `parts in order: ${stellen}`);
+  assert.match(einstieg, /Fehlt die Rolle.*bitte in der Einladung darum/, "a missing role no longer replaces the opening with a question");
+  assert.match(CHAT_PRUEFUNG, /erste Antwort.*keine Rückfrage, kein Token/);
+});
+
+test("users' questions come first and every own question must change a measure", () => {
+  assert.match(ANTWORTPROTOKOLL, /Auf eine Frage der Person folgt nie nur eine Rückfrage/);
+  assert.match(ANTWORTPROTOKOLL, /Frage nur, wenn die Antwort den Maßnahmenkatalog ändert/);
+  assert.match(CHAT_PRUEFUNG, /Beantworte jede Frage, bevor du selbst etwas fragst/);
+  assert.match(ANTWORTPROTOKOLL, /Entscheide bei jedem Beispiel zuerst, ob die Größe der Kommune für das Thema zählt/);
+  assert.match(anweisungen, /nur Projekte aus ähnlich großen Kommunen/);
 });

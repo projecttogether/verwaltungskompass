@@ -28,7 +28,7 @@ job queue; a timer in the server process removes expired accounts.
 | [beratung-prompt.ts](../src/lib/beratung-prompt.ts) | Advice prompt: operator instructions, reply protocol, operator reference material |
 | [beratung-protokoll.ts](../src/lib/beratung-protokoll.ts) | The reply protocol the model must follow, as part of the code |
 | [kommunen.ts](../src/lib/kommunen.ts) | Municipality display text, shared by the picker and the server lookup |
-| [kommunaldaten.ts](../src/lib/kommunaldaten.ts) | Official municipal base data and Wegweiser Kommune structure data lookup, and their advice prompt section |
+| [kommunaldaten.ts](../src/lib/kommunaldaten.ts) | Official municipal base data and Wegweiser Kommune structure data lookup, administrations of similar size, and their advice prompt sections |
 | [kommunalpolitik.ts](../src/lib/kommunalpolitik.ts) | Mayor (Wikidata) and recent council papers (OParl): background loading, shared cache, prompt section |
 | [websuche.ts](../src/lib/websuche.ts) | Web search tool settings, search instructions, and the cited-source list for chat |
 | [use-beratung.ts](../src/components/check/use-beratung.ts) | React subscription and the temporary catalogue update indicator |

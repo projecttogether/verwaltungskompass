@@ -715,6 +715,18 @@ export function bewerteteBereiche(result: ScoreResult) {
     .sort((a, b) => a.prozent - b.prozent);
 }
 
+/** Names the weakest rated topic for the advice prompt, so the model does not have to compare percentages. */
+export function formatiereSchwaechstenBereich(ergebnis: ScoreResult): string {
+  const bereiche = bewerteteBereiche(ergebnis);
+  if (!bereiche.length) return "";
+  if (bereiche.length === 1) return `Bewertet ist nur der Bereich „${bereiche[0].label}“. Behandle ihn als Ausgangspunkt, nicht als schwächsten Bereich.`;
+  const schwach = bereiche.filter(b => b.prozent === bereiche[0].prozent);
+  if (schwach.length === bereiche.length) return "Alle bewerteten Bereiche liegen gleichauf, keiner ist der schwächste. Sag das und wähle den Bereich, in dem die Person am meisten bewegen kann.";
+  const namen = schwach.map(b => `„${b.label}“`).join(" und ");
+  return schwach.length === 1 ? `Schwächster Bereich laut Assessment: ${namen}.`
+    : `Schwächste Bereiche laut Assessment, gleichauf: ${namen}. Wähle davon einen.`;
+}
+
 export function generiereEinschaetzung(result: ScoreResult): string {
   const mitscore = bewerteteBereiche(result);
   if (mitscore.length === 0) return STUFE_BESCHREIBUNG[result.stufe] ?? "";
