@@ -29,7 +29,8 @@ import { KatalogSidebar } from "./katalog-sidebar";
 import { exportiereErgebnis, exportiereVollbericht } from "./pdf-export";
 import { KommuneInput, kurzName } from "./kommune-input";
 import { ChatEingabe } from "./chat-eingabe";
-import { ladeSitzung, loescheSitzung, speichereSitzung } from "./sitzungsspeicher";
+import { loescheSitzung, speichereSitzung } from "./sitzungsspeicher";
+import { merkeStart, startzustand } from "./startzustand";
 import { useBewertungSpeicher } from "./use-bewertung-speicher";
 import { SpeicherKnopf } from "./speicher-knopf";
 import { KontoLink } from "@/components/konto/seitenkopf";
@@ -92,14 +93,7 @@ export default function Check(props: CheckProps) {
 function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browser }: CheckProps & { browser: boolean }) {
   const router = useRouter();
   const produktname = useProduktname();
-  const [start] = useState(() => {
-    let sitzung = browser ? (konto.bewertung
-      ? { stand: konto.bewertung.stand, bewertungId: konto.bewertung.id, vorherigeId: konto.bewertung.vorherigeId, revision: konto.bewertung.revision }
-      : konto.neu ? null : ladeSitzung()) : null;
-    const nichtGeoeffnet = !!konto.angefragt && !konto.bewertung && sitzung?.bewertungId !== konto.angefragt;
-    if (nichtGeoeffnet) sitzung = null;
-    return { sitzung, nichtGeoeffnet };
-  });
+  const [start] = useState(() => browser ? startzustand(konto) : { auftrag: konto, sitzung: null, nichtGeoeffnet: !!konto.angefragt && !konto.bewertung });
   const initial = start.sitzung?.stand;
   const startAnbieter = kiBeimStart(optionen, initial);
   const [kiAnbieter, setKiAnbieter] = useState(startAnbieter);
@@ -233,14 +227,16 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   // Link the initialized tab state to external account/advice services after mount.
   useEffect(() => {
     if (!browser) return;
-    if (konto.neu) loescheSitzung();
-    if (konto.angefragt || konto.neu || konto.speichern) history.replaceState(history.state, "", "/check");
+    merkeStart(konto);
+    const { auftrag } = start;
+    if (auftrag.neu) loescheSitzung();
+    if (auftrag.angefragt || auftrag.neu || auftrag.speichern) history.replaceState(history.state, "", "/check");
     const sitzung = start.sitzung;
     if (!sitzung) return;
     const s = sitzung.stand;
-    if (darfSpeichern && konto.bewertung) speicher.verknuepfe(konto.bewertung.id, konto.bewertung.revision, s);
+    if (darfSpeichern && auftrag.bewertung) speicher.verknuepfe(auftrag.bewertung.id, auftrag.bewertung.revision, s);
     else if (darfSpeichern && sitzung.bewertungId) void speicher.pruefeUndVerknuepfe(sitzung.bewertungId, sitzung.revision, s);
-    if (konto.speichern && darfSpeichern && !sitzung.bewertungId) void speicher.erstelle(s);
+    if (auftrag.speichern && darfSpeichern && !sitzung.bewertungId) void speicher.erstelle(s);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { beratung.setBewertungId(bewertungId); }, [beratung, bewertungId]);
