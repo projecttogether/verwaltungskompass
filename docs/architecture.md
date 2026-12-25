@@ -434,6 +434,30 @@ left to reveal. The assessments stay bound as anonymous, so members need a new
 one to share by name. Going back would mix averages
 with answers the admin has already seen by name.
 
+#### Participation and reminders
+
+`beteiligung.ts` turns the counts per unit into what the admin sees: invited
+people (entered by hand, since a link has no recipient list), started, completed
+and the rate. Completed means shared. Started is a flag without a time on the
+membership, set when a member starts a check for the organisation.
+
+In anonymous mode started and completed are rounded down to steps of three, and
+the total adds up the shown steps instead of rounding the exact sum, which would
+reveal small units. The admin's own row is left out. Nothing says who took part.
+The change to named mode resets the started flags, so the exact counts there
+only cover what members did after seeing the named notice.
+
+Admins can remind everyone who has not shared, at most once in three days for
+the whole organisation: members except the admin and accounts marked for deletion, and open personal
+invitations. Sending continues after the response, and neither the
+response nor its duration says how many people are missing. A restart during
+sending loses the rest.
+
+Steps still show when a third, sixth or ninth member finishes. Whoever adds
+accounts of their own to a unit can use that to learn that one more person took part,
+but not what they answered. The mail system of the organisation may also see who
+receives a reminder.
+
 #### Anonymous averages
 
 Anonymous sharing allows one active assessment per member. `werteAnonymAus` is

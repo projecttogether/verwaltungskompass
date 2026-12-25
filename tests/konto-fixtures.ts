@@ -15,6 +15,7 @@ export async function testKonten(optionen: { admins?: string[]; jetzt?: () => Da
   const db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder: new URL("../drizzle", import.meta.url).pathname });
   const mails: Mail[] = [];
+  const hintergrund: Promise<void>[] = [];
   const dienste = erstelleKontoDienste({
     db,
     einstellungen: {
@@ -24,11 +25,13 @@ export async function testKonten(optionen: { admins?: string[]; jetzt?: () => Da
     mail: { async sende(mail) { mails.push(mail); } },
     jetzt: optionen.jetzt,
     rateLimit: optionen.rateLimit ?? false,
+    imHintergrund: arbeit => { hintergrund.push(arbeit); },
   });
   setzeKontoDiensteFuerTests(dienste);
   return {
     dienste,
     mails,
+    hintergrund,
     async schliessen() {
       setzeKontoDiensteFuerTests(undefined);
       await client.close();

@@ -8,6 +8,7 @@ import { Seitenkopf } from "@/components/konto/seitenkopf";
 import { SummaryText } from "@/components/check/symbol";
 import { OrgFormular } from "@/components/konto/organisation";
 import { Vorbereitung } from "@/components/konto/vorbereitung";
+import { Beteiligungsuebersicht } from "@/components/konto/beteiligung";
 import type { Wert } from "@/lib/anonyme-auswertung";
 import { KatalogQuellen } from "@/components/katalog-quellen";
 import * as stil from "@/components/konto/stil";
@@ -100,6 +101,7 @@ export default async function OrganisationSeite({ params, searchParams }: {
         </section>}
         {leitung && <>
           <Vorbereitung id={id} modus={org.modus} kontext={leitung.kontext} einheiten={leitung.einheiten} baseURL={dienste.baseURL} jetzt={dienste.jetzt()} />
+          <Beteiligungsuebersicht id={id} modus={org.modus} einheiten={leitung.einheiten} beteiligung={leitung.beteiligung} erinnertAm={leitung.erinnertAm} jetzt={dienste.jetzt()} />
           <section style={{ ...stil.karte, ...stil.text }}>
             <h2 style={stil.abschnittTitel}>{anonym ? "Durchschnitt der Organisation" : "Freigegebene Bewertungen"}</h2>
             {anonym && leitung.werte?.gesamt && <p>Pro Einheit und Bereich fließen neue Beiträge jeweils zu dritt ein. Zieht ein Mitglied seinen Beitrag zurück, zählen auch die beiden mit ihm gezählten Beiträge nicht mehr. Das erschwert Rückschlüsse auf einzelne Mitglieder.</p>}

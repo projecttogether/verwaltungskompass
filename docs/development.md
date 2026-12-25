@@ -204,6 +204,9 @@ adapter tests for advice failure and stale-response scenarios.
 17. Prepare details and two units, open a unit's link signed out, join and
     start the check from the organisation page. Check the mode, the prepared
     details and the municipality on the first step.
+18. As the admin, check participation per unit in both modes and send a reminder.
+    In anonymous mode one or two members show as fewer than three. Only members without a
+    share and open invitations receive the mail.
 
 ## Editing content
 

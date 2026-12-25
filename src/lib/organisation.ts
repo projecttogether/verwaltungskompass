@@ -9,8 +9,8 @@ export const MODI = {
 export type Modus = keyof typeof MODI;
 export const MIN_BEITRAEGE = 3;
 export const SICHTBARKEIT = {
-  anonym: "Die Organisationsleitung sieht nur Durchschnittswerte je Einheit und insgesamt, immer aus mindestens drei verschiedenen Mitgliedern. Einzelne Bewertungen und Namen bleiben verborgen. Wechselt sie später zu namentlich, werden alle anonymen Beiträge gelöscht und nicht offengelegt.",
-  namentlich: "Die Organisationsleitung sieht bei Freigabe Ihre E-Mail-Adresse, Antworten, Ergebnisse und den Katalog. Dieser kann Inhalte aus Dokumenten enthalten. Chat, Notizen und Anhänge bleiben privat.",
+  anonym: "Die Organisationsleitung sieht nur Durchschnittswerte je Einheit und insgesamt, immer aus mindestens drei verschiedenen Mitgliedern. Einzelne Bewertungen und Namen bleiben verborgen, auch wer teilgenommen hat. Die Beteiligung je Einheit sieht sie nur in Dreierschritten. Wechselt sie später zu namentlich, werden alle anonymen Beiträge gelöscht und nicht offengelegt.",
+  namentlich: "Die Organisationsleitung sieht bei Freigabe Ihre E-Mail-Adresse, Antworten, Ergebnisse und den Katalog. Dieser kann Inhalte aus Dokumenten enthalten. Chat, Notizen und Anhänge bleiben privat. Außerdem sieht sie, wie viele Mitglieder je Einheit begonnen und freigegeben haben.",
 };
 
 const id = z.uuid();
@@ -32,6 +32,8 @@ export const orgAktion = z.discriminatedUnion("aktion", [
   z.strictObject({ aktion: z.literal("linkSperren"), id, einheit: id }),
   z.strictObject({ aktion: z.literal("beitreten"), einladung: id, modus }),
   z.strictObject({ aktion: z.literal("namentlichWerden"), id }),
+  z.strictObject({ aktion: z.literal("beginnen"), id, modus }),
+  z.strictObject({ aktion: z.literal("erinnern"), id }),
   z.strictObject({ aktion: z.literal("freigeben"), id, bewertung: id, revision: z.number().int().positive().max(2147483647), modus }),
   z.strictObject({ aktion: z.literal("zurueckziehen"), id, bewertung: id }),
   z.strictObject({ aktion: z.literal("austreten"), id }),
@@ -47,6 +49,8 @@ export function beitragsErgebnis(b: Beitrag) {
 }
 
 export const LINK_TAGE = 90;
+/** Days between two reminders for one organisation. */
+export const ERINNERUNG_TAGE = 3;
 export type Einheit = { id: string; name: string; personen: number; link: string | null; linkBis: Date | null };
 
 /** The prepared context as one text for the assessment and the advice. Empty without details. */

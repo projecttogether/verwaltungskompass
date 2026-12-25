@@ -64,6 +64,13 @@
       "when": 1798176931650,
       "tag": "0008_einheiten",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798177362303,
+      "tag": "0009_beteiligung",
+      "breakpoints": true
     }
   ]
 }
