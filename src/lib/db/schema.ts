@@ -73,6 +73,11 @@ export const bewertung = pgTable("bewertung", {
   vorherigeId: text("vorherige_id").references((): AnyPgColumn => bewertung.id, { onDelete: "set null" }),
   erinnerungAm: zeit("erinnerung_am"),
   stand: jsonb("stand").$type<BewertungStand>().notNull(),
+  /**
+   * Set at the first share and never changed: "namentlich", or the one organisation that may
+   * count this assessment anonymously. Answers known by name could be subtracted from an average.
+   */
+  bindung: text("bindung"),
   fortschritt: jsonb("fortschritt").$type<Fortschritt[]>().notNull().default([]),
   /** Increases with every save. Saves must name the revision they build on. */
   revision: integer("revision").notNull().default(1),
@@ -138,17 +143,14 @@ export const freigabe = pgTable("freigabe", {
 ]);
 
 /**
- * Which published group of an anonymous average contains a contribution, per topic. Rows last as
- * long as the assessment, also after a withdrawal, a change to named mode or the end of the
- * organisation (hence no foreign key): without them, a contribution could enter a second group as
- * if it were new, or be named after others were averaged with it. See anonyme-auswertung.ts.
+ * Which published group of an anonymous average contains a contribution, per topic. Rows stay
+ * after a withdrawal, so that no contribution enters a second group. See anonyme-auswertung.ts.
  */
 export const anonymeGruppe = pgTable("anonyme_gruppe", {
-  orgId: text("org_id").notNull(),
+  orgId: text("org_id").notNull().references(() => organisation.id, { onDelete: "cascade" }),
   bewertungId: text("bewertung_id").notNull().references(() => bewertung.id, { onDelete: "cascade" }),
   kategorie: text("kategorie").$type<Kategorie>().notNull(),
-  gruppe: text("gruppe"),
-  anzahl: integer("anzahl").notNull(),
+  gruppe: text("gruppe").notNull(),
 }, t => [primaryKey({ columns: [t.orgId, t.bewertungId, t.kategorie] }), index("anonyme_gruppe_bewertung_idx").on(t.bewertungId)]);
 
 export const schema = { anonymeGruppe, organisation, zugehoerigkeit, einladung, freigabe, user, session, account, verification, mitglied, bewertung, einwilligung, kommunalCache, nutzung };

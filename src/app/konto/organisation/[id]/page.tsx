@@ -93,7 +93,7 @@ export default async function OrganisationSeite({ params, searchParams }: {
           </details>
           <section style={{ ...stil.karte, ...stil.text }}>
             <h2 style={stil.abschnittTitel}>{anonym ? "Durchschnitt der Organisation" : "Freigegebene Bewertungen"}</h2>
-            {anonym && werte && <p>Pro Bereich fließen neue Beiträge jeweils zu dritt ein. Zieht ein Mitglied seinen Beitrag zurück, pausieren die mit ihm gezählten Beiträge, bis drei neue dazukommen. Das erschwert Rückschlüsse auf einzelne Mitglieder.</p>}
+            {anonym && werte && <p>Pro Bereich fließen neue Beiträge jeweils zu dritt ein. Zieht ein Mitglied seinen Beitrag zurück, zählen auch die beiden mit ihm gezählten Beiträge nicht mehr. Das erschwert Rückschlüsse auf einzelne Mitglieder.</p>}
             {anonym ? werte ? werte.map(({ label, wert }) => (
               <p key={label}>{label} · {wert === null ? "zu wenige Antworten" : `${wert} %`}</p>
             )) : <p>Noch keine Auswertung verfügbar. Pro Bereich sind mindestens drei Beiträge erforderlich.</p>
@@ -111,7 +111,7 @@ export default async function OrganisationSeite({ params, searchParams }: {
           <p style={stil.text}>Als Organisationsleitung tragen Sie nicht anonym bei. Mit Ihren eigenen Antworten ließen sich Rückschlüsse auf andere ziehen.</p>
         </section> : <section style={stil.karte}>
           <h2 style={stil.abschnittTitel}>Meine Freigaben</h2>
-          <p style={stil.text}>Sie teilen den aktuellen Stand. Spätere Änderungen bleiben privat. {anonym && "Pro Mitglied zählt eine Bewertung. "}Sie können Ihre Freigabe jederzeit zurückziehen.</p>
+          <p style={stil.text}>Sie teilen den aktuellen Stand. Spätere Änderungen bleiben privat. {anonym && "Pro Mitglied zählt eine Bewertung. "}Sie können Ihre Freigabe jederzeit zurückziehen.{anonym && " Zum Schutz aller zählt eine zurückgezogene Bewertung danach nicht wieder mit. Für einen neuen Beitrag starten Sie eine neue Bewertung."}</p>
           {!auswahl.length && <p style={stil.text}>Noch keine passende Bewertung. <a style={stil.textLink} href="/check?neu=1">Check starten →</a></p>}
           {auswahl.map(b => {
             const geteilt = eigeneFreigaben.find(f => f.id === b.id);
@@ -120,6 +120,7 @@ export default async function OrganisationSeite({ params, searchParams }: {
                 <p style={stil.text}><strong>{b.uebersicht?.kommune}</strong> · {b.uebersicht?.ebeneLabel} · {formatiereDatumZeit(b.erstelltAm)}</p>
                 {geteilt ? <>
                   <p style={stil.klein}>Freigegeben am {formatiereDatumZeit(geteilt.geteiltAm)}</p>
+                  {!geteilt.zaehlt && <p style={stil.text}>Dieser Beitrag stammt aus der Zeit vor dem verbesserten Schutz und zählt nicht mehr mit. Ziehen Sie ihn zurück und geben Sie eine neue Bewertung frei.</p>}
                   <OrgFormular daten={{ aktion: "zurueckziehen", id, bewertung: b.id }} text="Freigabe zurückziehen" />
                 </> : <details className="group">
                   <summary className="cursor-pointer" style={stil.textLink}>Freigabe prüfen · {b.uebersicht?.prozent} % <SummaryText /></summary>

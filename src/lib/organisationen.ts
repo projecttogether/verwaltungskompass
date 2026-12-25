@@ -3,14 +3,14 @@ import { and, desc, eq, exists, gt, ne, sql } from "drizzle-orm";
 import type { Datenbank } from "./db";
 import { anonymeGruppe, bewertung, einladung, freigabe, mitglied, organisation, user, zugehoerigkeit } from "./db/schema";
 import { leseBestehendenBewertungStand } from "./bewertung";
-import { werteAnonymAus, type Wert } from "./anonyme-auswertung";
+import { ALTE_GRUPPE, werteAnonymAus, type Wert } from "./anonyme-auswertung";
 import { beitragsErgebnis, type OrgAktion, type Beitrag } from "./organisation";
-import { TEILE } from "./reifegrad-model";
 import { einladungsMail, type MailVersand } from "./mail";
 
 const gruppe = { id: organisation.id, name: organisation.name, modus: organisation.modus };
 const ungueltig = "Die Einladung ist abgelaufen, wurde bereits verwendet oder gehört zu einer anderen E-Mail-Adresse.";
 const geaendert = "Die Sichtbarkeit wurde inzwischen geändert. Bitte laden Sie die Seite neu und prüfen Sie sie.";
+const neueBewertung = (wofuer: string) => `Diese Bewertung wurde bereits ${wofuer} freigegeben. Bitte starten Sie zum Schutz der anderen Mitglieder eine neue Bewertung.`;
 const verweigert = "Organisation oder Freigabe nicht gefunden.";
 
 export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Date() }: {
@@ -26,7 +26,7 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
       .where(eq(zugehoerigkeit.userId, userId)).orderBy(organisation.name);
   }
 
-  /** The only query over anonymous contributions. Stores new groups before their means are shown. */
+  /** The only query over anonymous contributions. Shares wait for the organisation's lock. Stores new groups before their means are shown. */
   async function anonymeWerte(userId: string, id: string): Promise<Wert[] | null> {
     return db.transaction(async tx => {
       const [org] = await tx.select({ id: organisation.id }).from(organisation)
@@ -38,12 +38,7 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
         .orderBy(freigabe.geteiltAm, freigabe.userId).for("key share", { of: bewertung });
       const bisher = await tx.select().from(anonymeGruppe).where(eq(anonymeGruppe.orgId, id));
       const { werte, neu } = werteAnonymAus(beitraege, bisher, randomUUID);
-      if (neu.length) {
-        await tx.insert(anonymeGruppe).values(neu.map(z => ({ ...z, orgId: id }))).onConflictDoUpdate({
-          target: [anonymeGruppe.orgId, anonymeGruppe.bewertungId, anonymeGruppe.kategorie],
-          set: { gruppe: sql`excluded.gruppe`, anzahl: sql`excluded.anzahl` },
-        });
-      }
+      if (neu.length) await tx.insert(anonymeGruppe).values(neu.map(z => ({ ...z, orgId: id })));
       return werte;
     });
   }
@@ -68,6 +63,8 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
       }
       if (a.aktion === "beitreten") {
         return db.transaction(async tx => {
+          // Same lock order as sharing: the account first, then the organisation.
+          await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("update");
           // The link is single-use, and only the account with the invited address can consume it.
           const [ticket] = await tx.select({ id: organisation.id, modus: organisation.modus }).from(einladung)
             .innerJoin(organisation, eq(einladung.orgId, organisation.id)).where(eingeladen(person.email, a.einladung)).for("update");
@@ -103,11 +100,8 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
           const [org] = await tx.update(organisation).set({ modus: "namentlich" })
             .where(and(leitung(userId, id), eq(organisation.modus, "anonym"))).returning({ id: organisation.id });
           if (!org) return { fehler: verweigert };
-          const alte = await tx.delete(freigabe).where(eq(freigabe.orgId, id)).returning({ bewertungId: freigabe.bewertungId });
-          // Mark them all as used anonymously, so that none of them can be named later.
-          if (alte.length) {
-            await tx.insert(anonymeGruppe).values(alte.map(f => ({ ...f, orgId: id, kategorie: TEILE[0].kategorie, gruppe: null, anzahl: 0 }))).onConflictDoNothing();
-          }
+          // The assessments stay bound to this organisation as anonymous, so none can be named later.
+          await tx.delete(freigabe).where(eq(freigabe.orgId, id));
           return org;
         });
       }
@@ -134,25 +128,21 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
         const anonym = org.modus === "anonym";
         // The admin knows their own answers and could subtract them from an average.
         if (anonym && org.adminId === userId) return { fehler: "Als Organisationsleitung können Sie nicht anonym beitragen. Mit Ihren eigenen Antworten ließen sich Rückschlüsse auf andere ziehen." };
-        const [quelle] = await tx.select({ stand: bewertung.stand }).from(bewertung)
-          .where(and(eq(bewertung.id, a.bewertung), eq(bewertung.userId, userId), eq(bewertung.revision, a.revision))).for("share");
+        const [quelle] = await tx.select({ stand: bewertung.stand, bindung: bewertung.bindung }).from(bewertung)
+          .where(and(eq(bewertung.id, a.bewertung), eq(bewertung.userId, userId), eq(bewertung.revision, a.revision))).for("update");
         if (!quelle) return { fehler: "Bewertung nicht gefunden oder inzwischen geändert. Bitte laden Sie die Seite neu." };
         const b = leseBestehendenBewertungStand(quelle.stand);
         const stand: Beitrag = { ebene: b.kontext.ebene, fragebogenVersion: b.fragebogenVersion, antworten: b.antworten };
         if (!beitragsErgebnis(stand)?.beantworteteFragen) return { fehler: "Bitte wählen Sie eine Bewertung mit Antworten aus der aktuellen Fragebogenfassung." };
-        // Known answers can be subtracted from an average, and two averages from each other. An
-        // assessment is therefore either named or part of one anonymous organisation.
-        const [andere] = await tx.select({ id: freigabe.orgId }).from(freigabe).innerJoin(organisation, eq(organisation.id, freigabe.orgId))
-          .where(and(eq(freigabe.bewertungId, a.bewertung), ne(freigabe.orgId, id), anonym ? undefined : eq(organisation.modus, "anonym"))).limit(1);
-        const [gemittelt] = await tx.select({ id: anonymeGruppe.orgId }).from(anonymeGruppe)
-          .where(and(eq(anonymeGruppe.bewertungId, a.bewertung), anonym ? ne(anonymeGruppe.orgId, id) : undefined)).limit(1);
-        if (andere || gemittelt) return { fehler: `Diese Bewertung wurde bereits ${anonym ? "für eine andere Organisation" : "anonym"} freigegeben. Bitte wählen Sie zum Schutz der anderen Mitglieder eine andere Bewertung oder starten Sie eine neue.` };
+        const bindung = anonym ? id : "namentlich";
+        if (quelle.bindung && quelle.bindung !== bindung) return { fehler: neueBewertung(anonym ? "für eine andere Auswertung" : "anonym") };
         if (anonym) {
           const [vorhanden] = await tx.select({ id: freigabe.bewertungId }).from(freigabe).where(meine);
           if (vorhanden) return { fehler: "Bitte ziehen Sie zuerst Ihren bisherigen Beitrag zurück." };
-          // The answers may have changed since they were averaged. Never publish the old group again.
-          await tx.update(anonymeGruppe).set({ gruppe: null }).where(and(eq(anonymeGruppe.orgId, id), eq(anonymeGruppe.bewertungId, a.bewertung)));
+          const [gezaehlt] = await tx.select({ gruppe: anonymeGruppe.gruppe }).from(anonymeGruppe).where(eq(anonymeGruppe.bewertungId, a.bewertung)).limit(1);
+          if (gezaehlt) return { fehler: neueBewertung("für einen Durchschnitt") };
         }
+        await tx.update(bewertung).set({ bindung }).where(eq(bewertung.id, a.bewertung));
         const [neu] = await tx.insert(freigabe).values({
           orgId: id, userId, bewertungId: a.bewertung, geteiltAm: jetzt(), stand,
           katalog: anonym ? null : b.katalog,
@@ -164,7 +154,10 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
     async ansicht(userId: string, id: string) {
       const org = (await liste(userId)).find(o => o.id === id);
       if (!org) return null;
-      const eigeneFreigaben = await db.select({ id: freigabe.bewertungId, geteiltAm: freigabe.geteiltAm }).from(freigabe)
+      const eigeneFreigaben = await db.select({
+        id: freigabe.bewertungId, geteiltAm: freigabe.geteiltAm,
+        zaehlt: sql<boolean>`not exists (select 1 from ${anonymeGruppe} g where g.bewertung_id = ${freigabe.bewertungId} and g.gruppe = ${ALTE_GRUPPE})`,
+      }).from(freigabe)
         .where(and(eq(freigabe.orgId, id), eq(freigabe.userId, userId)));
       const basis = { org, eigeneFreigaben };
       if (!org.admin) return { ...basis, werte: null, freigaben: [] };

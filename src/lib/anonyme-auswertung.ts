@@ -3,21 +3,20 @@ import { FRAGEN, TEILE, type Kategorie } from "./reifegrad-model";
 
 // The only place that turns anonymous contributions into numbers.
 //
-// Every number is a mean over whole groups. A group belongs to one topic and stays as it
-// is once published. Each new group brings at least three contributions that no earlier
-// group of that topic contained. In any sum or difference of published results, the
-// newest group involved therefore leaves at least three contributions with equal weight,
-// so no calculation can isolate one, whatever joins, leaves or is regrouped in between.
+// Every number is a mean over whole groups of three. A contribution belongs to at most one
+// group per topic, ever: when a member of a published group leaves, the group stops counting
+// and its other contributions are not used again. Published groups therefore never overlap,
+// and no sum, difference or bound of published results narrows down fewer than three people.
 
-/** One contribution's place in the published groups of a topic. */
+/** The published group that contains a contribution, per topic. Never changes. */
 export interface Zuordnung {
   bewertungId: string;
   kategorie: Kategorie;
-  /** Null once the contribution was shared again: its answers may have changed. */
-  gruppe: string | null;
-  /** Size of the group. It counts only while all of its contributions are still shared. */
-  anzahl: number;
+  gruppe: string;
 }
+
+/** Contributions from before fixed groups existed. They may be part of an earlier average. */
+export const ALTE_GRUPPE = "alt";
 
 export type Wert = { label: string; wert: number | null };
 
@@ -41,34 +40,28 @@ export function werteAnonymAus(
       const k = score.kategorieScores[kategorie];
       return k.beantwortet ? [{ bewertungId, prozent: k.prozent }] : [];
     });
-    const zuordnung = new Map(bisher.filter(z => z.kategorie === kategorie).map(z => [z.bewertungId, z]));
-    const stark = new Map<string, number>();
-    for (const { bewertungId } of alle) {
-      const gruppe = zuordnung.get(bewertungId)?.gruppe;
-      if (gruppe) stark.set(gruppe, (stark.get(gruppe) ?? 0) + 1);
+    const zuordnung = new Map(bisher.filter(z => z.kategorie === kategorie).map(z => [z.bewertungId, z.gruppe]));
+    const gruppen = new Map<string, typeof alle>();
+    for (const b of alle) {
+      const gruppe = zuordnung.get(b.bewertungId);
+      if (gruppe && gruppe !== ALTE_GRUPPE) gruppen.set(gruppe, [...gruppen.get(gruppe) ?? [], b]);
     }
-    const gilt = (z?: Zuordnung) => !!z?.gruppe && stark.get(z.gruppe) === z.anzahl;
-    const gezaehlt = alle.filter(b => gilt(zuordnung.get(b.bewertungId)));
-    const wartend = alle.filter(b => !gezaehlt.includes(b));
-    const frisch = wartend.filter(b => !zuordnung.has(b.bewertungId));
-    // Contributions from a dissolved group come along with the next complete one.
-    let zurueck = wartend.filter(b => zuordnung.has(b.bewertungId));
-    while (frisch.length >= MIN_BEITRAEGE) {
-      const mitglieder = [...zurueck, ...frisch.splice(0, MIN_BEITRAEGE)];
-      zurueck = [];
+    const gezaehlt = [...gruppen.values()].filter(g => g.length === MIN_BEITRAEGE).flat();
+    const wartend = alle.filter(b => !zuordnung.has(b.bewertungId));
+    while (wartend.length >= MIN_BEITRAEGE) {
       const gruppe = neueGruppe();
-      neu.push(...mitglieder.map(({ bewertungId }) => ({ bewertungId, kategorie, gruppe, anzahl: mitglieder.length })));
+      const mitglieder = wartend.splice(0, MIN_BEITRAEGE);
+      neu.push(...mitglieder.map(({ bewertungId }) => ({ bewertungId, kategorie, gruppe })));
       gezaehlt.push(...mitglieder);
     }
-    const wert = gezaehlt.length ? gezaehlt.reduce((summe, b) => summe + b.prozent, 0) / gezaehlt.length : null;
+    const wert = gezaehlt.length ? Math.round(gezaehlt.reduce((summe, b) => summe + b.prozent, 0) / gezaehlt.length) : null;
     return { label, fragen: fragen.length, wert };
   });
   if (themen.every(t => t.wert === null)) return { werte: null, neu };
-  // The total follows from the shown topics. A mean of the members' own totals would mix
-  // topics of different groups and could give away who skipped or answered one.
+  // The total follows from the shown, rounded topics, so it says nothing beyond them. A mean of
+  // the members' own totals could give away topics that are withheld.
   const gesamt = themen.every(t => t.wert !== null)
-    ? themen.reduce((summe, t) => summe + t.wert! * t.fragen, 0) / FRAGEN.length
+    ? Math.round(themen.reduce((summe, t) => summe + t.wert! * t.fragen, 0) / FRAGEN.length)
     : null;
-  const gerundet = (wert: number | null) => wert === null ? null : Math.round(wert);
-  return { werte: [{ label: "Gesamt", wert: gerundet(gesamt) }, ...themen.map(({ label, wert }) => ({ label, wert: gerundet(wert) }))], neu };
+  return { werte: [{ label: "Gesamt", wert: gesamt }, ...themen.map(({ label, wert }) => ({ label, wert }))], neu };
 }

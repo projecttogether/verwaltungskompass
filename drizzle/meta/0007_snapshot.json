@@ -1,5 +1,5 @@
 {
-  "id": "a39916f8-b1c2-4961-8ac0-976f1a8293f4",
+  "id": "41af7fa3-5dc1-4fe2-8b0e-ab46601763f5",
   "prevId": "27670eec-d550-4d79-80d4-d96c9f7a0b17",
   "version": "7",
   "dialect": "postgresql",
@@ -153,12 +153,6 @@
           "name": "gruppe",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
-        },
-        "anzahl": {
-          "name": "anzahl",
-          "type": "integer",
-          "primaryKey": false,
           "notNull": true
         }
       },
@@ -180,6 +174,19 @@
         }
       },
       "foreignKeys": {
+        "anonyme_gruppe_org_id_organisation_id_fk": {
+          "name": "anonyme_gruppe_org_id_organisation_id_fk",
+          "tableFrom": "anonyme_gruppe",
+          "tableTo": "organisation",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "anonyme_gruppe_bewertung_id_bewertung_id_fk": {
           "name": "anonyme_gruppe_bewertung_id_bewertung_id_fk",
           "tableFrom": "anonyme_gruppe",
@@ -242,6 +249,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "bindung": {
+          "name": "bindung",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "fortschritt": {
           "name": "fortschritt",

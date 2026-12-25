@@ -80,8 +80,8 @@ Follow the style of adjacent code; there is no configured formatter.
 - Every saved-assessment query is scoped to the owning user. Admin access comes
   only from `ADMIN_EMAILS`. State-changing account routes reject foreign origins.
 - In anonymous organisations, every number for the admin comes from
-  `werteAnonymAus`, including exports and AI input. Published groups stay fixed
-  and each new one needs three contributions never published before. See
+  `werteAnonymAus`, including exports and AI input. A contribution
+  counts in at most one group of three per topic, ever. See
   [Anonymous averages](docs/architecture.md#anonymous-averages).
 - Account deletion marks the account and signs out all sessions; data is removed
   30 days later unless the member signs in and restores it.

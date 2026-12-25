@@ -416,7 +416,8 @@ removes its shares.
 
 An admin can change the mode from anonymous to named, not back. The change
 deletes all anonymous contributions in the same transaction, so there is nothing
-left to reveal. Members keep their assessments. Going back would mix averages
+left to reveal. The assessments stay bound as anonymous, so members need a new
+one to share by name. Going back would mix averages
 with answers the admin has already seen by name.
 
 #### Anonymous averages
@@ -429,23 +430,26 @@ members' rows to the browser.
 Means are built from fixed groups, separately per topic, and stored in
 `anonyme_gruppe` before they are shown:
 
-- A new group needs three contributions that no earlier group of the topic
-  contained. A single new contribution therefore never changes a mean.
-- When a member withdraws or leaves, their whole group stops counting. The
-  others return with the next complete new group.
-- A contribution that is withdrawn and shared again is not new, since the
-  difference to the old mean would show what one person changed.
-- The total follows from the shown topic means and needs all five. A mean of
-  the members' own totals would reveal topics that are withheld.
+- A group consists of exactly three contributions that were in no group of the
+  topic before. A single new contribution therefore never changes a mean.
+- When a member withdraws or leaves, their group stops counting for good. The
+  other two are not used again: with them in a second group, both means together
+  would narrow down the answers of the member who left.
+- The total follows from the shown, rounded topic means and needs all five. A
+  mean of the members' own totals would hint at topics that are withheld.
 
-Any sum or difference of published means contains some newest group, and its
-three new contributions appear nowhere else. No calculation can isolate fewer
-than three contributions, regardless of what was published before.
+Published groups never overlap, so sums and differences of published means only
+ever lead to other whole groups.
 
-Answers known from elsewhere would undermine this, so an admin cannot
-contribute to their own anonymous organisation, and an assessment that counted
-anonymously cannot be shared by name or with a second anonymous organisation.
-The markers for this last until the assessment is deleted.
+Answers known from elsewhere would undermine this. An admin therefore cannot
+contribute to their own anonymous organisation. The first share binds an
+assessment (`bewertung.bindung`) either to named sharing or to this one
+anonymous organisation until it is deleted. An assessment that was counted once
+cannot be shared again after a withdrawal; members start a new one.
+
+Averages from before these groups existed were not recorded. Migration `0007`
+marks their contributions with the group `alt`, which never counts, and asks
+those members for a new contribution. Withdrawn earlier shares left no trace.
 
 This does not protect against everything. Two of three members who tell the admin their answers
 reveal the third. An admin can invite accounts of their own. If a mean is 0 or
