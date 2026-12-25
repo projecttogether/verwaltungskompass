@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { SummaryText } from "./symbol";
+import { SummaryText, Symbol } from "./symbol";
 import { dokumentTexte, MAX_DATEIEN, MAX_MIB, MAX_ZEICHEN, type Dokument } from "@/lib/dokumente";
 
 export function Dokumente({ anbieter, dokumente, setzen, gesperrt }: {
@@ -30,7 +30,7 @@ export function Dokumente({ anbieter, dokumente, setzen, gesperrt }: {
     <div style={{ fontSize: 13, color: "#fff", marginBlock: 8 }}>
       <button type="button" className="btn-text" style={{ color: "#82e4c9", cursor: "pointer", textDecoration: "underline" }}
         onClick={() => dialog.current?.showModal()}>
-        {dokumente.length ? `Dokumente verwalten (${dokumente.length}) · Aktiv für Chat und Katalog` : "+ Dokument einbeziehen"}
+        {dokumente.length ? <><Symbol name="bearbeiten" /> Dokumente verwalten ({dokumente.length}) · Aktiv für Chat und Katalog</> : "+ Dokument einbeziehen"}
       </button>
       <dialog ref={dialog} aria-labelledby={id} className="ki-wechsel" onClose={() => { leseId.current++; setFehler(""); setLiest(false); }}
         style={{ margin: "auto", padding: 22, width: "min(480px, 92vw)", border: "1px solid #5366ad", borderRadius: 12, background: "#00115a", color: "white", lineHeight: 1.55 }}>

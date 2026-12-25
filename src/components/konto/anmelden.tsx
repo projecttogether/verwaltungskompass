@@ -122,7 +122,7 @@ export function Anmelden({ weiter, erneut = null, rechtstexte, einwilligung = nu
               </button>
               {!bereit && (
                 <p id="code-hinweis" style={{ ...stil.text, marginTop: "12px" }}>
-                  Tragen Sie zuerst Ihre E-Mail-Adresse ein{braucheZustimmung ? " und stimmen Sie zu" : ""}.
+                  {email.trim() ? "Bitte stimmen Sie noch zu." : `Tragen Sie zuerst Ihre E-Mail-Adresse ein${braucheZustimmung ? " und stimmen Sie zu" : ""}.`}
                 </p>
               )}
             </form>

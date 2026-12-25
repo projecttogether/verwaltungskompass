@@ -484,6 +484,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
               {zeigeBeratung && (
                 <button
                   disabled={!bereit}
+                  aria-describedby={bereit ? undefined : "start-hinweis"}
                   onClick={() => starten("chat")}
                   className="btn-ghost"
                   style={{ flex: "1 1 190px", padding: "13px 12px", background: "none", border: "1px solid currentColor", borderRadius: "4px", color: bereit ? "#64d2b4" : "rgba(255,255,255,0.3)", fontSize: "15px", fontWeight: 700, cursor: bereit ? "pointer" : "not-allowed" }}
