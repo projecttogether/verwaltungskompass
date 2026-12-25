@@ -1,5 +1,5 @@
 import type { Bericht, BerichtTeil } from "@/lib/bericht";
-import { formatiereDatum } from "@/lib/konto-browser";
+import { formatiereDatumZeit } from "@/lib/konto-browser";
 import { FRAGEBOGEN_VERSION } from "@/lib/reifegrad-model";
 import * as stil from "./stil";
 
@@ -37,7 +37,7 @@ export function BerichtWerte({ bericht }: { bericht: Bericht }) {
       <p>{bericht.versionen.map(v => `Fragebogen Version ${v.version}: ${anonym ? "mindestens " : ""}${v.anzahl}`).join(" · ")}</p>
       {anonym ? <p>In anonymen Organisationen werden die Bewertungen nicht einzeln aufgeführt.</p> : bericht.bewertungen.map(b => (
         <p key={b.id} style={{ borderTop: "1px solid #48538d", marginTop: 8, paddingTop: 8 }}>
-          {b.email} · {b.einheit} · {formatiereDatum(b.geteiltAm)} · {b.ebene} · Version {b.version} · {b.werte ? `Gesamt ${prozent(b.werte[0].wert)}` : `nicht vergleichbar mit Version ${FRAGEBOGEN_VERSION}, zählt nicht mit`}
+          {b.email} · {b.einheit} · {formatiereDatumZeit(b.geteiltAm)} · {b.ebene} · Version {b.version} · {b.werte ? `Gesamt ${prozent(b.werte[0].wert)}` : `nicht vergleichbar mit Version ${FRAGEBOGEN_VERSION}, zählt nicht mit`}
         </p>
       ))}
     </section>

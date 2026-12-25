@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { NextRequest } from "next/server";
+import { eq } from "drizzle-orm";
 import { POST as kiBericht } from "../src/app/api/bericht/route";
 import { POST as bericht } from "../src/app/api/organisationen/bericht/route";
 import { BERICHT_ANWEISUNGEN, berichtDaten, leseBerichtText, namentlicherBericht, type Bericht, type BerichtAuswahl } from "../src/lib/bericht";
@@ -220,6 +221,11 @@ test("the AI gets only computed averages of the selection and returns text witho
   assert.equal((await frage(k.cookie, { ...auswahl, gesamt: 99 })).status, 400, "the browser cannot supply numbers");
   assert.equal(captured.length, 1, "refused requests never reach the provider");
 
+  // Nothing to compare: the report still lists the assessment, but the AI is not asked.
+  await k.dienste.db.update(freigabe).set({ stand: { ebene: "gesamtverwaltung", antworten: voll(1), fragebogenVersion: FRAGEBOGEN_VERSION + 1 } }).where(eq(freigabe.bewertungId, k.bewertungen.c));
+  const alt = { ...auswahl, bewertungen: [k.bewertungen.c] };
+  assert.deepEqual([(await k.hole(alt)).daten.bewertungen.length, (await frage(k.cookie, alt)).status, captured.length], [1, 404, 1]);
+
   antwort = kiAntwort({ massnahmen: [] });
   assert.equal((await frage(k.cookie)).status, 500);
 });
@@ -236,13 +242,16 @@ test("measures and sentences with scores are dropped, ordinary numbers stay", ()
   const [m] = katalog("Gemeinsames Ziel festlegen").massnahmen;
   const fremd = { ...m, verantwortung: "fremd" as const, wer: "Amtsleitung", eigener_beitrag: "Vorschlag schreiben" };
   const titel = (massnahmen: object[]) => leseBerichtText(kiAntwort({ massnahmen }), "Stadt", []).katalog.massnahmen.map(x => x.titel);
-  for (const wert of ["Reifegradstufe 4", "32 von 60", "9/12 im Bereich Personal", "Stufe zwei", "Reifegrad von 50", "Durchschnitt liegt bei 47", "40 Punkte", "fünfzig Prozent", "12 von maximal 16"]) {
+  for (const wert of ["Reifegradstufe 4", "32 von 60", "9/12 im Bereich Personal", "Stufe zwei", "Reifegrad von 50", "Durchschnitt liegt bei 47", "40 Punkte", "fünfzig Prozent", "12 von maximal 16", "Reifegradstufe fünf", "72/100 im Bereich Führung", "Durchschnittswert von 47"]) {
     for (const feld of ["titel", "beschreibung", "wer", "eigener_beitrag"]) {
       assert.deepEqual(titel([m, { ...fremd, titel: "Zweite Maßnahme", [feld]: `Bei ${wert} ansetzen` }]), [m.titel], `${feld}: ${wert}`);
     }
     assert.deepEqual(leseBerichtText(kiAntwort({ unterschiede: [`Das Bauamt hat ${wert}.`] }), "Stadt", []).unterschiede, [], wert);
   }
   assert.equal(titel([m, { ...fremd, titel: "60-minütiger Termin mit 3 Ämtern bis 2027" }]).length, 2);
+  for (const text of ["durchschnittlich 15 Minuten", "im Durchschnitt von 15 Minuten", "Fünfte Ausbaustufe, fünf Ämter"]) {
+    assert.equal(titel([m, { ...fremd, titel: "Zweite Maßnahme", beschreibung: `Planen Sie ${text} ein.` }]).length, 2, text);
+  }
 });
 
 test("a reply without usable text is rejected", () => {

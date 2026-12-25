@@ -17,7 +17,7 @@ export function POST(req: NextRequest) {
       schema: berichtAuswahl,
       async vorbereiten(auswahl) {
         const ergebnis = await dienste.organisationen.bericht(mitglied.id, auswahl);
-        if (!ergebnis) return antwort({ code: "KEINE_DATEN", error: "Zu dieser Auswahl gibt es keine Bewertungen. Bitte laden Sie die Seite neu." }, 404);
+        if (!ergebnis?.bericht.gesamt.anzahl) return antwort({ code: "KEINE_DATEN", error: "Zu dieser Auswahl gibt es keine Werte, die die KI zusammenfassen kann. Bitte laden Sie die Seite neu." }, 404);
         bericht = ergebnis.bericht;
         quellen = leseKatalogQuellen() ?? [];
         return {

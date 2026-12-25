@@ -6,11 +6,11 @@ import { BerichtWerte } from "./bericht-werte";
 import { KatalogAnsicht } from "./katalog-ansicht";
 import { MAX_BEWERTUNGEN_IM_BERICHT, type Bericht as BerichtDaten, type BerichtAuswahl, type BerichtText } from "@/lib/bericht";
 import type { KiOption } from "@/lib/ki-auswahl";
-import { formatiereDatum, kontoBrowser } from "@/lib/konto-browser";
+import { formatiereDatum, formatiereDatumZeit, kontoBrowser } from "@/lib/konto-browser";
 import { MIN_BEITRAEGE, type Modus } from "@/lib/organisation";
 import * as stil from "./stil";
 
-type Freigabe = { id: string; email: string; einheit: string; geteiltAm: string };
+type Freigabe = { id: string; email: string; einheit: string; geteiltAm: string; ebene: string };
 const LEER = { einheit: "", person: "", von: "", bis: "" };
 const optionStil = { background: stil.farben.blau };
 
@@ -34,7 +34,7 @@ export function Bericht({ id, modus, einheiten, freigaben, optionen }: {
       && (!filter.von || tag >= filter.von) && (!filter.bis || tag <= filter.bis);
   });
   const zeilen = anonym ? einheiten.map(e => ({ id: e.id, text: e.name }))
-    : gefiltert.map(f => ({ id: f.id as string | null, text: `${f.email} · ${f.einheit} · ${formatiereDatum(f.geteiltAm)}` }));
+    : gefiltert.map(f => ({ id: f.id as string | null, text: `${f.email} · ${f.einheit} · ${formatiereDatumZeit(f.geteiltAm)} · ${f.ebene}` }));
   const gewaehlt = zeilen.map(z => z.id).filter(z => !abgewaehlt.has(z));
 
   // A shown report always matches the selection above it, so the selection is locked during a request.
@@ -126,7 +126,7 @@ export function Bericht({ id, modus, einheiten, freigaben, optionen }: {
             </>}
             <h3 style={{ ...stil.label, marginTop: 14 }}>Gemeinsamer Maßnahmenkatalog</h3>
             <KatalogAnsicht katalog={stand.text.katalog} />
-          </> : anbieter ? <div style={{ display: "grid", justifyItems: "start", gap: 12 }}>
+          </> : !stand.bericht.gesamt.anzahl ? <p>Die ausgewählten Bewertungen stammen aus einer anderen Fragebogenversion. Ohne vergleichbare Werte gibt es nichts zusammenzufassen.</p> : anbieter ? <div style={{ display: "grid", justifyItems: "start", gap: 12 }}>
             <p>Die KI fasst Gemeinsamkeiten und Unterschiede zusammen und entwirft einen Maßnahmenkatalog. {anbieterName} erhält dafür den Namen der Organisation, die Namen der Einheiten, die Durchschnittswerte dieses Berichts, die Zahl der Bewertungen und Ihre Angaben zur Kommune. E-Mail-Adressen, einzelne Antworten und Kataloge der Mitglieder gehen nicht an den Anbieter.</p>
             {optionen.length > 1 && <label style={{ ...stil.label, width: "min(100%, 320px)" }}>KI-Anbieter
               <select value={anbieter} onChange={e => setAnbieter(e.target.value as typeof anbieter)} style={stil.eingabe}>

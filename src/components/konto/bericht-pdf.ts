@@ -3,7 +3,7 @@
 import { h2rgb, heute, neuesPdf, scoreColor } from "@/components/pdf-grundlage";
 import type { Bericht, BerichtTeil, BerichtText } from "@/lib/bericht";
 import { quellenZeilen } from "@/lib/katalog-quellen";
-import { formatiereDatum } from "@/lib/konto-browser";
+import { formatiereDatumZeit } from "@/lib/konto-browser";
 import { gruppiereKatalog } from "@/lib/massnahmenkatalog";
 import { fehlendText } from "./bericht-werte";
 import { FRAGEBOGEN_VERSION } from "@/lib/reifegrad-model";
@@ -94,7 +94,7 @@ export async function exportiereBericht(bericht: Bericht, text: BerichtText | nu
   schreibe(bericht.versionen.map(v => `Fragebogen Version ${v.version}: ${anonym ? "mindestens " : ""}${v.anzahl}`).join(" · "), { fett: true });
   if (anonym) schreibe("In anonymen Organisationen werden die Bewertungen nicht einzeln aufgeführt. Jeder Wert beruht auf Gruppen von drei Mitgliedern.");
   for (const b of bericht.bewertungen) {
-    schreibe(`${b.email} · ${b.einheit} · ${formatiereDatum(b.geteiltAm)} · ${b.ebene} · Version ${b.version} · ${b.werte ? `Gesamt ${prozent(b.werte[0].wert)}` : `nicht vergleichbar mit Version ${FRAGEBOGEN_VERSION}, zählt nicht mit`}`, { groesse: 8.5, abstand: 1.5 });
+    schreibe(`${b.email} · ${b.einheit} · ${formatiereDatumZeit(b.geteiltAm)} · ${b.ebene} · Version ${b.version} · ${b.werte ? `Gesamt ${prozent(b.werte[0].wert)}` : `nicht vergleichbar mit Version ${FRAGEBOGEN_VERSION}, zählt nicht mit`}`, { groesse: 8.5, abstand: 1.5 });
   }
 
   const seiten = doc.getNumberOfPages();

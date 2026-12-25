@@ -109,10 +109,10 @@ ${JSON.stringify({
 const satz = z.string().trim().min(1).max(500);
 /** Scores in the model's own words could contradict the computed ones. */
 const mitWert = (...texte: string[]) => texte.some(text =>
-  /%|Prozent|\d\s*Punkt|Stufen?\s*(\d|null\b|eins\b|zwei\b|drei\b|vier\b)/i.test(text)
-  // "32 von 60", "9/12": the possible points of a check, a topic and a question.
-  || /\d\s*(\/|von)\s*((maximal|möglichen|insgesamt)\s+)*(60|16|12|8|4)\b/i.test(text)
-  || /(Reifegrad|Mittelwert|Durchschnitt|Score|Punktzahl)\p{L}*[\s:]*((von|bei|ist|liegt|beträgt)\s+)*\d/iu.test(text));
+  /%|Prozent|\d\s*Punkt|Stufen?\s*(\d|null\b|eins\b|zwei\b|drei\b|vier\b|fünf(?!\p{L}))/iu.test(text)
+  // "32 von 60", "9/12": the possible points of a check, a topic and a question, or out of 100.
+  || /\d\s*(\/|von)\s*((maximal|möglichen|insgesamt)\s+)*(100|60|16|12|8|4)\b/i.test(text)
+  || /((Reifegrad|Mittelwert|Score|Punktzahl)\p{L}*[\s:]*|\bDurchschnitt(swert)?\b(:|\s+(?=von|bei|ist|liegt|beträgt))\s*)((von|bei|ist|liegt|beträgt)\s+)*\d+\b(?!\s*(Minute|Stunde|Tag|Woche|Monat|Jahr|Euro))/iu.test(text));
 
 export function leseBerichtText(antwort: string, organisation: string, quellen: KatalogQuelle[]): BerichtText {
   const katalog = erstelleKatalog(antwort, organisation, [], { quellen });
