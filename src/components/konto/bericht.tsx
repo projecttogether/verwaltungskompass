@@ -69,7 +69,7 @@ export function Bericht({ id, modus, einheiten, freigaben, optionen }: {
       {"werte" in eingabe ? (
         <select value={filter[name]} disabled={!!laedt} onChange={e => aendere(() => setFilter({ ...filter, [name]: e.target.value }))} style={stil.eingabe}>
           <option value="" style={optionStil}>Alle</option>
-          {eingabe.werte.map(w => <option key={w} style={optionStil}>{w}</option>)}
+          {eingabe.werte.map(w => <option key={w} value={w} style={optionStil}>{w}</option>)}
         </select>
       ) : <input type="date" value={filter[name]} disabled={!!laedt} onChange={e => aendere(() => setFilter({ ...filter, [name]: e.target.value }))} style={{ ...stil.eingabe, colorScheme: "dark" }} />}
     </label>
@@ -129,7 +129,7 @@ export function Bericht({ id, modus, einheiten, freigaben, optionen }: {
           </> : !stand.bericht.gesamt.anzahl ? <p>Die ausgewählten Bewertungen stammen aus einer anderen Fragebogenversion. Ohne vergleichbare Werte gibt es nichts zusammenzufassen.</p> : anbieter ? <div style={{ display: "grid", justifyItems: "start", gap: 12 }}>
             <p>Die KI fasst Gemeinsamkeiten und Unterschiede zusammen und entwirft einen Maßnahmenkatalog. {anbieterName} erhält dafür den Namen der Organisation, die Namen der Einheiten, die Durchschnittswerte dieses Berichts, die Zahl der Bewertungen und Ihre Angaben zur Kommune. E-Mail-Adressen, einzelne Antworten und Kataloge der Mitglieder gehen nicht an den Anbieter.</p>
             {optionen.length > 1 && <label style={{ ...stil.label, width: "min(100%, 320px)" }}>KI-Anbieter
-              <select value={anbieter} onChange={e => setAnbieter(e.target.value as typeof anbieter)} style={stil.eingabe}>
+              <select value={anbieter} disabled={!!laedt} onChange={e => setAnbieter(e.target.value as typeof anbieter)} style={stil.eingabe}>
                 {optionen.map(o => <option key={o.id} value={o.id} style={optionStil}>{o.name}</option>)}
               </select>
             </label>}
