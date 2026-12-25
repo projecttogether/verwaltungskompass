@@ -132,7 +132,7 @@ test("debt charts use the municipality and state figures from the same official 
   assert.equal(await chart("Freie Eingabe"), null);
 });
 
-test("peers are administrations of similar size, in the same state where it has enough", () => {
+test("peers are administrations of similar size, those in the same state first", () => {
   const peers = (orgName: string) => formatiereVergleichskommunen(orgName).split("\n").filter((z) => z.startsWith("- "));
   const zahlen = (zeilen: string[]) => zeilen.map((z) => Number(z.match(/: ([\d.]+) Einwohner/)![1].replaceAll(".", "")));
 
@@ -148,6 +148,10 @@ test("peers are administrations of similar size, in the same state where it has 
   assert.match(adenau, /Maßstab ist die zuständige Verwaltung: Verbandsgemeinde Adenau mit 1\d\.\d{3} Einwohner:innen/);
   assert.match(adenau, /- Verbandsgemeinde /);
   assert.match(formatiereVergleichskommunen("Bad Teinach-Zavelstein, Stadt, Calw (Baden-Württemberg)"), /zuständige Verwaltung: Bad Teinach-Zavelstein mit 3\.\d{3}/);
+
+  // Schleswig-Holstein has one other city of Kiel's size: it stays first, other states fill the list.
+  assert.match(peers("Kiel, Landeshauptstadt (Schleswig-Holstein)")[0], /Lübeck/);
+  assert.equal(peers("Kiel, Landeshauptstadt (Schleswig-Holstein)").length, 5);
 
   // Bavaria has no second city of Munich's size, so the search widens to all of Germany.
   assert.match(peers("München, Landeshauptstadt (Bayern)").join("\n"), /Hamburg|Köln/);

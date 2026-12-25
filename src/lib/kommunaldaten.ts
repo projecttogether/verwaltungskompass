@@ -109,8 +109,8 @@ function verwaltungseinheiten() {
 
 /**
  * Prompt section with administrations of similar size (half to twice the population) to contact,
- * nearest first. Same state if it has at least three, since state law shapes local government;
- * otherwise nationwide. It says nothing about what they have done.
+ * nearest first. Those in the same state come first, since state law shapes local government;
+ * other states fill the remaining places. It says nothing about what they have done.
  */
 export function formatiereVergleichskommunen(orgName: string): string {
   const g = findeGrunddaten(orgName);
@@ -120,8 +120,8 @@ export function formatiereVergleichskommunen(orgName: string): string {
   const passend = [...verwaltungseinheiten().values()]
     .filter((e) => e !== eigene && abstand(e) <= Math.LN2)
     .sort((a, b) => abstand(a) - abstand(b));
-  const imLand = passend.filter((e) => e.bundesland === eigene.bundesland);
-  const auswahl = (imLand.length >= 3 ? imLand : passend).slice(0, 5);
+  const imLand = (e: Verwaltungseinheit) => e.bundesland === eigene.bundesland;
+  const auswahl = [...passend.filter(imLand), ...passend.filter((e) => !imLand(e))].slice(0, 5);
   if (!auswahl.length) return "";
   return `
 
