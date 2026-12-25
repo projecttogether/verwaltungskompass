@@ -5,6 +5,8 @@ import { materialPasst } from "@/lib/umsetzung";
 import { Symbol, AufklappText } from "./symbol";
 import { useEffect, useState } from "react";
 import { KatalogQuellen } from "@/components/katalog-quellen";
+import { Pruefhinweise } from "@/components/pruefhinweise";
+import { HINWEIS_FUSSNOTE } from "@/lib/pruefhinweise";
 import { useFortschritt } from "@/components/konto/fortschritt";
 import type { BewertungKontext } from "@/lib/bewertung";
 import { auswahl, gleicheMassnahme, passtZumKontext, STATUS } from "@/lib/fortschritt";
@@ -22,7 +24,7 @@ const GEDANKEN = [
   "Überprüfe Vollständigkeit und Stimmigkeit …",
   "Finalisiere den Katalog …",
 ];
-import { ausblickFolgen, gruppiereKatalog, type Katalog, type Massnahme } from "@/lib/massnahmenkatalog";
+import { ausblickFolgen, gruppiereKatalog, mitHinweisen, type Katalog, type Massnahme } from "@/lib/massnahmenkatalog";
 
 const GRUPPEN_FARBEN = {
   "eigen-niedrig": { bg: "#f0fdf4", border: "#bbf7d0", badge: "#dcfce7", badgeText: "#166534" },
@@ -231,6 +233,7 @@ function KatalogInhalt({ material, auftrag, erstellen, materialFehler, fortschri
                             {m.eigener_beitrag && <p style={{ fontSize: "11px", color: "rgba(0,18,90,0.55)", margin: "4px 0" }}><strong style={{ color: "#1a2e5a" }}>Ihr Beitrag:</strong> {m.eigener_beitrag}</p>}
                           </>
                         )}
+                        <Pruefhinweise hinweise={m.hinweise} />
                         <KatalogQuellen quellen={m.quellen} />
                         <Arbeitsmaterial massnahme={m} erstellen={erstellen} auftrag={auftrag}
                           eintrag={kontext && material.find(e => materialPasst(e, m, kontext))} />
@@ -252,6 +255,7 @@ function KatalogInhalt({ material, auftrag, erstellen, materialFehler, fortschri
             </div>
           );
         })}
+        {mitHinweisen(katalog) && <p style={{ fontSize: "12px", lineHeight: 1.5, color: "#334368", margin: "0 0 16px" }}>{HINWEIS_FUSSNOTE}</p>}
         {/* Background on the municipality, so it follows the measures and stays closed until asked for. */}
         {katalog.ausblick && (
           <section aria-label="Ausblick 2040" style={{ background: "#f5f4ff", color: "#1a2e5a", borderRadius: "8px", padding: "10px 12px", fontSize: "13px", lineHeight: 1.5 }}>

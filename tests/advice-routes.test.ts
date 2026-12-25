@@ -10,9 +10,10 @@ import { POST as katalogRoute } from "../src/app/api/katalog/route";
 import { VORGABEN_HINWEIS } from "../src/lib/beratung-anfrage";
 import { beratungHttp } from "../src/lib/beratung-http";
 import { readAdvicePrompt } from "../src/lib/beratung-prompt";
-import { leseKatalogQuellen } from "../src/lib/inhalte";
+import { leseKatalogQuellen, lesePruefhinweise } from "../src/lib/inhalte";
 import { ANTWORTPROTOKOLL, CHAT_PRUEFUNG } from "../src/lib/beratung-protokoll";
 import { katalogAnweisungen, katalogAuftrag } from "../src/lib/katalog-anweisungen";
+import { hinweisAuswahl, waehleHinweise } from "../src/lib/pruefhinweise";
 import { EBENEN } from "../src/lib/reifegrad-model";
 import { auswahl } from "../src/lib/fortschritt";
 import { anfrage, anmelden, beispielStand, testKonten } from "./konto-fixtures";
@@ -215,13 +216,17 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   const [quelle] = leseKatalogQuellen()!;
   output = JSON.stringify({
     ausblick: { ...folgen, grundlage: "Erfundene Prognose" },
-    massnahmen: [{ ...katalog().massnahmen[0], quellen: [quelle.url] }],
+    massnahmen: [{ ...katalog().massnahmen[0], quellen: [quelle.url], hinweise: ["einkauf", "erfunden"] }],
   });
   const vorher = captured.length;
   const erster = await (await katalogRoute(request("katalog", { ...kontext, orgName, assessment }))).json();
   assert.equal(captured.length, vorher + 1, "the outlook uses the catalogue call");
   assert.deepEqual(erster.ausblick.folgen, folgen);
   assert.deepEqual(erster.massnahmen[0].quellen, [quelle]);
+  const pruefhinweise = lesePruefhinweise()!;
+  assert.deepEqual(erster.massnahmen[0].hinweise, waehleHinweise(["einkauf"], pruefhinweise, "Schleswig-Holstein"));
+  assert.ok(erster.massnahmen[0].hinweise[0].land, "the line for the municipality's state is added");
+  assert.ok(captured.at(-1)!.messages[0].content.includes(JSON.stringify(hinweisAuswahl(pruefhinweise))));
   assert.match(erster.ausblick.grundlage, /Vorausberechnung bis 2040: Bevölkerung \+5 % gegenüber 2020/);
   assert.doesNotMatch(erster.ausblick.grundlage, /Erfundene Prognose/);
   assert.match(assertCachedAdvicePrompt(captured.at(-1)!), /"ausblick"/);
@@ -233,6 +238,7 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   const aktualisiert = await (await katalogRoute(request("katalog", { ...kontext, orgName, assessment, nurAktualisieren: true, bisherigerKatalog: erster }))).json();
   assert.doesNotMatch(captured.at(-1)!.messages[0].content, /Manipulierte Grundlage|Manipulierter Quellentitel/);
   assert.match(captured.at(-1)!.messages[0].content, /"fixiert":true/);
+  assert.match(captured.at(-1)!.messages[0].content, /"hinweise":\["einkauf"\]/, "a refresh sends the notes' IDs, not their texts");
   assert.deepEqual(aktualisiert.massnahmen[0].quellen, [quelle]);
   assert.ok(captured.at(-1)!.messages[0].content.includes(aktualisiert.ausblick.grundlage));
   assert.match(captured.at(-1)!.messages[0].content, /Ausblick.*Maßnahme/);

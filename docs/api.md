@@ -223,7 +223,10 @@ and a nonempty `massnahmen` array. Each measure has `titel`, `beschreibung`,
 `KATEGORIEN`, not its category ID. Each new measure includes `quellen`, an
 array of up to three [source objects](content.md#katalog-quellenjson). For a
 web result, `art` is `Web` and `datum` is the search date in UTC. An empty
-array means no matching source. Older measures can omit this field. See the
+array means no matching source. Older measures can omit this field. With a
+list of [check notes](content.md#pruefhinweisejson), each new measure includes
+`hinweise`: objects with `id`, `titel`, `text`, `grundlage`, `geprueft` and,
+for a known state, `land`. A refresh sends only their IDs to the provider. See the
 [catalogue model](../src/lib/massnahmenkatalog.ts) for types and validation.
 
 New catalogues include `ausblick` with the server's dated `grundlage` and

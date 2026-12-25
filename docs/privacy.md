@@ -94,10 +94,10 @@ AI paused.
 | --- | --- |
 | Category explanations | Role, department, municipality, the category's answers with their wording, official base data of the municipality |
 | Chat | The [advice prompt](ai/README.md) (operator texts), municipality, role, department and level, official base and structure data, public municipal politics data, assessment evidence if available, the recent conversation. To continue a cut-off reply, its text up to the last whole word and a fixed instruction to continue it |
-| Catalogue | As chat, but the conversation without an incomplete reply or continuation request, plus the operator's source list, previous measures including pin flags but without their sources and the dated municipal evidence for the 2040 outlook |
+| Catalogue | As chat, but the conversation without an incomplete reply or continuation request, plus the operator's source list and the topics of the check notes, previous measures including pin flags and check note IDs but without their sources and the dated municipal evidence for the 2040 outlook |
 | Implementation plan | Measure without source links or pin state, role, department, level, optional team size, recent complete conversation and suggested timing |
 | Draft | Measure title and topic only |
-| Combined report | The [advice prompt](ai/README.md), the names of the organisation and its units, average scores and counts per unit, the details the admin prepared, the operator's source list. No email addresses, single assessments, dates or members' catalogues; in anonymous mode only averages from groups of three |
+| Combined report | The [advice prompt](ai/README.md), the names of the organisation and its units, average scores and counts per unit, the details the admin prepared, the operator's source list and the topics of the check notes. No email addresses, single assessments, dates or members' catalogues; in anonymous mode only averages from groups of three |
 
 Guests and members can attach PDF, DOCX and UTF-8 text files in the chat.
 Before selection the app names the provider and asks users to exclude personal

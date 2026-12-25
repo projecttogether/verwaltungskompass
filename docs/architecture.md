@@ -20,6 +20,7 @@ job queue; a timer in the server process removes expired accounts.
 | [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the advice endpoints and the end of the chat stream |
 | [massnahmenkatalog.ts](../src/lib/massnahmenkatalog.ts) | Catalogue acceptance, metadata, grouping, and Markdown export |
 | [katalog-quellen.ts](../src/lib/katalog-quellen.ts) | Catalogue source validation, matching against request data and labels shared by display and exports |
+| [pruefhinweise.ts](../src/lib/pruefhinweise.ts) | Check notes: validation, selection by ID and state, expiry of state lines, labels shared by display and exports |
 | [ai-config.ts](../src/lib/ai-config.ts) | AI provider, model and effort from the environment; request-time availability |
 | [ki-anfrage.ts](../src/lib/ki-anfrage.ts) | Fixed order of every advice request (settings, budget, body, provider slot, provider call, response), slot release on every path, advice prompt first |
 | [ki-anbieter.ts](../src/lib/ki-anbieter.ts) | Anthropic, OpenAI and Mistral calls, prompt caching of the shared advice prompt, token usage log |
@@ -265,6 +266,15 @@ can include dated [sources](content.md#katalog-quellenjson). The model selects
 URLs, and the server fills in the metadata from the operator list or that
 request's Anthropic search results. A refresh matches sources anew for
 unpinned measures. Measures without sources omit the source section.
+
+Measures can also carry [check notes](content.md#pruefhinweisejson) in
+`hinweise`: whom to ask before starting. The model picks IDs from the operator's
+list, and the server adds the fixed text and the line for the municipality's
+state. The catalogue stores the texts. State lines past their date are hidden
+when displayed, so saved catalogues never show an expired one. Every catalogue
+created with a list says that the notes are no legal advice and that a missing
+note does not mean there is nothing to clarify. The app does not store or show
+legal limits: they change often, differ by state, and local rules can be stricter.
 
 Anyone can pin a measure in the current assessment. The browser saves
 `fixiert: true` on that card with the catalogue in the tab and, for members,

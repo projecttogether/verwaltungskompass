@@ -2,8 +2,9 @@
 
 import { EBENEN, KATEGORIEN, FRAGEN, getFrageText, generiereEinschaetzung, type Kategorie } from "@/lib/reifegrad-model";
 import { materialPasst, schaetzung } from "@/lib/umsetzung";
-import { ausblickZeilen, zeitplan, gruppiereKatalog, type Katalog } from "@/lib/massnahmenkatalog";
+import { ausblickZeilen, zeitplan, gruppiereKatalog, mitHinweisen, type Katalog } from "@/lib/massnahmenkatalog";
 import { quellenZeilen } from "@/lib/katalog-quellen";
+import { HINWEIS_FUSSNOTE, HINWEIS_TITEL, hinweisZeilen } from "@/lib/pruefhinweise";
 import { ergebnis, type BewertungStand } from "@/lib/bewertung";
 import { radarDaten, SKALA } from "./radar-daten";
 import { kurzName } from "./kommune-input";
@@ -275,6 +276,10 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
       y += zeilen.length * 4.3 + 2;
     }
 
+    if (mitHinweisen(katalog)) {
+      absatz(HINWEIS_FUSSNOTE);
+      y += 4;
+    }
     subHeading("Vorgeschlagene Reihenfolge · erste Meilensteine");
     for (const { zeit, massnahmen } of zeitplan(katalog)) {
       absatz(zeit, true);
@@ -314,16 +319,18 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
         const beitragLines: string[] = (m.verantwortung === "fremd" && m.eigener_beitrag)
           ? doc.splitTextToSize(`Eigener Beitrag: ${m.eigener_beitrag}`, CW - 9) : [];
         doc.setFontSize(8.5);
-        const quellen = quellenZeilen(m.quellen).flatMap(({ text, url }) => {
-          const zeilen: string[] = doc.splitTextToSize(url ? `Quelle: ${text} · ${new URL(url).hostname}` : text, CW - 9);
-          return zeilen.map((zeile) => ({ zeile, url }));
-        });
+        const umbruch = (text: string, url?: string) => (doc.splitTextToSize(text, CW - 9) as string[]).map((zeile) => ({ zeile, url }));
+        const hinweise = hinweisZeilen(m.hinweise).flatMap(({ titel, text, grundlagen }) =>
+          [...umbruch(`${titel}: ${text}`), ...grundlagen.flatMap((g) => umbruch(g.text, g.url))]);
+        if (hinweise.length) hinweise.unshift(...umbruch(`${HINWEIS_TITEL}:`));
+        const quellen = [...hinweise, ...quellenZeilen(m.quellen).flatMap(({ text, url }) =>
+          umbruch(url ? `Quelle: ${text} · ${new URL(url).hostname}` : text, url))];
         const h = titelLines.length * 4.8 + descLines.length * 4.3 + beitragLines.length * 4.3 + quellen.length * 4.3 + 8;
         needBreak(h);
 
         const [r, g, b] = h2rgb(gc);
-        doc.setFillColor(r, g, b);
-        doc.rect(M, y - 1, 2.5, h - 2, "F");
+        let balkenStart = y - 1;
+        const balken = (ende: number) => { doc.setFillColor(r, g, b); doc.rect(M, balkenStart, 2.5, ende - balkenStart, "F"); };
 
         rb(true); doc.setFontSize(9.5); setC("#111827");
         doc.text(titelLines, M + 6, y + 3.5);
@@ -340,11 +347,20 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
         }
         doc.setFontSize(8.5);
         for (const { zeile, url } of quellen) {
+          // Many long notes can fill more than one page.
+          if (my + 1 > 277) {
+            balken(my - 2);
+            doc.addPage();
+            isFirstPage = false;
+            balkenStart = M - 1;
+            my = M + 2;
+          }
           setC(url ? "#15498c" : "#6b7280");
           if (url) doc.textWithLink(zeile, M + 6, my + 1, { url });
           else doc.text(zeile, M + 6, my + 1);
           my += 4.3;
         }
+        balken(my + 1.5);
         y = my + 6;
         const plan = stand.material?.find(e => materialPasst(e, m, kontext))?.plan;
         if (plan) {

@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { z } from "zod";
 import { kuratierteQuellen } from "./katalog-quellen";
+import { abgelaufeneHinweise, hinweisListe } from "./pruefhinweise";
 
 // The operator's content: advice texts, product name, footer, privacy policy and terms.
 // It lives in one folder outside the code, so one image serves any operator. Read at request time.
@@ -10,6 +11,8 @@ import { kuratierteQuellen } from "./katalog-quellen";
 export const PROMPT_DATEI = "system-prompt.md";
 export const WISSEN_DATEI = "knowledge-base.md";
 export const QUELLEN_DATEI = "katalog-quellen.json";
+/** Check notes: whom to ask before a measure starts. Optional. */
+export const HINWEISE_DATEI = "pruefhinweise.json";
 export const BETREIBER_DATEI = "betreiber.json";
 /** Privacy policy, rendered at /datenschutz. Optional. */
 export const DATENSCHUTZ_DATEI = "datenschutz.md";
@@ -72,6 +75,15 @@ export function leseKatalogQuellen() {
   }
 }
 
+/** Optional. An invalid list supplies no check notes and is reported at startup. */
+export function lesePruefhinweise() {
+  try {
+    return hinweisListe.parse(JSON.parse(leseInhalt(HINWEISE_DATEI)));
+  } catch {
+    return null;
+  }
+}
+
 export type RechtstextDatei = typeof DATENSCHUTZ_DATEI | typeof BEDINGUNGEN_DATEI;
 const RECHTSTEXTE: RechtstextDatei[] = [DATENSCHUTZ_DATEI, BEDINGUNGEN_DATEI];
 
@@ -103,9 +115,9 @@ export function einwilligungsFassung(): string | null {
 export function fehlendeInhalte(): string[] {
   const fehlend = [PROMPT_DATEI, WISSEN_DATEI].filter((datei) => !leseInhalt(datei).trim());
   if (!pruefeBetreiber()) fehlend.push(`${BETREIBER_DATEI} (gültiges JSON mit "name")`);
-  if (fs.existsSync(path.join(/* turbopackIgnore: true */ inhalteOrdner(), QUELLEN_DATEI)) && !leseKatalogQuellen()) {
-    fehlend.push(`${QUELLEN_DATEI} (gültige Quellenliste)`);
-  }
+  const vorhanden = (datei: string) => fs.existsSync(path.join(/* turbopackIgnore: true */ inhalteOrdner(), datei));
+  if (vorhanden(QUELLEN_DATEI) && !leseKatalogQuellen()) fehlend.push(`${QUELLEN_DATEI} (gültige Quellenliste)`);
+  if (vorhanden(HINWEISE_DATEI) && !lesePruefhinweise()) fehlend.push(`${HINWEISE_DATEI} (gültige Prüfhinweise)`);
   return fehlend;
 }
 
@@ -114,6 +126,8 @@ export function meldeInhalte() {
   const fehlend = fehlendeInhalte();
   if (fehlend.length === 0) console.info(`Inhalte: ${inhalteOrdner()} (${leseBetreiber().name}).`);
   else console.warn(`Inhalte unvollständig in ${inhalteOrdner()}: ${fehlend.join(", ")}`);
+  const abgelaufen = abgelaufeneHinweise(lesePruefhinweise() ?? []);
+  if (abgelaufen.length > 0) console.warn(`${HINWEISE_DATEI}: Landeshinweise abgelaufen und ausgeblendet, bitte prüfen: ${abgelaufen.join(", ")}`);
   // The legal pages are optional; without them their pages answer 404 and their links are hidden.
   const ohne = RECHTSTEXTE.filter((datei) => leseRechtstext(datei) === null);
   if (ohne.length > 0) console.info(`Ohne ${ohne.join(" und ")}: Seite und Links dazu sind ausgeblendet.`);

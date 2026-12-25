@@ -25,6 +25,7 @@ explicitly changes them.
 | Advice state, follow-up interpretation, and request ordering | `src/lib/beratung.ts` |
 | Advice HTTP transport | `src/lib/beratung-http.ts` |
 | Catalogue validation, grouping, and Markdown export | `src/lib/massnahmenkatalog.ts` |
+| Check notes on measures: validation, selection, expiry | `src/lib/pruefhinweise.ts`, texts in `inhalte/pruefhinweise.json` |
 | AI provider, model, effort, and availability | `src/lib/ai-config.ts` |
 | Provider calls, prompt caching, and token usage logging | `src/lib/ki-anbieter.ts` |
 | Operator content: folder, loading, product name, footer, privacy policy and terms, consent version | `src/lib/inhalte.ts`, examples in `inhalte/` |
@@ -64,6 +65,9 @@ Follow the style of adjacent code; there is no configured formatter.
 - A failed catalogue refresh keeps the last accepted catalogue. Acceptance
   requires valid fields, canonical category labels, and valid classifications.
   The generation target of 6 to 9 measures is not a validation limit.
+- The model only picks check note IDs. Texts and links come from the operator's
+  list and name whom to ask, never legal limits, sections or deadlines. State
+  lines are hidden after `gueltigBis`.
 - Advice request revisions prevent stale responses from updating newer state,
   even if cancellation is ignored. Returning to a conversation must not send a
   second introduction.

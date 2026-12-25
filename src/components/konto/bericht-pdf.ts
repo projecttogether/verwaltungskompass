@@ -4,7 +4,8 @@ import { h2rgb, heute, neuesPdf, scoreColor } from "@/components/pdf-grundlage";
 import type { Bericht, BerichtTeil, BerichtText } from "@/lib/bericht";
 import { quellenZeilen } from "@/lib/katalog-quellen";
 import { formatiereDatumZeit } from "@/lib/konto-browser";
-import { gruppiereKatalog } from "@/lib/massnahmenkatalog";
+import { gruppiereKatalog, mitHinweisen } from "@/lib/massnahmenkatalog";
+import { HINWEIS_FUSSNOTE, HINWEIS_TITEL, hinweisZeilen } from "@/lib/pruefhinweise";
 import { fehlendText } from "./bericht-werte";
 import { FRAGEBOGEN_VERSION } from "@/lib/reifegrad-model";
 
@@ -74,6 +75,7 @@ export async function exportiereBericht(bericht: Bericht, text: BerichtText | nu
       y += 2;
     }
     abschnitt("Gemeinsamer Maßnahmenkatalog");
+    if (mitHinweisen(text.katalog)) schreibe(HINWEIS_FUSSNOTE, { groesse: 8.5, hex: "#4b5563" });
     for (const gruppe of gruppiereKatalog(text.katalog)) {
       if (!gruppe.massnahmen.length) continue;
       platz(26);
@@ -84,6 +86,12 @@ export async function exportiereBericht(bericht: Bericht, text: BerichtText | nu
         schreibe(`${m.bereich} · Aufwand ${m.aufwand}`, { groesse: 8, hex: "#4b5563", abstand: 1 });
         schreibe(m.beschreibung, { abstand: 1 });
         if (m.verantwortung === "fremd") schreibe(`Entscheidung durch ${m.wer}. Eigener Beitrag: ${m.eigener_beitrag}`, { abstand: 1 });
+        const hinweise = hinweisZeilen(m.hinweise);
+        if (hinweise.length) schreibe(`${HINWEIS_TITEL}:`, { groesse: 8, fett: true, hex: "#4b5563", abstand: 1 });
+        for (const { titel, text: hinweis, grundlagen } of hinweise) {
+          schreibe(`${titel}: ${hinweis}`, { groesse: 8, abstand: 1 });
+          for (const g of grundlagen) schreibe(g.url ? `${g.text} · ${g.url}` : g.text, { groesse: 8, hex: "#4b5563", abstand: 1 });
+        }
         for (const { text: quelle, url } of quellenZeilen(m.quellen)) schreibe(url ? `Quelle: ${quelle} · ${url}` : quelle, { groesse: 8, hex: "#4b5563", abstand: 1 });
         y += 3;
       }

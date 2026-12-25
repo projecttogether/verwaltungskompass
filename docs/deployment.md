@@ -190,7 +190,7 @@ After building the image above, check the content files as the image's default
 ```bash
 docker run --rm --network none --entrypoint node verwaltungskompass:local -e '
   const fs = require("node:fs");
-  for (const name of ["system-prompt.md", "knowledge-base.md", "katalog-quellen.json", "betreiber.json", "startseite.json"]) {
+  for (const name of ["system-prompt.md", "knowledge-base.md", "katalog-quellen.json", "pruefhinweise.json", "betreiber.json", "startseite.json"]) {
     const file = "/app/inhalte/" + name;
     if (!fs.readFileSync(file, "utf8").trim()) throw new Error("Empty content file: " + file);
     console.log("Readable and nonempty: " + file);
