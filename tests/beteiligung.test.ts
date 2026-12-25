@@ -17,6 +17,10 @@ test("anonymous participation only shows steps of three and a total of those ste
   assert.deepEqual(b.verdeckt, ["b"], "and nothing says that members without a unit exist");
   // The exact sums are 11 and 6. Minus the shown unit they would give away the hidden ones.
   assert.deepEqual(b.gesamt, { einheit: null, eingeladen: 10, begonnen: 6, abgeschlossen: 3, quote: 30 });
+  const ohne = (n: number) => berechneBeteiligung("anonym", einheiten, [stufen("a", 7, 5), stufen("b", 2, 1), stufen(null, n, 0)]);
+  assert.deepEqual(ohne(0), ohne(2), "members without a unit stay unmentioned below the first step");
+  assert.deepEqual(ohne(4).einheiten.map(e => [e.einheit, e.begonnen]), [["a", 6], [null, 3]], "and then count in steps like a unit");
+  assert.equal(ohne(4).gesamt.begonnen, 9);
 });
 
 test("one more member changes nothing until a step is full, and a step never disappears", () => {

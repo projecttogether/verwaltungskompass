@@ -15,8 +15,8 @@ export function erreichteStufen(bisher: Zahlen, jetzt: Zahlen): Zahlen {
 /**
  * Participation per unit. Expects counts in named mode and `erreichteStufen` in anonymous mode.
  * The total adds up what the units show: rounding the exact sum instead would reveal what
- * they hide. Anonymous units below the first step get no row and are only listed as `verdeckt`;
- * members without a unit are not even mentioned there.
+ * they hide. Anonymous units below the first step get no row and are only listed as `verdeckt`.
+ * Members without a unit follow the same steps, but below the first nothing mentions them.
  */
 export function berechneBeteiligung(modus: Modus, einheiten: { id: string; personen: number }[], teilnahmen: Teilnahme[]) {
   const quote = (abgeschlossen: number, eingeladen: number | null) => eingeladen ? Math.min(100, Math.round(abgeschlossen / eingeladen * 100)) : null;
