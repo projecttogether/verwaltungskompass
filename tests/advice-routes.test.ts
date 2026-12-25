@@ -121,7 +121,7 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   assert.ok(captured.at(-1)!.messages[0].content.includes(daten));
   assert.ok(assertCachedAdvicePrompt(captured.at(-1)!).includes(VORGABEN_HINWEIS));
   assert.doesNotMatch(assertCachedAdvicePrompt(captured.at(-1)!), /„drei“|"drei"/);
-  assert.match(chatSystem, /Für „Testkommune“ liegen keine amtlichen Grunddaten vor/);
+  assert.match(chatSystem, /Für diese Eingabe liegen keine amtlichen Grunddaten vor/);
   assert.match(chatSystem, /## Recherche im Web/);
   assert.deepEqual((chatBody.tools as { type: string }[]).map((tool) => tool.type), ["web_search_20260209"]);
   assert.ok(chatBody.system![1].text.endsWith(CHAT_PRUEFUNG), "the rule recap ends the chat instructions");

@@ -49,7 +49,7 @@ export function formatiereKommunaldaten(orgName: string): string {
   if (!g) {
     return `## Amtliche Grunddaten zur Kommune
 
-Für „${orgName}“ liegen keine amtlichen Grunddaten vor, weil keine einzelne Gemeinde aus dem Gemeindeverzeichnis gewählt wurde (etwa bei einem Landkreis oder einer freien Eingabe). Nenne keine Einwohnerzahlen oder anderen Kennzahlen zu dieser Verwaltung, die nicht im Gespräch genannt wurden.`;
+Für diese Eingabe liegen keine amtlichen Grunddaten vor, weil keine einzelne Gemeinde aus dem Gemeindeverzeichnis gewählt wurde (etwa bei einem Landkreis oder einer freien Eingabe). Nenne keine Einwohnerzahlen oder anderen Kennzahlen zu dieser Verwaltung, die nicht im Gespräch genannt wurden.`;
   }
   const zeilen = [
     `Gemeinde: ${g.name} (${g.art}), Amtlicher Gemeindeschlüssel ${g.ags}`,
