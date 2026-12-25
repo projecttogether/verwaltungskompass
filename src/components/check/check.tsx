@@ -279,10 +279,10 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
     <div role="status" style={{ background: "rgba(251,191,36,0.15)", borderBottom: "1px solid rgba(251,191,36,0.4)", color: "#ffffff", padding: "10px 16px", fontSize: "13px", lineHeight: 1.5, textAlign: "center" }}>
       {konto.mitglied ? (
         <>Diese gespeicherte Bewertung konnte nicht geöffnet werden.{" "}
-          <a href="/konto" style={{ color: "#fbbf24", fontWeight: 700 }}>Zu meinen Bewertungen</a></>
+          <a href="/konto" style={{ color: "#fbbf24", fontWeight: 700 }}>Zu meinen Bewertungen →</a></>
       ) : (
         <>Melden Sie sich an, um diese gespeicherte Bewertung zu öffnen.{" "}
-          <a href={`/anmelden?weiter=${encodeURIComponent(`/check?bewertung=${encodeURIComponent(konto.angefragt)}`)}`} style={{ color: "#fbbf24", fontWeight: 700 }}>Anmelden</a></>
+          <a href={`/anmelden?weiter=${encodeURIComponent(`/check?bewertung=${encodeURIComponent(konto.angefragt)}`)}`} style={{ color: "#fbbf24", fontWeight: 700 }}>Anmelden →</a></>
       )}
     </div>
   ) : null;
@@ -474,6 +474,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
             <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
               <button
                 disabled={!bereit}
+                aria-describedby={bereit ? undefined : "start-hinweis"}
                 onClick={() => starten("assessment")}
                 className="btn-primary"
                 style={{ flex: "1 1 250px", padding: "13px 12px", background: bereit ? "#64d2b4" : "rgba(255,255,255,0.1)", color: bereit ? "#00115a" : "rgba(255,255,255,0.3)", border: "none", borderRadius: "4px", fontSize: "15px", fontWeight: 700, cursor: bereit ? "pointer" : "not-allowed" }}
@@ -483,6 +484,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
               {zeigeBeratung && (
                 <button
                   disabled={!bereit}
+                  aria-describedby={bereit ? undefined : "start-hinweis"}
                   onClick={() => starten("chat")}
                   className="btn-ghost"
                   style={{ flex: "1 1 190px", padding: "13px 12px", background: "none", border: "1px solid currentColor", borderRadius: "4px", color: bereit ? "#64d2b4" : "rgba(255,255,255,0.3)", fontSize: "15px", fontWeight: 700, cursor: bereit ? "pointer" : "not-allowed" }}
@@ -491,6 +493,11 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
                 </button>
               )}
             </div>
+            {!bereit && (
+              <p id="start-hinweis" style={{ fontSize: "14px", color: "#ffffff", lineHeight: 1.6, marginTop: "12px" }}>
+                Tragen Sie oben zuerst Ihre Kommune ein. Die anderen Angaben sind freiwillig.
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -567,7 +574,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
             {ohneWeitereAntwort && !beantwortet && (
               <p style={{ fontSize: "14px", color: "#ffffff", marginBottom: "16px" }}>Für eine Auswertung beantworten Sie bitte mindestens eine Frage.</p>
             )}
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "28px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "16px" }}>
               {frageTexte.optionen.map((option, idx) => {
                 const ausgewaehlt = gewaehlteAntwort === idx;
                 return (
@@ -590,6 +597,9 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
                 );
               })}
             </div>
+            <p id="antwort-hinweis" style={{ fontSize: "14px", color: "#ffffff", lineHeight: 1.6, marginBottom: "12px" }}>
+              {beantwortet ? "Ihre Antwort ist ausgewählt. Sie können sie noch ändern." : "Wählen Sie eine Antwort aus oder überspringen Sie die Frage."}
+            </p>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
               <button
                 onClick={() => aktuelleFrageIndex === 0 ? goToPhase("kontext") : setAktuelleFrageIndex((i) => i - 1)}
@@ -600,6 +610,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
               </button>
               <button
                 disabled={!beantwortet}
+                aria-describedby="antwort-hinweis"
                 onClick={() => weiter()}
                 className="btn-primary"
                 style={{ padding: "10px 12px", background: beantwortet ? "#64d2b4" : "rgba(255,255,255,0.1)", color: beantwortet ? "#00115a" : "rgba(255,255,255,0.3)", border: "none", borderRadius: "4px", fontSize: "14px", fontWeight: 700, cursor: beantwortet ? "pointer" : "not-allowed", marginLeft: "auto" }}
@@ -651,7 +662,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
               onClick={async () => {
                 if (await speicher.sichereStand()) router.push(`/konto/vergleich?a=${encodeURIComponent(vorherigeId)}&b=${encodeURIComponent(bewertungId)}`);
               }}>
-              Mit vorheriger Bewertung vergleichen
+              Mit vorheriger Bewertung vergleichen →
             </button>
           )}
           {/* Gesamt-Score */}
@@ -681,7 +692,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
             <button
               aria-expanded={gesamtOffen}
               onClick={() => setGesamtOffen(o => !o)}
-              style={{ width: "100%", padding: "14px 32px", background: "none", border: "none", borderTop: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", justifyContent: "space-between" }}
+              style={{ width: "100%", padding: "14px 32px", background: "none", border: "none", borderTop: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", textAlign: "left", display: "flex", flexWrap: "wrap", gap: "8px 12px", alignItems: "center", justifyContent: "space-between" }}
             >
               <span style={{ fontSize: "13px", fontWeight: 600, color: "#ffffff" }}>Gesamteinschätzung</span>
               <span style={{ fontSize: "13px", color: "#64d2b4" }}><AufklappText offen={gesamtOffen} /></span>
@@ -824,7 +835,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
               className="btn-ghost"
               style={{ background: "none", border: "1px solid rgba(100,210,180,0.5)", borderRadius: "4px", padding: "10px 16px", fontSize: "13px", color: "#64d2b4", cursor: exportLaed ? "wait" : "pointer", opacity: exportLaed ? 0.6 : 1 }}
             >
-              {exportLaed ? "Erstelle PDF…" : "↓ Ergebnis als PDF"}
+              {exportLaed ? "Erstelle PDF…" : "↓ Ergebnis als PDF herunterladen"}
             </button>
             {speicherKnopf()}
           </div>

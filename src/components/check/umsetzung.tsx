@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { MaterialAuftrag } from "@/lib/beratung";
 import { zeitplan, type Katalog, type Massnahme } from "@/lib/massnahmenkatalog";
 import { schaetzung, type Material, type Vorlage } from "@/lib/umsetzung";
+import { SummaryText } from "./symbol";
 import stil from "./umsetzung.module.css";
 
 export function Zeitplan({ katalog, oeffnen }: { katalog: Katalog; oeffnen: (i: number) => void }) {
@@ -13,7 +14,7 @@ export function Zeitplan({ katalog, oeffnen }: { katalog: Katalog; oeffnen: (i: 
         <div key={zeit}>
           <strong>{zeit}</strong>
           <ul>{massnahmen.map((m, i) => (
-            <li key={i}><button type="button" onClick={() => oeffnen(katalog.massnahmen.indexOf(m))} title={m.titel}>{m.titel}</button></li>
+            <li key={i}><button type="button" onClick={() => oeffnen(katalog.massnahmen.indexOf(m))}>→ {m.titel}</button></li>
           ))}</ul>
         </div>
       ))}
@@ -58,8 +59,8 @@ export function MaterialArchiv({ material }: { material: Material[] }) {
     <section className="my-4 w-full rounded-lg bg-slate-100 p-3 text-left text-xs text-[#00125A]">
       <h3 className="font-semibold">Arbeitsmaterial aus früheren Katalogen</h3>
       {material.map((eintrag, i) => (
-        <details key={i} className="mt-2">
-          <summary className="cursor-pointer underline">{eintrag.massnahme.titel} · Anzeigen</summary>
+        <details key={i} className="group mt-2">
+          <summary className="cursor-pointer">{eintrag.massnahme.titel} <SummaryText /></summary>
           <p>{eintrag.massnahme.beschreibung}</p>
           <Arbeitsmaterial eintrag={eintrag} auftrag={null} />
         </details>

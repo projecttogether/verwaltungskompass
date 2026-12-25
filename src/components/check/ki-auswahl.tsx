@@ -63,9 +63,9 @@ export function KiAuswahl({ optionen, anbieter, serverort, bestaetigen, konten, 
           </p>
         </>}
         <form method="dialog" style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: "12px" }}>
-          <button type="submit" className="btn-ghost" style={{ color: "#fff", cursor: "pointer", padding: "8px" }}>Abbrechen</button>
+          <button type="submit" className="btn-ghost" style={{ color: "#fff", cursor: "pointer", padding: "8px" }}>× Abbrechen</button>
           <button type="submit" className="btn-primary" style={{ background: "#64d2b4", color: "#00115a", padding: "8px 12px", borderRadius: "4px", cursor: "pointer" }}
-            onClick={() => { if (ziel) onWechsel(ziel.id); }}>Zu {ziel?.name} wechseln</button>
+            onClick={() => { if (ziel) onWechsel(ziel.id); }}>Zu {ziel?.name} wechseln →</button>
         </form>
       </dialog>
     </div>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { meldeNutzung } from "@/components/nutzung";
 import { Seitenkopf } from "./seitenkopf";
+import { Symbol } from "@/components/check/symbol";
 import * as stil from "./stil";
 
 type Schritt = "email" | "code";
@@ -116,9 +117,14 @@ export function Anmelden({ weiter, erneut = null, rechtstexte, einwilligung = nu
                   <span><EinwilligungText texte={rechtstexte} /></span>
                 </label>
               )}
-              <button type="submit" disabled={laed || !bereit} className="btn-primary" style={{ ...stil.knopfPrimaer, width: "100%", marginTop: "20px", opacity: laed || !bereit ? 0.5 : 1 }}>
-                {laed ? "Code wird gesendet…" : "Code anfordern"}
+              <button type="submit" disabled={laed || !bereit} aria-describedby={bereit ? undefined : "code-hinweis"} className="btn-primary" style={{ ...stil.knopfPrimaer, width: "100%", marginTop: "20px", opacity: laed || !bereit ? 0.5 : 1 }}>
+                {laed ? "Code wird gesendet…" : "Code per E-Mail anfordern →"}
               </button>
+              {!bereit && (
+                <p id="code-hinweis" style={{ ...stil.text, marginTop: "12px" }}>
+                  {email.trim() ? "Bitte stimmen Sie noch zu." : `Tragen Sie zuerst Ihre E-Mail-Adresse ein${braucheZustimmung ? " und stimmen Sie zu" : ""}.`}
+                </p>
+              )}
             </form>
           ) : (
             <form onSubmit={anmelden}>
@@ -128,14 +134,14 @@ export function Anmelden({ weiter, erneut = null, rechtstexte, einwilligung = nu
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="123456"
                 style={{ ...stil.eingabe, fontSize: "22px", letterSpacing: "8px", textAlign: "center" }} />
               <button type="submit" disabled={laed || !codeGueltig} className="btn-primary" style={{ ...stil.knopfPrimaer, width: "100%", marginTop: "20px", opacity: laed || !codeGueltig ? 0.5 : 1 }}>
-                {laed ? "Anmeldung läuft…" : "Anmelden"}
+                {laed ? "Anmeldung läuft…" : "Anmelden →"}
               </button>
               <div style={{ display: "flex", justifyContent: "space-between", marginTop: "16px", gap: "12px", flexWrap: "wrap" }}>
                 <button type="button" className="btn-text" onClick={() => { setSchritt("email"); setFehler(null); setHinweis(null); }} style={{ ...stil.textLink, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
-                  Andere E-Mail-Adresse
+                  ← Andere E-Mail-Adresse
                 </button>
                 <button type="button" className="btn-text" disabled={laed} onClick={() => void codeAnfordern()} style={{ ...stil.textLink, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
-                  Neuen Code senden
+                  <Symbol name="aktualisieren" /> Neuen Code senden
                 </button>
               </div>
               <p style={{ ...stil.klein, marginTop: "16px" }}>Der Code ist 10 Minuten gültig. Prüfen Sie auch Ihren Spam-Ordner.</p>
@@ -143,7 +149,7 @@ export function Anmelden({ weiter, erneut = null, rechtstexte, einwilligung = nu
           )}
           {fehler && <p role="alert" style={stil.fehlerText}>{fehler}</p>}
           <p style={{ ...stil.klein, marginTop: "32px" }}>
-            <a href="/check" style={stil.textLink}>Ohne Anmeldung fortfahren</a>
+            <a href="/check" style={stil.textLink}>Ohne Anmeldung fortfahren →</a>
           </p>
           {(rechtstexte.datenschutz || rechtstexte.nutzungsbedingungen) && (
             <nav aria-label="Rechtliches" style={{ ...stil.klein, marginTop: "12px", display: "flex", gap: "16px", flexWrap: "wrap" }}>

@@ -26,16 +26,12 @@
   display: block;
   width: 100%;
   text-align: left;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
   color: #164b8e;
   text-decoration: underline;
   text-underline-offset: 3px;
   padding: 3px 0;
   cursor: pointer;
 }
-.zeitplan button:focus, .zeitplan button:hover { white-space: normal; }
 .material section, .material form {
   padding: 12px;
   background: #ffffffcf;
