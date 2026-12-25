@@ -413,8 +413,10 @@ removes its shares.
 
 Anonymous sharing allows one active assessment per member. The server computes
 means from current-version results, suppressing the entire report below three
-members and each topic below three respondents. It never sends other members'
-rows to the browser. The first release groups the organisation as a whole.
+members and each topic below three respondents. Contributions count in groups
+of three, oldest first and per topic, so a mean never changes by a single new
+one. It never sends other members' rows to
+the browser. The first release groups the organisation as a whole.
 
 ## State lifetime and external services
 

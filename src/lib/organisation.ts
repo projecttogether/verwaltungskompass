@@ -35,11 +35,15 @@ export function beitragsErgebnis(b: Beitrag) {
 
 // At most one active contribution per member in anonymous organisations.
 // Apply the minimum separately to every topic, since people can skip questions.
+// Expects the oldest contribution first: contributions count in threes, so
+// that a mean never changes by a single new one.
 export function mittelwerte(beitraege: Beitrag[]) {
   const scores = beitraege.map(beitragsErgebnis).filter((s): s is ScoreResult => !!s?.beantworteteFragen);
   if (scores.length < MIN_BEITRAEGE) return null;
-  const mittel = (werte: number[]) => werte.length < MIN_BEITRAEGE ? null
-    : Math.round(werte.reduce((a, b) => a + b, 0) / werte.length);
+  const mittel = (alle: number[]) => {
+    const werte = alle.slice(0, alle.length - alle.length % MIN_BEITRAEGE);
+    return werte.length ? Math.round(werte.reduce((a, b) => a + b, 0) / werte.length) : null;
+  };
   return [
     { label: "Gesamt", wert: mittel(scores.map(s => s.prozent)) },
     ...TEILE.map(({ label, kategorie }) => ({

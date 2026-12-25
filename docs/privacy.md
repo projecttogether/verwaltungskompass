@@ -198,9 +198,10 @@ admin sees the sharing member's email, time, answers, recomputed scores and
 catalogue snapshot. Later changes, chat, source documents, implementation
 materials, tracking status and notes stay private. In anonymous mode the admin
 receives only organisation-wide means with at least three distinct contributors
-per displayed value. This is anonymity in the organisation view. The database
-retains a member link so the application can enforce one contribution per
-member and honour withdrawal. These roles confer no platform admin access.
+per displayed value, and new contributions count in groups of three. This is
+anonymity in the organisation view. The database retains a member link so the
+application can enforce one contribution per member and honour withdrawal. These
+roles confer no platform admin access.
 
 A member deletes their account with an emailed code. All sessions end at once,
 and the account with everything above is removed 30 days later, unless the

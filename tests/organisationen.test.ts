@@ -5,7 +5,22 @@ import { katalog } from "./fixtures";
 import { POST } from "../src/app/api/organisationen/route";
 import { leseMitglied } from "../src/lib/konto-dienste";
 import { freigabe } from "../src/lib/db/schema";
+import { mittelwerte } from "../src/lib/organisation";
 import { FRAGEBOGEN_VERSION } from "../src/lib/reifegrad-model";
+
+test("anonymous means change only with three more contributions, separately per topic", () => {
+  const { kontext: { ebene }, fragebogenVersion } = beispielStand();
+  const beitrag = (antworten: Record<string, number>) => ({ ebene, fragebogenVersion, antworten });
+  const alle = [4, 2, 0, 4, 4, 4].map((f1, i) => beitrag(i < 5 ? { f1, f7: i } : { f1 }));
+  const drei = mittelwerte(alle.slice(0, 3));
+  assert.equal(drei?.find(w => w.label === "Strategie und Wirkung")?.wert, 50);
+  assert.deepEqual(mittelwerte(alle.slice(0, 4)), drei);
+  assert.deepEqual(mittelwerte(alle.slice(0, 5)), drei);
+  const sechs = mittelwerte(alle);
+  assert.equal(sechs?.find(w => w.label === "Strategie und Wirkung")?.wert, 75);
+  const personal = (werte: typeof drei) => werte?.find(w => w.label === "Personal")?.wert;
+  assert.equal(personal(sechs), personal(drei), "only five answered this topic");
+});
 
 test("organisations bind invitations to their recipient and expose only explicitly shared snapshots", async t => {
   let zeit = Date.now();
@@ -27,6 +42,7 @@ test("organisations bind invitations to their recipient and expose only explicit
   const anna = await person("anna@example.org");
   const ben = await person("ben@example.org");
   const clara = await person("clara@example.org");
+  const dora = await person("dora@example.org");
   const erstellen = { aktion: "erstellen", name: "Kommune" };
   assert.equal((await POST(anfrage("/api/organisationen", { body: erstellen }))).status, 401);
   await admin.aktion(erstellen, 403, "https://fremd.example");
@@ -93,6 +109,7 @@ test("organisations bind invitations to their recipient and expose only explicit
     await wer.aktion(await einladen(anonym, wer.email));
     const b = await dienste.bewertungen.erstelle(wer.id, { ...stand, antworten: mehrere ? { f1, f7: 4 } : { f1 } });
     assert.ok(typeof b === "object");
+    zeit += 1000;
     await wer.aktion({ ...teilen, id: anonym, bewertung: b.id, modus: "anonym" });
     return b.id;
   };
@@ -105,6 +122,9 @@ test("organisations bind invitations to their recipient and expose only explicit
   assert.equal(sicht?.werte?.find(w => w.label === "Strategie und Wirkung")?.wert, 50);
   assert.equal(sicht?.werte?.find(w => w.label === "Personal")?.wert, null);
   assert.doesNotMatch(JSON.stringify(sicht), /@|antworten|Lernzeit|Geheimer Chat/);
+  const d = await beitrag(dora, 0, true);
+  assert.deepEqual((await org.ansicht(admin.id, anonym))?.werte?.[0], sicht?.werte?.[0], "a fourth contribution stays hidden");
+  await dora.aktion({ aktion: "zurueckziehen", id: anonym, bewertung: d });
   assert.equal(await org.freigabe(admin.id, anonym, a), undefined);
   assert.equal(await org.freigabe(admin.id, id, a), undefined);
   assert.ok((await dienste.db.select().from(freigabe)).every(f => f.katalog === null));

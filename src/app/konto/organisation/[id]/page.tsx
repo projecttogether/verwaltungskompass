@@ -92,6 +92,7 @@ export default async function OrganisationSeite({ params, searchParams }: {
           </details>
           <section style={{ ...stil.karte, ...stil.text }}>
             <h2 style={stil.abschnittTitel}>{anonym ? "Durchschnitt der Organisation" : "Freigegebene Bewertungen"}</h2>
+            {anonym && werte && <p>Pro Bereich fließen neue Beiträge jeweils zu dritt ein. Das erschwert Rückschlüsse auf einzelne Mitglieder.</p>}
             {anonym ? werte ? werte.map(({ label, wert }) => (
               <p key={label}>{label} · {wert === null ? "zu wenige Antworten" : `${wert} %`}</p>
             )) : <p>Noch keine Auswertung verfügbar. Pro Bereich sind mindestens drei Beiträge erforderlich.</p>
