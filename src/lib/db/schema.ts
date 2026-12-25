@@ -2,6 +2,7 @@ import { pgTable, date, text, timestamp, boolean, jsonb, index, integer, primary
 import type { BewertungStand } from "../bewertung";
 import type { Beitrag, Modus } from "../organisation";
 import type { Fortschritt } from "../fortschritt";
+import type { Kategorie } from "../reifegrad-model";
 
 const zeit = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
@@ -136,4 +137,18 @@ export const freigabe = pgTable("freigabe", {
   index("freigabe_bewertung_idx").on(t.bewertungId),
 ]);
 
-export const schema = { organisation, zugehoerigkeit, einladung, freigabe, user, session, account, verification, mitglied, bewertung, einwilligung, kommunalCache, nutzung };
+/**
+ * Which published group of an anonymous average contains a contribution, per topic. Rows last as
+ * long as the assessment, also after a withdrawal, a change to named mode or the end of the
+ * organisation (hence no foreign key): without them, a contribution could enter a second group as
+ * if it were new, or be named after others were averaged with it. See anonyme-auswertung.ts.
+ */
+export const anonymeGruppe = pgTable("anonyme_gruppe", {
+  orgId: text("org_id").notNull(),
+  bewertungId: text("bewertung_id").notNull().references(() => bewertung.id, { onDelete: "cascade" }),
+  kategorie: text("kategorie").$type<Kategorie>().notNull(),
+  gruppe: text("gruppe"),
+  anzahl: integer("anzahl").notNull(),
+}, t => [primaryKey({ columns: [t.orgId, t.bewertungId, t.kategorie] }), index("anonyme_gruppe_bewertung_idx").on(t.bewertungId)]);
+
+export const schema = { anonymeGruppe, organisation, zugehoerigkeit, einladung, freigabe, user, session, account, verification, mitglied, bewertung, einwilligung, kommunalCache, nutzung };

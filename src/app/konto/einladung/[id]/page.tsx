@@ -18,7 +18,7 @@ export default async function Einladung({ params }: { params: Promise<{ id: stri
         {org ? <>
           <p style={stil.text}><strong>{MODI[org.modus]}</strong> · {SICHTBARKEIT[org.modus]}</p>
           <p style={stil.text}>Der Beitritt als {mitglied.email} gibt keine Bewertungen frei. Das entscheiden Sie später für jede Bewertung selbst.</p>
-          <OrgFormular daten={{ aktion: "beitreten", einladung: id }} text="Organisation beitreten" />
+          <OrgFormular daten={{ aktion: "beitreten", einladung: id, modus: org.modus }} text="Organisation beitreten" />
         </> : <p style={stil.text}>Der Link ist abgelaufen, wurde bereits verwendet oder gehört zu einer anderen E-Mail-Adresse. Prüfen Sie Ihre Anmeldung oder bitten Sie um eine neue Einladung.</p>}
       </main>
     </div>

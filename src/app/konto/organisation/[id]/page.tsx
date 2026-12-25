@@ -93,7 +93,7 @@ export default async function OrganisationSeite({ params, searchParams }: {
           </details>
           <section style={{ ...stil.karte, ...stil.text }}>
             <h2 style={stil.abschnittTitel}>{anonym ? "Durchschnitt der Organisation" : "Freigegebene Bewertungen"}</h2>
-            {anonym && werte && <p>Pro Bereich fließen neue Beiträge jeweils zu dritt ein. Das erschwert Rückschlüsse auf einzelne Mitglieder.</p>}
+            {anonym && werte && <p>Pro Bereich fließen neue Beiträge jeweils zu dritt ein. Zieht ein Mitglied seinen Beitrag zurück, pausieren die mit ihm gezählten Beiträge, bis drei neue dazukommen. Das erschwert Rückschlüsse auf einzelne Mitglieder.</p>}
             {anonym ? werte ? werte.map(({ label, wert }) => (
               <p key={label}>{label} · {wert === null ? "zu wenige Antworten" : `${wert} %`}</p>
             )) : <p>Noch keine Auswertung verfügbar. Pro Bereich sind mindestens drei Beiträge erforderlich.</p>
@@ -106,7 +106,10 @@ export default async function OrganisationSeite({ params, searchParams }: {
               ))}
           </section>
         </>}
-        <section style={stil.karte}>
+        {anonym && org.admin && !eigeneFreigaben.length ? <section style={stil.karte}>
+          <h2 style={stil.abschnittTitel}>Meine Freigaben</h2>
+          <p style={stil.text}>Als Organisationsleitung tragen Sie nicht anonym bei. Mit Ihren eigenen Antworten ließen sich Rückschlüsse auf andere ziehen.</p>
+        </section> : <section style={stil.karte}>
           <h2 style={stil.abschnittTitel}>Meine Freigaben</h2>
           <p style={stil.text}>Sie teilen den aktuellen Stand. Spätere Änderungen bleiben privat. {anonym && "Pro Mitglied zählt eine Bewertung. "}Sie können Ihre Freigabe jederzeit zurückziehen.</p>
           {!auswahl.length && <p style={stil.text}>Noch keine passende Bewertung. <a style={stil.textLink} href="/check?neu=1">Check starten →</a></p>}
@@ -127,7 +130,12 @@ export default async function OrganisationSeite({ params, searchParams }: {
               </div>
             );
           })}
-        </section>
+        </section>}
+        {anonym && org.admin && <details className="group" style={stil.karte}>
+          <summary className="cursor-pointer" style={stil.textLink}>Zu namentlicher Sichtbarkeit wechseln <SummaryText /></summary>
+          <p style={stil.text}>Bisherige anonyme Beiträge werden nicht offengelegt, sondern gelöscht. Die Bewertungen bleiben bei den Mitgliedern. Ein Wechsel zurück ist nicht möglich.</p>
+          <OrgFormular daten={{ aktion: "namentlichWerden", id }} text="Zu namentlich wechseln" />
+        </details>}
         <details className="group" style={stil.karte}>
           <summary className="cursor-pointer" style={stil.textLink}>Mitgliedschaft verwalten <SummaryText /></summary>
           <OrgFormular daten={{ aktion: org.admin ? "aufloesen" : "austreten", id }} text={org.admin ? "Organisation auflösen" : "Organisation verlassen"} />
