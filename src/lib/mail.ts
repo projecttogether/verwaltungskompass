@@ -72,7 +72,7 @@ export function erinnerungsMail(an: string, baseURL: string): Mail {
 export function organisationsErinnerungMail(an: string, baseURL: string, pfad: string, modus: "anonym" | "namentlich"): Mail {
   const url = new URL(pfad, baseURL).href;
   const betreff = `${leseBetreiber().name} · Erinnerung an den Check Ihrer Organisation`;
-  const text = `Ihre Organisation hat Sie zu einem Check eingeladen. Bisher liegt keine Freigabe von Ihnen vor. Freigaben sind ${modus} und freiwillig.${modus === "anonym" ? " Die Organisationsleitung hat diese Erinnerung ausgelöst, sieht aber nicht, wer sie erhält." : ""} Wenn Sie keine weiteren Erinnerungen möchten, können Sie die Organisation verlassen oder die Einladung ignorieren.`;
+  const text = `Ihre Organisation hat Sie zu einem Check eingeladen. Bisher liegt keine Freigabe von Ihnen vor. Freigaben sind ${modus} und freiwillig.${modus === "anonym" ? " Die Organisationsleitung hat diese Erinnerung ausgelöst, sieht aber nicht, wer sie erhält." : ""} Als Mitglied bekommen Sie keine Erinnerungen mehr, wenn Sie die Organisation verlassen. Eine noch offene Einladung läuft nach sieben Tagen ab.`;
   return {
     an, betreff, text: `${text}\n\n${url}`,
     html: `<!doctype html><html lang="de"><body><p>${htmlText(text)}</p><a href="${htmlText(url)}">Zum Check</a></body></html>`,
