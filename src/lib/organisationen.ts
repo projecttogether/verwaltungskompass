@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, count, desc, eq, exists, gt, isNotNull, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
 import type { Datenbank } from "./db";
 import { anonymeGruppe, bewertung, einheit, einladung, freigabe, mitglied, organisation, user, zugehoerigkeit } from "./db/schema";
 import { leseBestehendenBewertungStand } from "./bewertung";
 import { ALTE_GRUPPE, werteAnonymAus, type AnonymeWerte } from "./anonyme-auswertung";
+import { anonymerBericht, namentlicherBericht, type Bericht, type BerichtAuswahl } from "./bericht";
 import { berechneBeteiligung, erreichteStufen } from "./beteiligung";
-import { beitragsErgebnis, ERINNERUNG_TAGE, LINK_TAGE, OHNE_EINHEIT, vorgabenText, type OrgAktion, type Beitrag, type Modus } from "./organisation";
+import { beitragsErgebnis, ERINNERUNG_TAGE, LINK_TAGE, OHNE_EINHEIT, vorgabenText, type OrgAktion, type Beitrag, type Modus, type OrgKontext } from "./organisation";
 import { einladungsMail, organisationsErinnerungMail, type MailVersand } from "./mail";
 
 const gruppe = { id: organisation.id, name: organisation.name, modus: organisation.modus };
@@ -13,6 +14,7 @@ const ungueltig = "Die Einladung ist abgelaufen, wurde bereits verwendet oder ge
 const geaendert = "Die Sichtbarkeit wurde inzwischen geändert. Bitte laden Sie die Seite neu und prüfen Sie sie.";
 const neueBewertung = (wofuer: string) => `Diese Bewertung wurde bereits ${wofuer} freigegeben. Bitte starten Sie zum Schutz der anderen Mitglieder eine neue Bewertung.`;
 const MAX_EINHEITEN = 200;
+const anzeigename = ({ name, entfernt }: { name: string; entfernt: boolean }) => entfernt ? `${name} (entfernt)` : name;
 const verweigert = "Organisation oder Freigabe nicht gefunden.";
 
 export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Date(), imHintergrund = () => {} }: {
@@ -25,6 +27,14 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
   const eingeladen = (email: string, id: string) => and(eq(einladung.id, id), eq(einladung.email, email.toLowerCase()), gt(einladung.gueltigBis, jetzt()));
 
   const offenerLink = (link: string) => and(eq(einheit.link, link), gt(einheit.linkBis, jetzt()));
+
+  /** Shares by name, newest first. The only query that joins a share with a member. */
+  const namentliche = (userId: string, id: string, nur?: string[]) => db
+    .select({ id: freigabe.bewertungId, email: user.email, einheit: einheit.name, geteiltAm: freigabe.geteiltAm, stand: freigabe.stand })
+    .from(freigabe).innerJoin(organisation, eq(organisation.id, freigabe.orgId)).innerJoin(user, eq(user.id, freigabe.userId))
+    .innerJoin(zugehoerigkeit, and(eq(zugehoerigkeit.orgId, freigabe.orgId), eq(zugehoerigkeit.userId, freigabe.userId)))
+    .leftJoin(einheit, eq(einheit.id, zugehoerigkeit.einheitId))
+    .where(and(leitung(userId, id), eq(organisation.modus, "namentlich"), nur && inArray(freigabe.bewertungId, nur))).orderBy(desc(freigabe.geteiltAm));
 
   const geteilt = db.select({ id: freigabe.bewertungId }).from(freigabe)
     .where(and(eq(freigabe.orgId, zugehoerigkeit.orgId), eq(freigabe.userId, zugehoerigkeit.userId)));
@@ -342,15 +352,30 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
       const vorbereitet = {
         kontext, einheiten, erinnertAm, beteiligung: await beteiligung(userId, org),
         /** Published averages of a removed unit stay visible, otherwise the total would not add up. */
-        namen: alle.map(({ id, name, entfernt }) => ({ id: id as string | null, name: entfernt ? `${name} (entfernt)` : name })).concat({ id: null, name: OHNE_EINHEIT }),
+        namen: [...alle.map(e => ({ id: e.id, name: anzeigename(e) })), { id: null, name: OHNE_EINHEIT }],
       };
       if (org.modus === "anonym") return { ...basis, leitung: { ...vorbereitet, werte: await anonymeWerte(userId, id), freigaben: [] } };
-      const freigaben = await db.select({ id: freigabe.bewertungId, email: user.email, einheit: einheit.name, geteiltAm: freigabe.geteiltAm, stand: freigabe.stand })
-        .from(freigabe).innerJoin(organisation, eq(organisation.id, freigabe.orgId)).innerJoin(user, eq(user.id, freigabe.userId))
-        .innerJoin(zugehoerigkeit, and(eq(zugehoerigkeit.orgId, freigabe.orgId), eq(zugehoerigkeit.userId, freigabe.userId)))
-        .leftJoin(einheit, eq(einheit.id, zugehoerigkeit.einheitId))
-        .where(and(leitung(userId, id), eq(organisation.modus, "namentlich"))).orderBy(desc(freigabe.geteiltAm));
-      return { ...basis, leitung: { ...vorbereitet, werte: null, freigaben } };
+      return { ...basis, leitung: { ...vorbereitet, werte: null, freigaben: await namentliche(userId, id) } };
+    },
+
+    /** The combined report. Rereads everything from the selection's IDs; null without a match for this admin and mode. */
+    async bericht(userId: string, auswahl: BerichtAuswahl): Promise<{ bericht: Bericht; kontext: OrgKontext | null } | null> {
+      const [org] = await db.select({ name: organisation.name, kontext: organisation.kontext }).from(organisation)
+        .where(and(leitung(userId, auswahl.id), eq(organisation.modus, auswahl.modus)));
+      if (!org) return null;
+      const kopf = { organisation: org.name, kommune: org.kontext?.kommune ?? "", modus: auswahl.modus, erstelltAm: jetzt().toISOString() };
+      if (auswahl.modus === "anonym") {
+        const werte = await anonymeWerte(userId, auswahl.id);
+        const namen = new Map((await db.select({ id: einheit.id, name: einheit.name, entfernt: einheit.entfernt }).from(einheit).where(eq(einheit.orgId, auswahl.id)))
+          .map(e => [e.id, anzeigename(e)]));
+        const teil = werte && anonymerBericht(werte.einheiten, auswahl.einheiten, id => namen.get(id ?? "") ?? OHNE_EINHEIT);
+        // A unit that shows nothing yet is ignored like an unknown one, so asking for it tells nothing.
+        return teil && { bericht: { ...kopf, ...teil, fehlend: 0 }, kontext: org.kontext };
+      }
+      const ids = [...new Set(auswahl.bewertungen)];
+      const freigaben = await namentliche(userId, auswahl.id, ids);
+      if (!freigaben.length) return null;
+      return { bericht: { ...kopf, ...namentlicherBericht(freigaben), fehlend: ids.length - freigaben.length }, kontext: org.kontext };
     },
 
     async freigabe(userId: string, id: string, bewertungId: string) {

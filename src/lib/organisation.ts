@@ -9,8 +9,8 @@ export const MODI = {
 export type Modus = keyof typeof MODI;
 export const MIN_BEITRAEGE = 3;
 export const SICHTBARKEIT = {
-  anonym: "Die Organisationsleitung sieht nur Durchschnittswerte je Einheit und insgesamt, immer aus mindestens drei verschiedenen Mitgliedern. Einzelne Bewertungen und Namen bleiben verborgen, auch wer teilgenommen hat. Die Beteiligung je Einheit sieht sie nur in Dreierschritten. Wechselt sie später zu namentlich, werden alle anonymen Beiträge gelöscht und nicht offengelegt.",
-  namentlich: "Die Organisationsleitung sieht bei Freigabe Ihre E-Mail-Adresse, Antworten, Ergebnisse und den Katalog. Dieser kann Inhalte aus Dokumenten enthalten. Chat, Notizen und Anhänge bleiben privat. Außerdem sieht sie, wie viele Mitglieder je Einheit begonnen und freigegeben haben.",
+  anonym: "Die Organisationsleitung sieht nur Durchschnittswerte je Einheit und insgesamt, immer aus mindestens drei verschiedenen Mitgliedern. Einzelne Bewertungen und Namen bleiben verborgen, auch wer teilgenommen hat. Die Beteiligung je Einheit sieht sie nur in Dreierschritten. Die Durchschnittswerte kann sie für einen Bericht an eine KI geben. Wechselt sie später zu namentlich, werden alle anonymen Beiträge gelöscht und nicht offengelegt.",
+  namentlich: "Die Organisationsleitung sieht bei Freigabe Ihre E-Mail-Adresse, Antworten, Ergebnisse und den Katalog. Dieser kann Inhalte aus Dokumenten enthalten. Chat, Notizen und Anhänge bleiben privat. Außerdem sieht sie, wie viele Mitglieder je Einheit begonnen und freigegeben haben. Für einen Bericht kann sie berechnete Werte ohne E-Mail-Adressen an eine KI geben.",
 };
 
 const id = z.uuid();

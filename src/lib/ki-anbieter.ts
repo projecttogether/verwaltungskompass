@@ -7,7 +7,7 @@ import { WEBSUCHE, WEBSUCHE_ANLEITUNG, KATALOG_WEBSUCHE, MAX_FORTSETZUNGEN, quel
 // unchanged, so the provider can serve it from its prompt cache across requests, routes
 // and users. Every call logs one usage line without user content.
 
-export type KiRoute = "chat" | "katalog" | "erklaerung" | "umsetzung";
+export type KiRoute = "chat" | "katalog" | "erklaerung" | "umsetzung" | "bericht";
 
 export interface KiAuftrag {
   route: KiRoute;

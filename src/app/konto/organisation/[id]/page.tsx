@@ -3,14 +3,14 @@ import { organisationsKonto } from "@/lib/konto-seite";
 import { formatiereDatumZeit } from "@/lib/konto-browser";
 import { MODI, SICHTBARKEIT, beitragsErgebnis } from "@/lib/organisation";
 import { EBENEN, TEILE, getFrageText, type Ebene, type ScoreResult } from "@/lib/reifegrad-model";
-import { gruppiereKatalog, ausblickZeilen } from "@/lib/massnahmenkatalog";
+import { ausblickZeilen } from "@/lib/massnahmenkatalog";
 import { Seitenkopf } from "@/components/konto/seitenkopf";
 import { SummaryText } from "@/components/check/symbol";
 import { OrgFormular } from "@/components/konto/organisation";
 import { Vorbereitung } from "@/components/konto/vorbereitung";
 import { Beteiligungsuebersicht } from "@/components/konto/beteiligung";
 import type { Wert } from "@/lib/anonyme-auswertung";
-import { KatalogQuellen } from "@/components/katalog-quellen";
+import { KatalogAnsicht } from "@/components/konto/katalog-ansicht";
 import * as stil from "@/components/konto/stil";
 
 export const metadata = { title: "Organisation" };
@@ -66,15 +66,7 @@ export default async function OrganisationSeite({ params, searchParams }: {
           {!katalog && <p>Kein Katalog zum Zeitpunkt der Freigabe.</p>}
           {katalog && <p style={stil.klein}>{katalog.org_name} · {katalog.disclaimer}</p>}
           {katalog?.ausblick && ausblickZeilen(katalog.ausblick).map((text, i) => <p key={i}>{text}</p>)}
-          {katalog && gruppiereKatalog(katalog).map(g => g.massnahmen.map((m, i) => (
-            <article key={i} style={{ ...stil.karte, marginBlock: 12 }}>
-              <h3><strong>{m.titel}</strong> · {m.bereich}</h3>
-              <p style={stil.klein}>{g.label} · Aufwand {m.aufwand}{m.fixiert && " · fixiert"}</p>
-              <p>{m.beschreibung}</p>
-              {m.verantwortung === "fremd" && <p>Entscheidung durch {m.wer} · Eigener Beitrag · {m.eigener_beitrag}</p>}
-              {m.quellen?.length ? <div style={{ background: "white", padding: 8, borderRadius: 6, marginTop: 10 }}><KatalogQuellen quellen={m.quellen} /></div> : null}
-            </article>
-          )))}
+          {katalog && <KatalogAnsicht katalog={katalog} />}
         </main>
       </div>
     );
@@ -105,6 +97,7 @@ export default async function OrganisationSeite({ params, searchParams }: {
           <section style={{ ...stil.karte, ...stil.text }}>
             <h2 style={stil.abschnittTitel}>{anonym ? "Durchschnitt der Organisation" : "Freigegebene Bewertungen"}</h2>
             {anonym && leitung.werte?.gesamt && <p>Pro Einheit und Bereich fließen neue Beiträge jeweils zu dritt ein. Zieht ein Mitglied seinen Beitrag zurück, zählen auch die beiden mit ihm gezählten Beiträge nicht mehr. Das erschwert Rückschlüsse auf einzelne Mitglieder.</p>}
+            {(leitung.werte?.gesamt || leitung.freigaben.length > 0) && <p style={{ marginBlock: 12 }}><a style={stil.knopfRahmen} className="btn-ghost" href={`${pfad}/bericht`}>Gemeinsamen Bericht erstellen →</a></p>}
             {anonym ? leitung.werte?.gesamt ? <>
               <Durchschnitt werte={leitung.werte.gesamt} />
               {leitung.namen.length > 1 && leitung.namen.map(e => {

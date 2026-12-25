@@ -1,3 +1,4 @@
+import type { Bericht, BerichtAuswahl, BerichtText } from "./bericht";
 import type { OrgAktion } from "./organisation";
 import type { BewertungStand } from "./bewertung";
 import type { Aenderung, Fortschritt } from "./fortschritt";
@@ -9,10 +10,10 @@ export class KontoAnfrageFehler extends Error {
   constructor(public status: number, public code: string, meldung: string) { super(meldung); }
 }
 
-async function senden(url: string, methode: string, body?: unknown, keepalive = false): Promise<Record<string, unknown>> {
+async function senden(url: string, methode: string, body?: unknown, keepalive = false, zusatz?: Record<string, string>): Promise<Record<string, unknown>> {
   const res = await fetch(url, {
     method: methode,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: body === undefined ? undefined : { "Content-Type": "application/json", ...zusatz },
     body: body === undefined ? undefined : JSON.stringify(body),
     keepalive,
   });
@@ -25,6 +26,12 @@ export const kontoBrowser = {
   async organisation(aktion: OrgAktion) {
     const daten = await senden("/api/organisationen", "POST", aktion);
     return String(daten.id);
+  },
+  async bericht(auswahl: BerichtAuswahl) {
+    return await senden("/api/organisationen/bericht", "POST", auswahl) as unknown as Bericht;
+  },
+  async berichtText(auswahl: BerichtAuswahl, kiAnbieter: string) {
+    return await senden("/api/bericht", "POST", auswahl, false, { "X-KI-Anbieter": kiAnbieter }) as unknown as { bericht: Bericht; text: BerichtText };
   },
   async erstelleBewertung(stand: BewertungStand): Promise<{ id: string; revision: number }> {
     const daten = await senden("/api/bewertungen", "POST", { stand });

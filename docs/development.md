@@ -205,8 +205,11 @@ adapter tests for advice failure and stale-response scenarios.
     start the check from the organisation page. Check the mode, the prepared
     details and the municipality on the first step.
 18. As the admin, check participation per unit in both modes and send a reminder.
-    In anonymous mode one or two members show as fewer than three. Only members without a
-    share and open invitations receive the mail.
+    In anonymous mode units with one or two members are only listed by name. Only members
+    without a share and open invitations receive the mail.
+19. Follow "Gemeinsamen Bericht erstellen" in both modes on desktop and a phone
+    viewport. Filter, create the report, compare its numbers with the shares, draft the
+    text with a loopback provider and save the PDF. Anonymous mode offers only units.
 
 ## Editing content
 

@@ -44,6 +44,7 @@ explicitly changes them.
 | Saved assessments, profile, deletion window, admin queries | `src/lib/bewertungen.ts`, `src/lib/konten.ts`, `src/lib/admin.ts` |
 | Organisations, membership, visibility mode, shares | `src/lib/organisation.ts`, `src/lib/organisationen.ts` |
 | Participation per unit, steps of three in anonymous mode | `src/lib/beteiligung.ts` |
+| Combined report: selection, values, AI input and reply | `src/lib/bericht.ts` |
 | Averages of anonymous contributions | `src/lib/anonyme-auswertung.ts` |
 | Database schema and migrations | `src/lib/db/schema.ts`, `drizzle/` (generated) |
 | Tab state and auto-save in `/check` | `src/components/check/sitzungsspeicher.ts`, `src/lib/bewertung-speicher.ts` (`use-bewertung-speicher.ts` only binds it to React) |
