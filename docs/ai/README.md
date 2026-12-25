@@ -44,6 +44,9 @@ the model how sparingly to use these data and the municipal politics section.
   supplied, and ends with a first-catalogue or refresh task and a short recap
   of the rules models break most often. The schema takes precedence over the
   conversational response format.
+- The [combined report](../architecture.md#combined-report) of an organisation uses the
+  catalogue instructions plus those in [bericht.ts](../../src/lib/bericht.ts) for the
+  summary. The user message holds computed averages, no conversation or answers.
 - Category explanations use their own short prompt in
   [the explanation route](../../src/app/api/erklaerung/route.ts). They do not read
   these Markdown files.
@@ -65,6 +68,7 @@ to Anthropic, OpenAI or Mistral. The output token limits are set in the routes:
 | Category explanation | 4,000 | None; the prompt is short and unique |
 | Advice chat | 12,000 | Shared advice prompt, plus the conversation when no documents are attached |
 | Action catalogue | 32,000 | Shared advice prompt |
+| Combined report | 32,000 | Shared advice prompt |
 
 The visible replies are much shorter. The rest is room for thinking: with a
 5,000-token chat limit, Mistral Large 4 at high reasoning effort spent the whole

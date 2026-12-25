@@ -20,18 +20,22 @@ export const ALTE_GRUPPE = "alt";
 
 export type Wert = { label: string; wert: number | null };
 
+/** `einheit` is null for members without a unit. `anzahl` is the count shown for the unit: contributions in its fullest topic, always a multiple of three. */
+export interface EinheitWerte { einheit: string | null; werte: Wert[]; anzahl: number }
+
 export interface AnonymeWerte {
   /** Null without any complete group. */
   gesamt: Wert[] | null;
-  /** `einheit` is null for members without a unit. Units without a complete group are missing. */
-  einheiten: { einheit: string | null; werte: Wert[] }[];
+  /** Units without a complete group are missing. The order says nothing about when somebody contributed. */
+  einheiten: EinheitWerte[];
 }
 
 type Punkt = { bewertungId: string; prozent: number };
 
-function mittelwerte(proThema: Punkt[][]): Wert[] | null {
-  if (proThema.every(p => !p.length)) return null;
-  const themen = proThema.map(p => p.length ? Math.round(p.reduce((summe, b) => summe + b.prozent, 0) / p.length) : null);
+const mittel = (punkte: Punkt[]) => punkte.length ? Math.round(punkte.reduce((summe, b) => summe + b.prozent, 0) / punkte.length) : null;
+
+function mitGesamt(themen: (number | null)[]): Wert[] | null {
+  if (themen.every(wert => wert === null)) return null;
   // The total follows from the shown, rounded topics, so it says nothing beyond them. A mean of
   // the members' own totals could give away topics that are withheld.
   const gesamt = themen.every(wert => wert !== null)
@@ -41,9 +45,21 @@ function mittelwerte(proThema: Punkt[][]): Wert[] | null {
 }
 
 /**
+ * The mean over some or all units, computed only from what the units already show: their rounded
+ * means and one count each. Weights per topic would tell where members skipped questions. Whichever
+ * units an admin combines, comparing the results says nothing beyond the units themselves.
+ */
+export function fasseEinheitenZusammen(einheiten: EinheitWerte[]): Wert[] | null {
+  return mitGesamt(TEILE.map((_, i) => {
+    const mitWert = einheiten.flatMap(e => e.werte[i + 1].wert === null ? [] : [{ wert: e.werte[i + 1].wert!, anzahl: e.anzahl }]);
+    const anzahl = mitWert.reduce((summe, e) => summe + e.anzahl, 0);
+    return anzahl ? Math.round(mitWert.reduce((summe, e) => summe + e.wert * e.anzahl, 0) / anzahl) : null;
+  }));
+}
+
+/**
  * Forms new groups where enough contributions of a unit are waiting and computes the means.
- * The organisation's mean covers exactly the groups of its units, so subtracting units from it
- * leads to whole groups again. Expects the oldest contribution first and at most one per
+ * Expects the oldest contribution first and at most one per
  * member. `neu` must be stored before the values are shown.
  */
 export function werteAnonymAus(
@@ -56,7 +72,7 @@ export function werteAnonymAus(
     const score = beitragsErgebnis(stand);
     return score ? [{ ...rest, score }] : [];
   });
-  const einheiten = [...new Set(ergebnisse.map(e => e.einheit))];
+  const einheiten = [...new Set(ergebnisse.map(e => e.einheit))].sort((a, b) => (a ?? "") < (b ?? "") ? -1 : 1);
   // Per topic and unit: the contributions of all complete groups.
   const gezaehlt = TEILE.map(({ kategorie }) => {
     const zuordnung = new Map(bisher.filter(z => z.kategorie === kategorie).map(z => [z.bewertungId, z.gruppe]));
@@ -81,12 +97,10 @@ export function werteAnonymAus(
       return punkte;
     });
   });
-  return {
-    gesamt: mittelwerte(gezaehlt.map(proEinheit => proEinheit.flat())),
-    einheiten: einheiten.flatMap((einheit, i) => {
-      const werte = mittelwerte(gezaehlt.map(proEinheit => proEinheit[i]));
-      return werte ? [{ einheit, werte }] : [];
-    }),
-    neu,
-  };
+  const sichtbar = einheiten.flatMap((einheit, i) => {
+    const proThema = gezaehlt.map(proEinheit => proEinheit[i]);
+    const werte = mitGesamt(proThema.map(mittel));
+    return werte ? [{ einheit, werte, anzahl: Math.max(...proThema.map(p => p.length)) }] : [];
+  });
+  return { gesamt: fasseEinheitenZusammen(sichtbar), einheiten: sichtbar, neu };
 }

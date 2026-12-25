@@ -70,6 +70,8 @@ deletion, except where noted. `POST`, `PUT`, and `DELETE` requests need an
 | `POST /api/konto/loeschen` | Confirm deletion with `{ code }`; ends all sessions | `{ geloescht: true, endgueltigAm }` |
 | `POST /api/konto/wiederherstellen` | Undo a deletion request (also while marked) | `{ wiederhergestellt }`, `false` if the account was not marked |
 | `POST /api/organisationen` | Perform one organisation action as the signed-in member | `{ id }` with the organisation ID |
+| `POST /api/organisationen/bericht` | Compute a [combined report](architecture.md#combined-report) as the organisation's admin | Report with averages per unit; nothing is stored |
+| `POST /api/bericht` | Draft the report's summary and catalogue with AI; same body, provider in `X-KI-Anbieter` | `{ bericht, text }` |
 | `GET /api/bewertungen` | Own saved assessments with revision, recomputed overview, selected status values, previous ID and reminder date | `{ bewertungen: [...] }` |
 | `POST /api/bewertungen` | Save `{ stand }` as a new assessment (max. 200 per account, 409 `ZU_VIELE`) | `201 { id, revision: 1 }` |
 | `GET /api/bewertungen/{id}` | One own assessment | `{ id, vorherigeId, revision, erstelltAm, aktualisiertAm, stand }` |
@@ -118,6 +120,11 @@ address within seven days, or uses a unit's link within 90 days, and names the `
 `revision`, organisation `id` and `modus`. Withdrawal uses both IDs. Leaving
 removes all of that member's shares in the organisation. The server renders
 views at `/konto/organisation/{id}` and named details with `?bewertung={id}`.
+
+Both report routes take `{ id, modus: "namentlich", bewertungen: [ids] }` or
+`{ id, modus: "anonym", einheiten: [ids or null] }`. Any other field is refused. They
+answer 404 `KEINE_DATEN` for foreign organisations, another mode and selections
+without data alike.
 
 ## Advice requests
 

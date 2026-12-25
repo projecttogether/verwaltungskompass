@@ -41,6 +41,7 @@ security policy only allows images from the application itself.
 | `POST /api/erklaerung`, `/api/chat`, `/api/katalog` | Selected provider ID in the header, context (including details an organisation prepared), answers, recent conversation (at most 40 messages), accepted catalogue, optional extracted document text for chat and catalogue only, saved assessment ID for member chat and catalogue requests | When users open results or start advice directly, only with AI enabled |
 | `POST /api/umsetzung` | Selected provider ID and the plan or draft inputs below | Only when the participant requests material for a measure |
 | `POST /api/organisationen` | Action, organisation name and mode, details about the municipality, unit name and size, invited email, invitation or organisation ID, assessment ID and revision as applicable | Only when a member acts on an organisation or a share |
+| `POST /api/organisationen/bericht`, `/api/bericht` | Organisation ID, mode, IDs of the selected assessments or units; for the second also the selected provider ID in the header | Only when an organisation admin creates a combined report or asks for its AI draft. Nothing is stored; the PDF is created in the browser |
 | `/api/auth/*`, `/api/konto*`, `/api/bewertungen*` | Email address, sign-in code, consent version, profile, assessments, selected measures, status and notes, choice of reminder interval | Only with accounts, when signing in, saving or scheduling a reminder |
 
 The application does not store request bodies outside the database tables
@@ -96,6 +97,7 @@ AI paused.
 | Catalogue | As chat, but the conversation without an incomplete reply or continuation request, plus the operator's source list, previous measures including pin flags but without their sources and the dated municipal evidence for the 2040 outlook |
 | Implementation plan | Measure without source links or pin state, role, department, level, optional team size, recent complete conversation and suggested timing |
 | Draft | Measure title and topic only |
+| Combined report | The [advice prompt](ai/README.md), the names of the organisation and its units, average scores and counts per unit, the details the admin prepared, the operator's source list. No email addresses, single assessments, dates or members' catalogues; in anonymous mode only averages from groups of three |
 
 Guests and members can attach PDF, DOCX and UTF-8 text files in the chat.
 Before selection the app names the provider and asks users to exclude personal

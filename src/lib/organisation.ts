@@ -9,8 +9,8 @@ export const MODI = {
 export type Modus = keyof typeof MODI;
 export const MIN_BEITRAEGE = 3;
 export const SICHTBARKEIT = {
-  anonym: "Die Organisationsleitung sieht nur Durchschnittswerte je Einheit und insgesamt, immer aus mindestens drei verschiedenen Mitgliedern. Einzelne Bewertungen und Namen bleiben verborgen, auch wer teilgenommen hat. Die Beteiligung je Einheit sieht sie nur in Dreierschritten. Wechselt sie später zu namentlich, werden alle anonymen Beiträge gelöscht und nicht offengelegt.",
-  namentlich: "Die Organisationsleitung sieht bei Freigabe Ihre E-Mail-Adresse, Antworten, Ergebnisse und den Katalog. Dieser kann Inhalte aus Dokumenten enthalten. Chat, Notizen und Anhänge bleiben privat. Außerdem sieht sie, wie viele Mitglieder je Einheit begonnen und freigegeben haben.",
+  anonym: "Die Organisationsleitung sieht nur Durchschnittswerte je Einheit und insgesamt, immer aus mindestens drei verschiedenen Mitgliedern. Einzelne Bewertungen und Namen bleiben verborgen, auch wer teilgenommen hat. Die Beteiligung je Einheit sieht sie nur in Dreierschritten. Die Durchschnittswerte kann sie für einen Bericht an eine KI geben. Wechselt sie später zu namentlich, werden alle anonymen Beiträge gelöscht und nicht offengelegt.",
+  namentlich: "Die Organisationsleitung sieht bei Freigabe Ihre E-Mail-Adresse, Antworten, Ergebnisse und den Katalog. Dieser kann Inhalte aus Dokumenten enthalten. Chat, Notizen und Anhänge bleiben privat. Außerdem sieht sie, wie viele Mitglieder je Einheit begonnen und freigegeben haben. Für einen Bericht kann sie berechnete Werte ohne E-Mail-Adressen an eine KI geben.",
 };
 
 const id = z.uuid();
@@ -49,6 +49,19 @@ export function beitragsErgebnis(b: Beitrag) {
 }
 
 export const OHNE_EINHEIT = "Ohne Einheit";
+
+/** Every unit and the members without one (`id: null`) with a label of its own, although names may repeat. */
+export function eindeutigeNamen(einheiten: { id: string; name: string; entfernt: boolean }[]): { id: string | null; name: string }[] {
+  const vergeben = new Set([OHNE_EINHEIT]);
+  const benannt = einheiten.map(({ id, name, entfernt }) => {
+    const basis = entfernt ? `${name} (entfernt)` : name;
+    let label = basis;
+    for (let nr = 2; vergeben.has(label); nr++) label = `${basis} (${nr})`;
+    vergeben.add(label);
+    return { id, name: label };
+  });
+  return [...benannt, { id: null, name: OHNE_EINHEIT }];
+}
 export const LINK_TAGE = 90;
 /** Days between two reminders for one organisation. */
 export const ERINNERUNG_TAGE = 3;

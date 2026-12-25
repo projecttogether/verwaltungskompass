@@ -15,6 +15,7 @@ job queue; a timer in the server process removes expired accounts.
 | [beratung.ts](../src/lib/beratung.ts) | Conversation state, explanations, follow-up parsing, continuation of incomplete replies, and catalogue request ordering |
 | [organisation.ts](../src/lib/organisation.ts), [organisationen.ts](../src/lib/organisationen.ts) | Invitations, membership, visibility mode and snapshot access |
 | [anonyme-auswertung.ts](../src/lib/anonyme-auswertung.ts) | The only path from anonymous contributions to numbers: fixed groups and their means |
+| [bericht.ts](../src/lib/bericht.ts) | Combined report of an organisation: selection, computed values, AI input and reply validation |
 | [dokumente.ts](../src/lib/dokumente.ts), [dokument-lesen.ts](../src/components/check/dokument-lesen.ts) | Advice attachment limits, prompt boundary and browser extraction |
 | [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the advice endpoints and the end of the chat stream |
 | [massnahmenkatalog.ts](../src/lib/massnahmenkatalog.ts) | Catalogue acceptance, metadata, grouping, and Markdown export |
@@ -485,12 +486,13 @@ Means are built from fixed groups, separately per unit and topic, and stored in
 - When a member withdraws or leaves, their group stops counting for good. The
   other two are not used again: with them in a second group, both means together
   would narrow down the answers of the member who left.
-- The total follows from the shown, rounded topic means and needs all five. A
+- "Gesamt" follows from the shown, rounded topic means and needs all five. A
   mean of the members' own totals would hint at topics that are withheld.
-
-- The organisation's mean covers exactly the groups of its units. A unit below
-  three contributions appears nowhere, not even in the total, since subtracting
-  the visible units would reveal it.
+- The organisation's means are computed from the shown, rounded means of its units,
+  weighted by the one count each unit shows (`fasseEinheitenZusammen`). They say
+  nothing beyond the units, in any combination. Counts per topic stay hidden and do
+  not affect the total, and units never appear in the order of their contributions. A unit below three contributions appears nowhere, not
+  even in the total, since subtracting the visible units would reveal it.
 - When a unit is removed, its published groups stay as they are. Its waiting
   contributions never join those of another unit.
 
@@ -511,6 +513,35 @@ This does not protect against everything. Two of three members who tell the admi
 reveal the third. An admin can invite accounts of their own. If a mean is 0 or
 100 percent, every member of the group answered that way.
 Operators with database or `ADMIN_EMAILS` access can see individual assessments.
+
+#### Combined report
+
+`/konto/organisation/{id}/bericht` turns a selection into averages per category for
+the organisation and each unit, an optional AI draft and a PDF. The browser sends only
+IDs. `bericht()` in `organisationen.ts` rereads them for this admin and mode, and
+`bericht.ts` computes every number again from the answers. The AI route rebuilds the
+report the same way and returns it with the text, so both describe the same
+assessments. The server stores neither.
+
+| | Named mode | Anonymous mode |
+| --- | --- | --- |
+| Selection | Shared assessments, filtered by unit, sharing date or person, at most 200 | Units that already show averages |
+| Values | Means of the listed scores | The stored groups of three, as on the organisation page |
+| List | Email, unit, date, level, version and total per assessment | Questionnaire version and count in steps of three |
+
+Units may share a name. `eindeutigeNamen` numbers repeated names, so their values never
+mix.
+
+A filter by period or person would cut through the groups of three, so the anonymous
+request schema has no field for either. An unknown unit and one that is still too small
+get the same answer.
+
+The AI receives the organisation's and units' names, the averages, the counts and the
+details the admin prepared, all as data. It never gets email addresses, single
+assessments, dates or members' catalogues, and no official municipal data. Addresses the
+admin typed into a name or the details are removed first. Its reply
+holds common points, differences and one catalogue. Sentences and measures that name
+scores are dropped, since the computed numbers are the only ones.
 
 ## State lifetime and external services
 
