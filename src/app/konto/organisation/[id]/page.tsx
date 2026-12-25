@@ -107,7 +107,7 @@ export default async function OrganisationSeite({ params, searchParams }: {
             {anonym && leitung.werte?.gesamt && <p>Pro Einheit und Bereich fließen neue Beiträge jeweils zu dritt ein. Zieht ein Mitglied seinen Beitrag zurück, zählen auch die beiden mit ihm gezählten Beiträge nicht mehr. Das erschwert Rückschlüsse auf einzelne Mitglieder.</p>}
             {anonym ? leitung.werte?.gesamt ? <>
               <Durchschnitt werte={leitung.werte.gesamt} />
-              {leitung.einheiten.length > 0 && [...leitung.einheiten, { id: null, name: "Ohne Einheit" }].map(e => {
+              {leitung.namen.length > 1 && leitung.namen.map(e => {
                 const werte = leitung.werte?.einheiten.find(w => w.einheit === e.id)?.werte;
                 return werte && <details key={e.id} className="group" style={{ borderTop: "1px solid #48538d", marginTop: 12, paddingTop: 12 }}>
                   <summary className="cursor-pointer"><strong>{e.name}</strong> · {werte[0].wert === null ? "Bereiche ansehen" : `${werte[0].wert} %`}</summary>

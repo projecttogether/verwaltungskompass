@@ -48,6 +48,7 @@ export function beitragsErgebnis(b: Beitrag) {
   return b.fragebogenVersion === FRAGEBOGEN_VERSION ? berechneScore(b.antworten, b.ebene) : null;
 }
 
+export const OHNE_EINHEIT = "Ohne Einheit";
 export const LINK_TAGE = 90;
 /** Days between two reminders for one organisation. */
 export const ERINNERUNG_TAGE = 3;

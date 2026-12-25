@@ -1,21 +1,28 @@
 import { MIN_BEITRAEGE, type Modus } from "./organisation";
 
-export type Teilnahme = { einheit: string | null; begonnen: number; abgeschlossen: number };
+type Zahlen = { begonnen: number; abgeschlossen: number };
+export type Teilnahme = Zahlen & { einheit: string | null };
 /** In an anonymous organisation `begonnen` and `abgeschlossen` are lower bounds, never the counts. */
 export type Beteiligung = Teilnahme & { eingeladen: number | null; quote: number | null };
 
+/** What an anonymous organisation may show: full steps of three, and never less than before. */
+export function erreichteStufen(bisher: Zahlen, jetzt: Zahlen): Zahlen {
+  // A step that disappears when a known member moves or leaves would tell that they took part.
+  const stufe = (alt: number, neu: number) => Math.max(alt, Math.floor(neu / MIN_BEITRAEGE) * MIN_BEITRAEGE);
+  return { begonnen: stufe(bisher.begonnen, jetzt.begonnen), abgeschlossen: stufe(bisher.abgeschlossen, jetzt.abgeschlossen) };
+}
+
 /**
- * Participation per unit. Anonymous organisations get full steps of three only, so a single
- * member's start or contribution rarely shows and is never named. The total adds up the shown
- * steps: rounding the exact sum instead would reveal what the units hide.
+ * Participation per unit. Expects counts in named mode and `erreichteStufen` in anonymous mode.
+ * The total adds up what the units show: rounding the exact sum instead would reveal what
+ * they hide. Anonymous units below the first step get no row and are only listed as `verdeckt`;
+ * members without a unit are not even mentioned there.
  */
 export function berechneBeteiligung(modus: Modus, einheiten: { id: string; personen: number }[], teilnahmen: Teilnahme[]) {
-  const stufe = (n: number) => modus === "anonym" ? Math.floor(n / MIN_BEITRAEGE) * MIN_BEITRAEGE : n;
   const quote = (abgeschlossen: number, eingeladen: number | null) => eingeladen ? Math.min(100, Math.round(abgeschlossen / eingeladen * 100)) : null;
   const zeile = (einheit: string | null, eingeladen: number | null): Beteiligung => {
-    const t = teilnahmen.find(t => t.einheit === einheit);
-    const abgeschlossen = stufe(t?.abgeschlossen ?? 0);
-    return { einheit, eingeladen, begonnen: stufe(t?.begonnen ?? 0), abgeschlossen, quote: quote(abgeschlossen, eingeladen) };
+    const { begonnen, abgeschlossen } = teilnahmen.find(t => t.einheit === einheit) ?? { begonnen: 0, abgeschlossen: 0 };
+    return { einheit, eingeladen, begonnen, abgeschlossen, quote: quote(abgeschlossen, eingeladen) };
   };
   const zeilen = einheiten.map(e => zeile(e.id, e.personen));
   const ohne = zeile(null, null);
@@ -26,5 +33,9 @@ export function berechneBeteiligung(modus: Modus, einheiten: { id: string; perso
     einheit: null, eingeladen, begonnen: summe("begonnen", [...zeilen, ohne]), abgeschlossen: summe("abgeschlossen", [...zeilen, ohne]),
     quote: quote(summe("abgeschlossen", zeilen), eingeladen),
   };
-  return { gesamt, einheiten: teilnahmen.some(t => t.einheit === null) || !zeilen.length ? [...zeilen, ohne] : zeilen };
+  if (modus === "anonym") {
+    const offen = (z: Beteiligung) => z.begonnen >= MIN_BEITRAEGE;
+    return { gesamt, einheiten: [...zeilen, ohne].filter(offen), verdeckt: zeilen.filter(z => !offen(z)).map(z => z.einheit!) };
+  }
+  return { gesamt, einheiten: teilnahmen.some(t => t.einheit === null) || !zeilen.length ? [...zeilen, ohne] : zeilen, verdeckt: [] };
 }

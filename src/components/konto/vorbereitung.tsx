@@ -35,7 +35,7 @@ export function Vorbereitung({ id, modus, kontext, einheiten, baseURL, jetzt }: 
                 <OrgFormular daten={{ aktion: "linkErneuern", id, einheit: e.id }} text="Link ersetzen, der bisherige wird ungültig" />
                 <OrgFormular daten={{ aktion: "linkSperren", id, einheit: e.id }} text="Link sperren" />
               </>}
-              <OrgFormular daten={{ aktion: "einheitLoeschen", id, einheit: e.id }} text="Einheit löschen, Mitglieder und Beiträge bleiben ohne Einheit" />
+              <OrgFormular daten={{ aktion: "einheitLoeschen", id, einheit: e.id }} text={modus === "anonym" ? "Einheit entfernen, gezählte Beiträge bleiben im Gesamtwert" : "Einheit löschen, Mitglieder und Freigaben bleiben ohne Einheit"} />
             </details>
           </article>
         );

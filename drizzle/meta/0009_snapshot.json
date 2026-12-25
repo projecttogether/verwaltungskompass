@@ -1,5 +1,5 @@
 {
-  "id": "c13fb331-5184-4c39-aca7-b5ec5bd09791",
+  "id": "6624ccd2-bb6b-4af7-8619-98f39705f4aa",
   "prevId": "88deb211-2a1a-4b65-87d1-0be4a9f52667",
   "version": "7",
   "dialect": "postgresql",
@@ -396,6 +396,27 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "begonnen_stufe": {
+          "name": "begonnen_stufe",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "abgeschlossen_stufe": {
+          "name": "abgeschlossen_stufe",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "entfernt": {
+          "name": "entfernt",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -876,6 +897,20 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "begonnen_stufe": {
+          "name": "begonnen_stufe",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "abgeschlossen_stufe": {
+          "name": "abgeschlossen_stufe",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         }
       },
       "indexes": {},
