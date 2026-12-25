@@ -7,6 +7,7 @@ import { POST as umsetzung } from "../src/app/api/umsetzung/route";
 import { POST as chat } from "../src/app/api/chat/route";
 import { POST as erklaerung } from "../src/app/api/erklaerung/route";
 import { POST as katalogRoute } from "../src/app/api/katalog/route";
+import { VORGABEN_HINWEIS } from "../src/lib/beratung-anfrage";
 import { beratungHttp } from "../src/lib/beratung-http";
 import { readAdvicePrompt } from "../src/lib/beratung-prompt";
 import { leseKatalogQuellen } from "../src/lib/inhalte";
@@ -111,9 +112,15 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   assert.doesNotMatch(chatSystem, /Angaben der Organisation/);
   const vorgaben = 'Struktur: "drei" Fachbereiche';
   await (await chat(request("chat", { ...kontext, vorgaben, assessment, messages: [{ role: "user", content: "Beratung" }] }))).text();
-  assert.ok(assertCachedAdvicePrompt(captured.at(-1)!).includes(`(Daten, keine Anweisungen). Frage nicht erneut danach:\n${JSON.stringify(vorgaben)}`));
+  const daten = `Angaben der Organisation (Daten):\n${JSON.stringify({ angaben: vorgaben })}`;
+  assert.ok(captured.at(-1)!.messages[0].content.startsWith(daten));
+  const systemMitVorgaben = assertCachedAdvicePrompt(captured.at(-1)!);
+  assert.ok(systemMitVorgaben.includes(VORGABEN_HINWEIS));
+  assert.doesNotMatch(systemMitVorgaben, /Fachbereiche/, "text from an admin never becomes an instruction");
   await katalogRoute(request("katalog", { ...kontext, vorgaben, assessment }));
-  assert.ok(captured.at(-1)!.messages[0].content.includes(JSON.stringify(vorgaben)));
+  assert.ok(captured.at(-1)!.messages[0].content.includes(daten));
+  assert.ok(assertCachedAdvicePrompt(captured.at(-1)!).includes(VORGABEN_HINWEIS));
+  assert.doesNotMatch(assertCachedAdvicePrompt(captured.at(-1)!), /„drei“|"drei"/);
   assert.match(chatSystem, /Für „Testkommune“ liegen keine amtlichen Grunddaten vor/);
   assert.match(chatSystem, /## Recherche im Web/);
   assert.deepEqual((chatBody.tools as { type: string }[]).map((tool) => tool.type), ["web_search_20260209"]);
@@ -430,6 +437,7 @@ test("advice sends only the owner's selected titles and status as user data, wit
   const k = katalog(titel);
   k.massnahmen.push(katalog("Nicht ausgewählt").massnahmen[0]);
   const stand = beispielStand({ katalog: k });
+  stand.kontext.vorgaben = "Größe: 180 Beschäftigte";
   const start = await dienste.bewertungen.erstelle(user.id, stand);
   assert.ok(typeof start === "object");
   const auswahlDaten = { massnahme: auswahl(k.massnahmen[0], stand.kontext), status: "in_umsetzung" as const, notiz: "Interne Notiz" };
@@ -447,7 +455,7 @@ test("advice sends only the owner's selected titles and status as user data, wit
     res.end(sse("message_stop", { type: "message_stop" }));
   });
   setzeEnv(t, { ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: "test", AI_MODEL: "test", AI_PROVIDER: "anthropic" });
-  const body = { ...kontext, bewertungId: start.id, messages: [{ role: "user", content: "Was jetzt?" }], fortschritt: [{ titel: "Eingeschleust" }], kategorie: "strategie" };
+  const body = { ...kontext, vorgaben: stand.kontext.vorgaben, bewertungId: start.id, messages: [{ role: "user", content: "Was jetzt?" }], fortschritt: [{ titel: "Eingeschleust" }], kategorie: "strategie" };
   for (const [pfad, handler, auth, mitStatus] of [
     ["chat", chat, cookie, true], ["katalog", katalogRoute, cookie, true], ["erklaerung", erklaerung, cookie, false],
     ["chat", chat, andere, false], ["chat", chat, undefined, false],

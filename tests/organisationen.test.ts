@@ -333,6 +333,16 @@ test("units have their own links, prepared details and averages", async t => {
   assert.equal((await org.vorbereitung("a", id))?.einheit, "Bauamt");
   assert.equal((await org.ansicht("leitung", id))!.leitung!.werte!.gesamt, null);
 
+  // A personal invitation sets the unit as named in it, also back to none.
+  const persoenlichAnnehmen = async (name: string, einheit?: string) => {
+    await ok("leitung", { aktion: "einladen", id, email: `${name}@example.org`, einheit });
+    return { aktion: "beitreten", einladung: mails.at(-1)!.text.match(/einladung\/([a-f0-9-]+)/)![1], modus: "anonym" } as const;
+  };
+  await abgelehnt("d", await persoenlichAnnehmen("d"));
+  await ok("a", await persoenlichAnnehmen("a"));
+  assert.equal((await org.vorbereitung("a", id))?.einheit, null);
+  await ok("a", await persoenlichAnnehmen("a", bau));
+
   await ok("leitung", { aktion: "einheitLoeschen", id, einheit: buerger });
   assert.equal((await org.vorbereitung("b", id))?.einheit, null, "members stay without a unit");
   assert.equal((await dienste.db.select().from(freigabe)).length, 3, "so do their contributions");

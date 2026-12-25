@@ -44,6 +44,11 @@ test("browser Back restores the tab state instead of the page data of the first 
     assert.equal(auftrag.neu || !!auftrag.bewertung, false);
   }
   assert.equal(startzustand({ ...neu }).sitzung, null, "a new visit starts a new assessment");
+  // Dropped details stay dropped: the restored state counts, not what the organisation prepared.
+  const vorbereitet: KontoStart = { ...neu, vorbereitung: { id: "o", name: "Kommune", modus: "anonym", einheit: null, kommune: "", vorgaben: "Größe: 180" } };
+  assert.ok(startzustand(vorbereitet).auftrag.vorbereitung);
+  merkeStart(vorbereitet);
+  assert.equal(startzustand(vorbereitet).sitzung?.stand.kontext.vorgaben, undefined);
 });
 
 test("legacy tab restoration preserves valid answers and conversation when its catalogue is invalid", (t) => {

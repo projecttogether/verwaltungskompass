@@ -1,6 +1,6 @@
 import { DOKUMENT_HINWEIS, dokumentKontext } from "@/lib/dokumente";
 import { NextRequest, NextResponse } from "next/server";
-import { chatAnfrage, vorgabenKontext } from "@/lib/beratung-anfrage";
+import { chatAnfrage, VORGABEN_HINWEIS, vorgabenKontext } from "@/lib/beratung-anfrage";
 import { massnahmenstand, FORTSCHRITT_HINWEIS } from "@/lib/fortschritt-beratung";
 import { beantworteKiAnfrage } from "@/lib/ki-anfrage";
 import { findeGrunddaten, formatiereKommunaldaten, formatiereVergleichskommunen } from "@/lib/kommunaldaten";
@@ -21,10 +21,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Ungültige Reifegradantworten" }, { status: 400 });
       }
 
-      let anweisungen = `---\n\n## Kontext: Aktuelle Beratungssituation\n\nDu berätst gerade: ${orgTyp} "${orgName}"`;
+      let anweisungen = `---\n\n## Kontext: Aktuelle Beratungssituation\n\nDu berätst gerade: ${orgTyp} ${JSON.stringify(orgName)}`;
       anweisungen += `\n\nGewählte Ebene: ${EBENEN[assessment.ebene].label}`;
       anweisungen += `\n\nPerson: ${funktion || "Rolle nicht angegeben"}, Fachbereich ${positionFachbereich || "nicht angegeben"}`;
-      anweisungen += `\n\n${formatiereKommunaldaten(orgName)}${formatiereVergleichskommunen(orgName)}${vorgabenKontext(vorgaben)}`;
+      anweisungen += `\n\n${formatiereKommunaldaten(orgName)}${formatiereVergleichskommunen(orgName)}`;
       const ags = findeGrunddaten(orgName)?.ags;
       if (ags) anweisungen += `\n\n${formatiereKommunalpolitik(await getKommunalpolitik().fuerBeratung(ags, WARTEZEIT_BERATUNG_MS))}`;
       anweisungen += assessmentContext
@@ -35,7 +35,13 @@ export async function POST(req: NextRequest) {
           ? " Deine erste Antwort ist auch bei bekannter Rolle eine einzelne RÜCKFRAGE mit drei Optionen zum wichtigsten offenen Punkt, etwa dem konkreten Anliegen."
           : " Nutze das bisherige Gespräch. Kläre eine fehlende Angabe nur, wenn du ohne sie nicht gezielt beraten kannst.";
       }
-      const stand = await massnahmenstand(req, bewertungId, { orgName, funktion, positionFachbereich, ebene: assessment.ebene });
+      const stand = await massnahmenstand(req, bewertungId, { orgName, ...(vorgaben ? { vorgaben } : {}), funktion, positionFachbereich, ebene: assessment.ebene });
+      if (vorgaben) {
+        anweisungen += `\n\n${VORGABEN_HINWEIS}`;
+        // In the first message, so the cached conversation stays the same from turn to turn.
+        const erste = messages.find(m => m.role === "user")!;
+        erste.content = vorgabenKontext(vorgaben) + erste.content;
+      }
       if (stand) {
         anweisungen += `\n\n${FORTSCHRITT_HINWEIS}`;
         const letzte = messages[messages.length - 1];

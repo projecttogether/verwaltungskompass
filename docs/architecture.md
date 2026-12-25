@@ -418,8 +418,8 @@ shares without a unit.
 `/check?neu=1&organisation=<id>` starts an assessment with the prepared
 municipality and `kontext.vorgaben`: size, structure and initiatives as one text.
 The assessment keeps its own copy, which members see before they start and can
-drop. Chat and catalogue requests pass it on as data, not as instructions. A
-share never contains it.
+drop. Someone else wrote it, so chat and catalogue requests send it as JSON in a user
+message and never among the instructions. A share never contains it.
 
 On explicit sharing the server reads the chosen revision of an owned assessment
 and copies the level, version and answers. Named shares also copy the catalogue.

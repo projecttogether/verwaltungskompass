@@ -18,7 +18,7 @@ const modus = z.enum(["anonym", "namentlich"]);
 const zeile = (max: number) => z.string().trim().max(max).regex(/^[^\p{Cc}<>]*$/u);
 const absatz = z.string().trim().max(1500);
 const einheitFelder = { name: zeile(100).min(1), personen: z.coerce.number().int().min(1).max(100_000) };
-const kontextFelder = { kommune: zeile(300), groesse: zeile(200), struktur: absatz, vorhaben: absatz };
+const kontextFelder = { kommune: zeile(100), groesse: zeile(200), struktur: absatz, vorhaben: absatz };
 export type OrgKontext = z.infer<z.ZodObject<typeof kontextFelder>>;
 
 export const orgAktion = z.discriminatedUnion("aktion", [

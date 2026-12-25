@@ -108,9 +108,9 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   const [phase, setPhase] = useState<Phase>(initial?.phase ?? "kontext");
   // A new assessment (?neu=1) renders pre-filled from the profile on the server.
   const startProfil = konto.mitglied?.profil ?? null;
-  const [kommune, setKommune] = useState(initial?.kontext.orgName ?? (konto.vorbereitung?.kommune || startProfil?.kommune) ?? "");
-  const vorbereitung = konto.neu ? konto.vorbereitung : null;
-  const [vorgaben, setVorgaben] = useState(initial?.kontext.vorgaben ?? konto.vorbereitung?.vorgaben ?? "");
+  const vorbereitung = start.auftrag.vorbereitung;
+  const [kommune, setKommune] = useState(initial?.kontext.orgName ?? (vorbereitung?.kommune || startProfil?.kommune) ?? "");
+  const [vorgaben, setVorgaben] = useState((initial ? initial.kontext.vorgaben : vorbereitung?.vorgaben) ?? "");
   const [orgTyp] = useState("Kommune");
   const [ebene, setEbene] = useState<Ebene>(initial?.kontext.ebene ?? "gesamtverwaltung");
   const [positionFachbereich, setPositionFachbereich] = useState(initial?.kontext.positionFachbereich ?? startProfil?.fachbereich ?? "");

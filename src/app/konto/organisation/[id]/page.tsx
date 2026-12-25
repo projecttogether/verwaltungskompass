@@ -128,7 +128,7 @@ export default async function OrganisationSeite({ params, searchParams }: {
         </section> : <section style={stil.karte}>
           <h2 style={stil.abschnittTitel}>Meine Freigaben</h2>
           <p style={stil.text}>Sie teilen den aktuellen Stand. Spätere Änderungen bleiben privat. {anonym && "Pro Mitglied zählt eine Bewertung. "}Sie können Ihre Freigabe jederzeit zurückziehen.{anonym && " Zum Schutz aller zählt eine zurückgezogene Bewertung danach nicht wieder mit. Für einen neuen Beitrag starten Sie eine neue Bewertung."}</p>
-          {!auswahl.length && <p style={stil.text}>Noch keine passende Bewertung. <a style={stil.textLink} href="/check?neu=1">Check starten →</a></p>}
+          {!auswahl.length && <p style={stil.text}>Noch keine passende Bewertung. <a style={stil.textLink} href={`/check?neu=1&organisation=${encodeURIComponent(id)}`}>Check starten →</a></p>}
           {auswahl.map(b => {
             const geteilt = eigeneFreigaben.find(f => f.id === b.id);
             return (

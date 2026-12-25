@@ -81,19 +81,22 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
       }
       if (a.aktion === "beitreten") {
         return db.transaction(async tx => {
-          // Same lock order as sharing: the account first, then the organisation.
+          // Same lock order as sharing: the account, the organisation, then what belongs to it.
           await tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).for("update");
+          const [gefunden] = await tx.select({ id: einladung.orgId }).from(einladung).where(eingeladen(person.email, a.einladung))
+            .union(tx.select({ id: einheit.orgId }).from(einheit).where(offenerLink(a.einladung)));
+          const [org] = gefunden ? await tx.select(gruppe).from(organisation).where(eq(organisation.id, gefunden.id)).for("share") : [];
           // A personal link is single-use, and only the account with the invited address can consume it.
-          const [persoenlich] = await tx.select({ id: organisation.id, modus: organisation.modus, einheit: einladung.einheitId }).from(einladung)
-            .innerJoin(organisation, eq(einladung.orgId, organisation.id)).where(eingeladen(person.email, a.einladung)).for("update");
-          const [ueberLink] = persoenlich ? [] : await tx.select({ id: organisation.id, modus: organisation.modus, einheit: einheit.id }).from(einheit)
-            .innerJoin(organisation, eq(einheit.orgId, organisation.id)).where(offenerLink(a.einladung)).for("share");
+          const [persoenlich] = await tx.select({ id: einladung.orgId, einheit: einladung.einheitId }).from(einladung)
+            .where(eingeladen(person.email, a.einladung)).for("update");
+          const [ueberLink] = persoenlich ? [] : await tx.select({ id: einheit.orgId, einheit: einheit.id }).from(einheit)
+            .where(offenerLink(a.einladung)).for("share");
           const ticket = persoenlich ?? ueberLink;
-          if (!ticket) return { fehler: ungueltig };
-          if (ticket.modus !== a.modus) return { fehler: geaendert };
+          if (!org || !ticket) return { fehler: ungueltig };
+          if (org.modus !== a.modus) return { fehler: geaendert };
           await tx.insert(zugehoerigkeit).values({ orgId: ticket.id, userId }).onConflictDoNothing();
           const [dabei] = await tx.select({ einheit: zugehoerigkeit.einheitId }).from(zugehoerigkeit).where(eigene(userId, ticket.id)).for("update");
-          if (ticket.einheit && dabei.einheit !== ticket.einheit) {
+          if (dabei.einheit !== ticket.einheit) {
             // A contribution counts in the unit it was made for, so a published group never spans two units.
             const [aktiv] = await tx.select({ id: freigabe.bewertungId }).from(freigabe)
               .where(and(eq(freigabe.orgId, ticket.id), eq(freigabe.userId, userId))).limit(1);
@@ -106,16 +109,20 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
       }
       const id = a.id;
       if (a.aktion === "einladen") {
-        const [org] = await db.select(gruppe).from(organisation).where(leitung(userId, id));
-        if (!org) return { fehler: verweigert };
         const ziel = a.einheit || null;
-        if (ziel) {
-          const [vorhanden] = await db.select({ id: einheit.id }).from(einheit).where(and(eq(einheit.id, ziel), eq(einheit.orgId, id)));
-          if (!vorhanden) return { fehler: verweigert };
-        }
         const ticket = { id: randomUUID(), einheitId: ziel, gueltigBis: new Date(jetzt().getTime() + 7 * 86400_000) };
-        await db.insert(einladung).values({ ...ticket, orgId: id, email: a.email })
-          .onConflictDoUpdate({ target: [einladung.orgId, einladung.email], set: ticket });
+        const org = await db.transaction(async tx => {
+          const [org] = await tx.select(gruppe).from(organisation).where(leitung(userId, id)).for("share");
+          if (!org) return null;
+          if (ziel) {
+            const [vorhanden] = await tx.select({ id: einheit.id }).from(einheit).where(and(eq(einheit.id, ziel), eq(einheit.orgId, id)));
+            if (!vorhanden) return null;
+          }
+          await tx.insert(einladung).values({ ...ticket, orgId: id, email: a.email })
+            .onConflictDoUpdate({ target: [einladung.orgId, einladung.email], set: ticket });
+          return org;
+        });
+        if (!org) return { fehler: verweigert };
         try {
           await mail.sende(einladungsMail(a.email, baseURL, ticket.id, org.modus));
         } catch {
@@ -140,11 +147,19 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
           return { id };
         });
       }
-      if (a.aktion === "einheitAendern" || a.aktion === "einheitLoeschen" || a.aktion === "linkErneuern" || a.aktion === "linkSperren") {
+      if (a.aktion === "einheitLoeschen") {
+        return db.transaction(async tx => {
+          // The organisation first: deleting also updates invitations and memberships, which others lock before the unit.
+          const [org] = await tx.select({ id: organisation.id }).from(organisation).where(leitung(userId, id)).for("update");
+          if (!org) return { fehler: verweigert };
+          const [weg] = await tx.delete(einheit).where(and(eq(einheit.id, a.einheit), eq(einheit.orgId, id))).returning({ id: einheit.orgId });
+          return weg ?? { fehler: verweigert };
+        });
+      }
+      if (a.aktion === "einheitAendern" || a.aktion === "linkErneuern" || a.aktion === "linkSperren") {
         const diese = and(eq(einheit.id, a.einheit), eq(einheit.orgId, id),
           exists(db.select({ id: organisation.id }).from(organisation).where(leitung(userId, id))));
-        const [org] = a.aktion === "einheitLoeschen" ? await db.delete(einheit).where(diese).returning({ id: einheit.orgId })
-          : await db.update(einheit).set(a.aktion === "einheitAendern" ? { name: a.name, personen: a.personen }
+        const [org] = await db.update(einheit).set(a.aktion === "einheitAendern" ? { name: a.name, personen: a.personen }
             : a.aktion === "linkSperren" ? { link: null, linkBis: null }
               : { link: randomUUID(), linkBis: new Date(jetzt().getTime() + LINK_TAGE * 86400_000) }).where(diese).returning({ id: einheit.orgId });
         return org ?? { fehler: verweigert };
