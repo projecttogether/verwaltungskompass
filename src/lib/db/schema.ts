@@ -2,6 +2,7 @@ import { pgTable, date, text, timestamp, boolean, jsonb, index, integer, primary
 import type { BewertungStand } from "../bewertung";
 import type { Beitrag, Modus } from "../organisation";
 import type { Fortschritt } from "../fortschritt";
+import type { Kategorie } from "../reifegrad-model";
 
 const zeit = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
@@ -72,6 +73,11 @@ export const bewertung = pgTable("bewertung", {
   vorherigeId: text("vorherige_id").references((): AnyPgColumn => bewertung.id, { onDelete: "set null" }),
   erinnerungAm: zeit("erinnerung_am"),
   stand: jsonb("stand").$type<BewertungStand>().notNull(),
+  /**
+   * Set at the first share and never changed: "namentlich", or the one organisation that may
+   * count this assessment anonymously. Answers known by name could be subtracted from an average.
+   */
+  bindung: text("bindung"),
   fortschritt: jsonb("fortschritt").$type<Fortschritt[]>().notNull().default([]),
   /** Increases with every save. Saves must name the revision they build on. */
   revision: integer("revision").notNull().default(1),
@@ -136,4 +142,15 @@ export const freigabe = pgTable("freigabe", {
   index("freigabe_bewertung_idx").on(t.bewertungId),
 ]);
 
-export const schema = { organisation, zugehoerigkeit, einladung, freigabe, user, session, account, verification, mitglied, bewertung, einwilligung, kommunalCache, nutzung };
+/**
+ * Which published group of an anonymous average contains a contribution, per topic. Rows stay
+ * after a withdrawal, so that no contribution enters a second group. See anonyme-auswertung.ts.
+ */
+export const anonymeGruppe = pgTable("anonyme_gruppe", {
+  orgId: text("org_id").notNull().references(() => organisation.id, { onDelete: "cascade" }),
+  bewertungId: text("bewertung_id").notNull().references(() => bewertung.id, { onDelete: "cascade" }),
+  kategorie: text("kategorie").$type<Kategorie>().notNull(),
+  gruppe: text("gruppe").notNull(),
+}, t => [primaryKey({ columns: [t.orgId, t.bewertungId, t.kategorie] }), index("anonyme_gruppe_bewertung_idx").on(t.bewertungId)]);
+
+export const schema = { anonymeGruppe, organisation, zugehoerigkeit, einladung, freigabe, user, session, account, verification, mitglied, bewertung, einwilligung, kommunalCache, nutzung };

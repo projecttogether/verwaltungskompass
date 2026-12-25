@@ -187,9 +187,10 @@ the email address and expire after ten minutes.
 | `mitglied` | Profile: municipality, role, department; deletion request time | Until the account is removed |
 | `bewertung` | Saved assessments: context, AI choice, answers, skipped question IDs, phase, current question, conversation (with the cut-off flag), catalogue including pinned measures, requested plans and drafts with their measure, context and optional team size, questionnaire version, revision, times, previous assessment ID and optional reminder date. Sending, cancellation, repeating or requesting account deletion clears the date. Selected measures retain municipality, department, level, title, category, description, current status, note, edit time and version token | Until the member removes the selection, the member or an admin deletes the assessment, or the account is removed |
 | `einwilligung` | Account ID, text version, time of first consent to that version | Until the account is removed |
-| `organisation`, `zugehoerigkeit` | Name, fixed visibility, creator as admin, member IDs | Membership ends on leaving or account removal. Dissolving the organisation or removing its admin account deletes the organisation and related records |
+| `organisation`, `zugehoerigkeit` | Name, visibility mode, creator as admin, member IDs | Membership ends on leaving or account removal. Dissolving the organisation or removing its admin account deletes the organisation and related records |
 | `einladung` | Recipient email, organisation ID, random link ID and expiry | Consumed at acceptance, replaced on resend, expires after seven days and purged on the next six-hour cleanup |
-| `freigabe` | Organisation, member and assessment IDs, sharing time, questionnaire version, level, answers, and in named mode the catalogue | Removed on withdrawal, leaving, deleting the assessment, requesting account deletion or dissolving the organisation |
+| `freigabe` | Organisation, member and assessment IDs, sharing time, questionnaire version, level, answers, and in named mode the catalogue | Removed on withdrawal, leaving, deleting the assessment, requesting account deletion, changing an anonymous organisation to named mode or dissolving the organisation |
+| `anonyme_gruppe`, `bewertung.bindung` | Organisation and assessment IDs, topic and random group ID; how an assessment was first shared. No answers | Group entries end with the organisation or assessment and outlive a withdrawal, so that averages cannot be compared to single out a member. The binding ends with the assessment |
 | `kommunal_cache` | Public data per municipality key; no user data | Replaced after 24 hours |
 | `nutzung` | Calendar day, fixed event name (including the result duration range), signed-in yes/no, count | No automatic expiry |
 
@@ -197,8 +198,9 @@ Organisation membership alone shares nothing. In named mode the organisation
 admin sees the sharing member's email, time, answers, recomputed scores and
 catalogue snapshot. Later changes, chat, source documents, implementation
 materials, tracking status and notes stay private. In anonymous mode the admin
-receives only organisation-wide means with at least three distinct contributors
-per displayed value, and new contributions count in groups of three. This is
+receives only organisation-wide means built from [fixed groups of at least
+three contributors](architecture.md#anonymous-averages). The admin cannot contribute. Changing to named
+mode deletes all anonymous contributions. This is
 anonymity in the organisation view. The database retains a member link so the
 application can enforce one contribution per member and honour withdrawal. These
 roles confer no platform admin access.

@@ -49,12 +49,13 @@ export function OrgFormular({ daten, text }: { daten: Aktion; text: string }) {
           <input required name="name" maxLength={100} style={stil.eingabe} />
         </label>
         <fieldset>
-          <legend style={stil.label}>Sichtbarkeit wählen · später nicht änderbar</legend>
+          <legend style={stil.label}>Sichtbarkeit wählen</legend>
           {(["anonym", "namentlich"] as const).map(modus => (
             <label key={modus} style={{ ...stil.text, display: "block", marginBottom: 8 }}>
               <input type="radio" name="modus" value={modus} required /> <strong>{MODI[modus]}</strong> · {SICHTBARKEIT[modus]}
             </label>
           ))}
+          <p style={stil.klein}>Später können Sie nur von anonym zu namentlich wechseln. Alle anonymen Beiträge werden dabei gelöscht.</p>
         </fieldset>
       </>}
       {daten.aktion === "einladen" && <>
@@ -67,10 +68,13 @@ export function OrgFormular({ daten, text }: { daten: Aktion; text: string }) {
         <input type="checkbox" required /> {daten.modus === "anonym" ? "Meine Antworten dürfen in den Durchschnitt einfließen." :
           "Ich teile meine E-Mail-Adresse, Antworten, Ergebnisse und den aktuellen Katalog mit der Organisationsleitung."}
       </label>}
+      {daten.aktion === "namentlichWerden" && <label style={stil.text}>
+        <input type="checkbox" required /> Alle anonymen Beiträge und Durchschnittswerte endgültig löschen. Ab jetzt geben Mitglieder nur noch namentlich frei.
+      </label>}
       {ende && <label style={stil.text}>
         <input type="checkbox" required /> {daten.aktion === "aufloesen" ? "Organisation, Einladungen und alle Freigaben endgültig löschen." : "Organisation verlassen und meine Freigaben beenden."} Persönliche Bewertungen bleiben erhalten.
       </label>}
-      <button type="submit" className="btn-ghost" disabled={wartet} style={ende ? stil.knopfGefahr : stil.knopfRahmen}>{text} →</button>
+      <button type="submit" className="btn-ghost" disabled={wartet} style={ende || daten.aktion === "namentlichWerden" ? stil.knopfGefahr : stil.knopfRahmen}>{text} →</button>
       {gesendet && <p role="status" style={stil.text}>Einladung gesendet.</p>}
       {fehler && <p role="alert" style={stil.fehlerText}>{fehler}</p>}
     </form>

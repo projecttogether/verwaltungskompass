@@ -42,6 +42,8 @@ explicitly changes them.
 | Account services wiring (auth, database, mail); test override | `src/lib/konto-dienste.ts` |
 | Sign-in, sessions, and code emails | `src/lib/auth.ts`, `src/lib/mail.ts` |
 | Saved assessments, profile, deletion window, admin queries | `src/lib/bewertungen.ts`, `src/lib/konten.ts`, `src/lib/admin.ts` |
+| Organisations, membership, visibility mode, shares | `src/lib/organisation.ts`, `src/lib/organisationen.ts` |
+| Averages of anonymous contributions | `src/lib/anonyme-auswertung.ts` |
 | Database schema and migrations | `src/lib/db/schema.ts`, `drizzle/` (generated) |
 | Tab state and auto-save in `/check` | `src/components/check/sitzungsspeicher.ts`, `src/lib/bewertung-speicher.ts` (`use-bewertung-speicher.ts` only binds it to React) |
 | Pages, components, and API adapters | `src/app/`, `src/components/` |
@@ -77,6 +79,10 @@ Follow the style of adjacent code; there is no configured formatter.
   change; a pinned fingerprint test fails until you do.
 - Every saved-assessment query is scoped to the owning user. Admin access comes
   only from `ADMIN_EMAILS`. State-changing account routes reject foreign origins.
+- In anonymous organisations, every number for the admin comes from
+  `werteAnonymAus`, including exports and AI input. A contribution
+  counts in at most one group of three per topic, ever. See
+  [Anonymous averages](docs/architecture.md#anonymous-averages).
 - Account deletion marks the account and signs out all sessions; data is removed
   30 days later unless the member signs in and restores it.
 - Do not hard-code an operator's name, contact, logo or advice texts. They come

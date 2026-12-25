@@ -50,6 +50,13 @@
       "when": 1797357126716,
       "tag": "0006_organisationen",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798176788257,
+      "tag": "0007_anonyme_gruppen",
+      "breakpoints": true
     }
   ]
 }

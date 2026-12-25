@@ -109,8 +109,9 @@ missing suggestions and the selection limit return 409.
 Organisation actions use the [strict request schema](../src/lib/organisation.ts)
 and the account save rate limit. Creation takes `name` and an explicit `modus`
 (`anonym` or `namentlich`). Only the creator can invite by email (30 per hour)
-or dissolve the organisation. Joining consumes `einladung` once for the invited
-address within seven days. Sharing checks the member's `bewertung` ID, current
+or dissolve the organisation, or change it from `anonym` to named with
+`namentlichWerden`. Joining consumes `einladung` once for the invited
+address within seven days and names the `modus` the member saw. Sharing checks the member's `bewertung` ID, current
 `revision`, organisation `id` and `modus`. Withdrawal uses both IDs. Leaving
 removes all of that member's shares in the organisation. The server renders
 views at `/konto/organisation/{id}` and named details with `?bewertung={id}`.

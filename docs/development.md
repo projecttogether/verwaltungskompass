@@ -199,7 +199,8 @@ adapter tests for advice failure and stale-response scenarios.
 16. Create both organisation modes, invite a second account using captured
     mail and join. Share a result, edit the original, verify the admin view
     and withdraw. In anonymous mode check two and three members, then leave
-    and check that the aggregate disappears.
+    and check that the aggregate disappears. Change it to named mode and check
+    that no earlier contribution appears.
 
 ## Editing content
 

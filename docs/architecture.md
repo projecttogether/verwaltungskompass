@@ -13,7 +13,8 @@ job queue; a timer in the server process removes expired accounts.
 | --- | --- |
 | [reifegrad-model.ts](../src/lib/reifegrad-model.ts) | Questionnaire, categories, scoring, input validation, and evidence formatting |
 | [beratung.ts](../src/lib/beratung.ts) | Conversation state, explanations, follow-up parsing, continuation of incomplete replies, and catalogue request ordering |
-| [organisation.ts](../src/lib/organisation.ts), [organisationen.ts](../src/lib/organisationen.ts) | Invitations, membership, snapshot access and minimum group sizes |
+| [organisation.ts](../src/lib/organisation.ts), [organisationen.ts](../src/lib/organisationen.ts) | Invitations, membership, visibility mode and snapshot access |
+| [anonyme-auswertung.ts](../src/lib/anonyme-auswertung.ts) | The only path from anonymous contributions to numbers: fixed groups and their means |
 | [dokumente.ts](../src/lib/dokumente.ts), [dokument-lesen.ts](../src/components/check/dokument-lesen.ts) | Advice attachment limits, prompt boundary and browser extraction |
 | [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the advice endpoints and the end of the chat stream |
 | [massnahmenkatalog.ts](../src/lib/massnahmenkatalog.ts) | Catalogue acceptance, metadata, grouping, and Markdown export |
@@ -400,9 +401,11 @@ six hours. The assessment never waits on the database.
 ### Organisation access
 
 An account can remain independent or belong to several organisations. Each
-creator chooses a permanent visibility mode and administers only that
-organisation. Invitations require a matching signed-in address and are consumed
+creator must choose a visibility mode and administers only that organisation.
+Invitations require a matching signed-in address and are consumed
 in the membership transaction. Reissuing an invitation invalidates the old link.
+Joining and sharing name the mode the member saw; the server refuses them when
+the mode has changed since.
 
 On explicit sharing the server reads the chosen revision of an owned assessment
 and copies the level, version and answers. Named shares also copy the catalogue.
@@ -411,12 +414,47 @@ Private assessment queries remain owner-scoped. Members can withdraw shares
 or leave while keeping the original assessment. Deleting the assessment also
 removes its shares.
 
-Anonymous sharing allows one active assessment per member. The server computes
-means from current-version results, suppressing the entire report below three
-members and each topic below three respondents. Contributions count in groups
-of three, oldest first and per topic, so a mean never changes by a single new
-one. It never sends other members' rows to
-the browser. The first release groups the organisation as a whole.
+An admin can change the mode from anonymous to named, not back. The change
+deletes all anonymous contributions in the same transaction, so there is nothing
+left to reveal. The assessments stay bound as anonymous, so members need a new
+one to share by name. Going back would mix averages
+with answers the admin has already seen by name.
+
+#### Anonymous averages
+
+Anonymous sharing allows one active assessment per member. `werteAnonymAus` is
+the only path from these contributions to numbers, and `anonymeWerte` in
+`organisationen.ts` is the only query that feeds it. It never sends other
+members' rows to the browser.
+
+Means are built from fixed groups, separately per topic, and stored in
+`anonyme_gruppe` before they are shown:
+
+- A group consists of exactly three contributions that were in no group of the
+  topic before. A single new contribution therefore never changes a mean.
+- When a member withdraws or leaves, their group stops counting for good. The
+  other two are not used again: with them in a second group, both means together
+  would narrow down the answers of the member who left.
+- The total follows from the shown, rounded topic means and needs all five. A
+  mean of the members' own totals would hint at topics that are withheld.
+
+Published groups never overlap, so sums and differences of published means only
+ever lead to other whole groups.
+
+Answers known from elsewhere would undermine this. An admin therefore cannot
+contribute to their own anonymous organisation. The first share binds an
+assessment (`bewertung.bindung`) either to named sharing or to this one
+anonymous organisation until it is deleted. An assessment that was counted once
+cannot be shared again after a withdrawal; members start a new one.
+
+Averages from before these groups existed were not recorded. Migration `0007`
+marks their contributions with the group `alt`, which never counts, and asks
+those members for a new contribution. Withdrawn earlier shares left no trace.
+
+This does not protect against everything. Two of three members who tell the admin their answers
+reveal the third. An admin can invite accounts of their own. If a mean is 0 or
+100 percent, every member of the group answered that way.
+Operators with database or `ADMIN_EMAILS` access can see individual assessments.
 
 ## State lifetime and external services
 

@@ -1,26 +1,15 @@
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { anfrage, anmelden, beispielStand, testKonten } from "./konto-fixtures";
 import { katalog } from "./fixtures";
 import { POST } from "../src/app/api/organisationen/route";
 import { leseMitglied } from "../src/lib/konto-dienste";
-import { freigabe } from "../src/lib/db/schema";
-import { mittelwerte } from "../src/lib/organisation";
-import { FRAGEBOGEN_VERSION } from "../src/lib/reifegrad-model";
-
-test("anonymous means change only with three more contributions, separately per topic", () => {
-  const { kontext: { ebene }, fragebogenVersion } = beispielStand();
-  const beitrag = (antworten: Record<string, number>) => ({ ebene, fragebogenVersion, antworten });
-  const alle = [4, 2, 0, 4, 4, 4].map((f1, i) => beitrag(i < 5 ? { f1, f7: i } : { f1 }));
-  const drei = mittelwerte(alle.slice(0, 3));
-  assert.equal(drei?.find(w => w.label === "Strategie und Wirkung")?.wert, 50);
-  assert.deepEqual(mittelwerte(alle.slice(0, 4)), drei);
-  assert.deepEqual(mittelwerte(alle.slice(0, 5)), drei);
-  const sechs = mittelwerte(alle);
-  assert.equal(sechs?.find(w => w.label === "Strategie und Wirkung")?.wert, 75);
-  const personal = (werte: typeof drei) => werte?.find(w => w.label === "Personal")?.wert;
-  assert.equal(personal(sechs), personal(drei), "only five answered this topic");
-});
+import { drizzle } from "drizzle-orm/pglite";
+import { erstelleOrganisationen } from "../src/lib/organisationen";
+import { anonymeGruppe, freigabe, schema, user, zugehoerigkeit } from "../src/lib/db/schema";
+import { FRAGEBOGEN_VERSION, KATEGORIEN } from "../src/lib/reifegrad-model";
 
 test("organisations bind invitations to their recipient and expose only explicitly shared snapshots", async t => {
   let zeit = Date.now();
@@ -57,7 +46,7 @@ test("organisations bind invitations to their recipient and expose only explicit
     assert.equal(link.an, email);
     const einladung = link.text.match(/einladung\/([a-f0-9-]+)/)?.[1];
     assert.ok(einladung);
-    return { aktion: "beitreten", einladung };
+    return { aktion: "beitreten", einladung, modus: (await org.einladung(email, einladung))!.modus };
   };
   const abgelaufen = await einladen(id, anna.email);
   zeit += 7 * 86400_000;
@@ -68,6 +57,7 @@ test("organisations bind invitations to their recipient and expose only explicit
   await anna.aktion(ersetzt, 400);
   await ben.aktion(ticket, 400);
   assert.equal((await org.einladung(anna.email, ticket.einladung))?.modus, modus);
+  await anna.aktion({ ...ticket, modus: "anonym" }, 400);
   await anna.aktion(ticket);
   await anna.aktion(ticket, 400);
   await anna.aktion({ aktion: "einladen", id, email: ben.email }, 400);
@@ -123,7 +113,7 @@ test("organisations bind invitations to their recipient and expose only explicit
   assert.equal(sicht?.werte?.find(w => w.label === "Personal")?.wert, null);
   assert.doesNotMatch(JSON.stringify(sicht), /@|antworten|Lernzeit|Geheimer Chat/);
   const d = await beitrag(dora, 0, true);
-  assert.deepEqual((await org.ansicht(admin.id, anonym))?.werte?.[0], sicht?.werte?.[0], "a fourth contribution stays hidden");
+  assert.deepEqual((await org.ansicht(admin.id, anonym))?.werte?.[1], sicht?.werte?.[1], "a fourth contribution stays hidden");
   await dora.aktion({ aktion: "zurueckziehen", id: anonym, bewertung: d });
   assert.equal(await org.freigabe(admin.id, anonym, a), undefined);
   assert.equal(await org.freigabe(admin.id, id, a), undefined);
@@ -136,4 +126,138 @@ test("organisations bind invitations to their recipient and expose only explicit
   assert.ok("fehler" in verzoegert);
   await admin.aktion({ aktion: "aufloesen", id: anonym });
   assert.deepEqual(await dienste.db.select().from(freigabe), []);
+});
+
+test("a change to named mode deletes anonymous contributions and never names them", async t => {
+  const { dienste, mails, schliessen } = await testKonten();
+  t.after(schliessen);
+  const org = dienste.organisationen;
+  const personen = await Promise.all(["leitung", "a", "b", "c", "d"].map(async name => {
+    const email = `${name}@example.org`;
+    const [neu] = await dienste.db.insert(user).values({ id: name, name, email }).returning();
+    return neu;
+  }));
+  const [leitung, ...mitglieder] = personen;
+  const erstellt = async (modus: "anonym" | "namentlich") => {
+    const o = await org.ausfuehren(leitung, { aktion: "erstellen", name: "Kommune", modus });
+    assert.ok("id" in o);
+    for (const m of mitglieder) {
+      await org.ausfuehren(leitung, { aktion: "einladen", id: o.id, email: m.email });
+      const einladung = mails.at(-1)!.text.match(/einladung\/([a-f0-9-]+)/)![1];
+      assert.deepEqual(await org.ausfuehren(m, { aktion: "beitreten", einladung, modus }), o);
+    }
+    return o.id;
+  };
+  const id = await erstellt("anonym");
+  const bewertungen = await Promise.all(personen.map(async p => {
+    const b = await dienste.bewertungen.erstelle(p.id, beispielStand());
+    assert.ok(typeof b === "object");
+    return b.id;
+  }));
+  const teile = (i: number, modus: "anonym" | "namentlich", ziel = id, bewertung = bewertungen[i]) =>
+    org.ausfuehren(personen[i], { aktion: "freigeben", id: ziel, modus, bewertung, revision: 1 });
+  const ok = async (ergebnis: ReturnType<typeof teile>) => assert.ok("id" in await ergebnis, JSON.stringify(await ergebnis));
+  const abgelehnt = async (ergebnis: ReturnType<typeof teile>, text: RegExp) => {
+    const e = await ergebnis;
+    assert.ok("fehler" in e);
+    assert.match(e.fehler, text);
+  };
+
+  await abgelehnt(teile(0, "anonym"), /Organisationsleitung/);
+  for (const i of [1, 2, 3, 4]) await ok(teile(i, "anonym"));
+  assert.ok((await org.ansicht("leitung", id))?.werte);
+
+  // Two averages with overlapping members, or an average and a named assessment, could be subtracted.
+  const zweite = await erstellt("anonym");
+  await abgelehnt(teile(1, "anonym", zweite), /andere Auswertung/);
+  const benannt = await erstellt("namentlich");
+  for (const i of [1, 4]) await abgelehnt(teile(i, "namentlich", benannt), /bereits anonym/);
+
+  const wechsel = { aktion: "namentlichWerden", id } as const;
+  assert.ok("fehler" in await org.ausfuehren(mitglieder[0], wechsel), "only the admin can switch");
+  assert.deepEqual(await org.ausfuehren(leitung, wechsel), { id });
+  assert.ok("fehler" in await org.ausfuehren(leitung, wechsel), "there is no way back");
+  const sicht = await org.ansicht("leitung", id);
+  assert.equal(sicht?.org.modus, "namentlich");
+  assert.deepEqual([sicht?.werte, sicht?.freigaben], [null, []]);
+  for (const b of bewertungen) assert.equal(await org.freigabe("leitung", id, b), undefined);
+  assert.deepEqual(await dienste.db.select().from(freigabe), []);
+  assert.ok(await dienste.bewertungen.lade("a", bewertungen[1]), "members keep their assessments");
+
+  await abgelehnt(teile(1, "anonym"), /Sichtbarkeit/);
+  for (const i of [1, 4]) await abgelehnt(teile(i, "namentlich"), /bereits anonym/);
+  await org.ausfuehren(leitung, { aktion: "aufloesen", id });
+  await abgelehnt(teile(1, "namentlich", benannt), /bereits anonym/);
+  const neu = await dienste.bewertungen.erstelle("a", beispielStand());
+  assert.ok(typeof neu === "object");
+  await ok(teile(1, "namentlich", benannt, neu.id));
+  assert.equal((await org.ansicht("leitung", benannt))?.freigaben.length, 1);
+
+  await dienste.bewertungen.loesche("a", bewertungen[1]);
+  assert.ok(!(await dienste.db.select().from(anonymeGruppe)).some(z => z.bewertungId === bewertungen[1]));
+});
+
+test("answers known by name never enter an average, not even after a withdrawal", async t => {
+  const { dienste, schliessen } = await testKonten();
+  t.after(schliessen);
+  const org = dienste.organisationen;
+  const namen = ["leitung", "a", "b", "c", "d"];
+  await dienste.db.insert(user).values(namen.map(name => ({ id: name, name, email: `${name}@example.org` })));
+  const gruende = async (modus: "anonym" | "namentlich") => {
+    const o = await org.ausfuehren({ id: "leitung", email: "" }, { aktion: "erstellen", name: "Kommune", modus });
+    assert.ok("id" in o);
+    await dienste.db.insert(zugehoerigkeit).values(namen.slice(1).map(userId => ({ orgId: o.id, userId })));
+    return { id: o.id, modus };
+  };
+  const [anonym, namentlich] = [await gruende("anonym"), await gruende("namentlich")];
+  const neu = async (name: string) => {
+    const b = await dienste.bewertungen.erstelle(name, beispielStand());
+    assert.ok(typeof b === "object");
+    return b.id;
+  };
+  const teile = (name: string, bewertung: string, { id, modus }: typeof anonym) =>
+    org.ausfuehren({ id: name, email: "" }, { aktion: "freigeben", id, modus, bewertung, revision: 1 });
+  const zurueck = (name: string, bewertung: string, { id }: typeof anonym) =>
+    org.ausfuehren({ id: name, email: "" }, { aktion: "zurueckziehen", id, bewertung });
+  const werte = async () => (await org.ansicht("leitung", anonym.id))?.werte;
+
+  const benannt = await neu("a");
+  assert.ok("id" in await teile("a", benannt, namentlich));
+  assert.ok("id" in await zurueck("a", benannt, namentlich));
+  assert.ok("fehler" in await teile("a", benannt, anonym));
+
+  const [a, b, c, d] = [await neu("a"), await neu("b"), await neu("c"), await neu("d")];
+  for (const [name, id] of [["a", a], ["b", b], ["c", c]]) assert.ok("id" in await teile(name, id, anonym));
+  assert.ok(await werte());
+  await zurueck("c", c, anonym);
+  assert.equal(await werte(), null);
+  // Shared again, the group would be complete once more and show what c changed in between.
+  assert.ok("fehler" in await teile("c", c, anonym));
+  assert.ok("id" in await teile("d", d, anonym));
+  assert.ok("id" in await teile("c", await neu("c"), anonym));
+  assert.equal(await werte(), null, "a and b do not count again with two new contributions");
+});
+
+test("the migration keeps earlier anonymous contributions out of new averages", async t => {
+  const client = new PGlite();
+  t.after(() => client.close());
+  const sql = (datei: string) => readFileSync(new URL(`../drizzle/${datei}.sql`, import.meta.url), "utf8").replaceAll("--> statement-breakpoint", "");
+  for (const datei of ["0000_mitgliederbereich", "0001_kommunal_cache", "0002_einwilligung", "0003_nutzung", "0004_massnahmenfortschritt", "0005_wiederholung", "0006_organisationen"]) await client.exec(sql(datei));
+  await client.exec(`
+    insert into "user" (id, name, email) values ('l', 'l', 'l@example.org'), ('a', 'a', 'a@example.org');
+    insert into organisation values ('anonym', 'A', 'anonym', 'l'), ('offen', 'B', 'namentlich', 'l');
+    insert into zugehoerigkeit values ('anonym', 'a'), ('offen', 'a');
+    insert into bewertung (id, user_id, stand) values ('b1', 'a', '{}'), ('b2', 'a', '{}'), ('b3', 'a', '{}'), ('b4', 'a', '{}');
+    insert into freigabe values ('anonym', 'a', 'b1', '{}', null, now()), ('offen', 'a', 'b2', '{}', null, now()), ('anonym', 'a', 'b3', '{}', null, now()), ('offen', 'a', 'b3', '{}', null, now());`);
+  await client.exec(sql("0007_anonyme_gruppen"));
+  const bindungen = await client.query("select id, bindung from bewertung order by id");
+  assert.deepEqual(bindungen.rows, [{ id: "b1", bindung: "anonym" }, { id: "b2", bindung: "namentlich" }, { id: "b3", bindung: "anonym" }, { id: "b4", bindung: null }]);
+  const alte = await client.query<{ bewertung_id: string; kategorie: string }>("select * from anonyme_gruppe where gruppe = 'alt'");
+  assert.deepEqual([...new Set(alte.rows.map(z => z.bewertung_id))].sort(), ["b1", "b3"]);
+  assert.deepEqual(new Set(alte.rows.map(z => z.kategorie)), new Set(Object.keys(KATEGORIEN)));
+  // Only the contribution itself is marked, not other shares of the member.
+  const org = erstelleOrganisationen({ db: drizzle(client, { schema }), mail: { async sende() {} }, baseURL: "http://localhost" });
+  const zaehlt = async (id: string) => Object.fromEntries((await org.ansicht("a", id))!.eigeneFreigaben.map(f => [f.id, f.zaehlt]));
+  assert.deepEqual(await zaehlt("anonym"), { b1: false, b3: false });
+  assert.deepEqual(await zaehlt("offen"), { b2: true, b3: true });
 });
