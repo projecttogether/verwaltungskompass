@@ -156,7 +156,8 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
       if (!org) return null;
       const eigeneFreigaben = await db.select({
         id: freigabe.bewertungId, geteiltAm: freigabe.geteiltAm,
-        zaehlt: sql<boolean>`not exists (select 1 from ${anonymeGruppe} g where g.bewertung_id = ${freigabe.bewertungId} and g.gruppe = ${ALTE_GRUPPE})`,
+        // Written out: Drizzle drops the table name of a column in a single-table query.
+        zaehlt: sql<boolean>`not exists (select 1 from ${anonymeGruppe} g where g.org_id = freigabe.org_id and g.bewertung_id = freigabe.bewertung_id and g.gruppe = ${ALTE_GRUPPE})`,
       }).from(freigabe)
         .where(and(eq(freigabe.orgId, id), eq(freigabe.userId, userId)));
       const basis = { org, eigeneFreigaben };

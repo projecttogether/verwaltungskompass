@@ -6,7 +6,9 @@ import { anfrage, anmelden, beispielStand, testKonten } from "./konto-fixtures";
 import { katalog } from "./fixtures";
 import { POST } from "../src/app/api/organisationen/route";
 import { leseMitglied } from "../src/lib/konto-dienste";
-import { anonymeGruppe, freigabe, user, zugehoerigkeit } from "../src/lib/db/schema";
+import { drizzle } from "drizzle-orm/pglite";
+import { erstelleOrganisationen } from "../src/lib/organisationen";
+import { anonymeGruppe, freigabe, schema, user, zugehoerigkeit } from "../src/lib/db/schema";
 import { FRAGEBOGEN_VERSION, KATEGORIEN } from "../src/lib/reifegrad-model";
 
 test("organisations bind invitations to their recipient and expose only explicitly shared snapshots", async t => {
@@ -111,7 +113,7 @@ test("organisations bind invitations to their recipient and expose only explicit
   assert.equal(sicht?.werte?.find(w => w.label === "Personal")?.wert, null);
   assert.doesNotMatch(JSON.stringify(sicht), /@|antworten|Lernzeit|Geheimer Chat/);
   const d = await beitrag(dora, 0, true);
-  assert.deepEqual((await org.ansicht(admin.id, anonym))?.werte?.[0], sicht?.werte?.[0], "a fourth contribution stays hidden");
+  assert.deepEqual((await org.ansicht(admin.id, anonym))?.werte?.[1], sicht?.werte?.[1], "a fourth contribution stays hidden");
   await dora.aktion({ aktion: "zurueckziehen", id: anonym, bewertung: d });
   assert.equal(await org.freigabe(admin.id, anonym, a), undefined);
   assert.equal(await org.freigabe(admin.id, id, a), undefined);
@@ -249,8 +251,13 @@ test("the migration keeps earlier anonymous contributions out of new averages", 
     insert into freigabe values ('anonym', 'a', 'b1', '{}', null, now()), ('offen', 'a', 'b2', '{}', null, now()), ('anonym', 'a', 'b3', '{}', null, now()), ('offen', 'a', 'b3', '{}', null, now());`);
   await client.exec(sql("0007_anonyme_gruppen"));
   const bindungen = await client.query("select id, bindung from bewertung order by id");
-  assert.deepEqual(bindungen.rows, [{ id: "b1", bindung: "anonym" }, { id: "b2", bindung: "namentlich" }, { id: "b3", bindung: "namentlich" }, { id: "b4", bindung: null }]);
+  assert.deepEqual(bindungen.rows, [{ id: "b1", bindung: "anonym" }, { id: "b2", bindung: "namentlich" }, { id: "b3", bindung: "anonym" }, { id: "b4", bindung: null }]);
   const alte = await client.query<{ bewertung_id: string; kategorie: string }>("select * from anonyme_gruppe where gruppe = 'alt'");
   assert.deepEqual([...new Set(alte.rows.map(z => z.bewertung_id))].sort(), ["b1", "b3"]);
   assert.deepEqual(new Set(alte.rows.map(z => z.kategorie)), new Set(Object.keys(KATEGORIEN)));
+  // Only the contribution itself is marked, not other shares of the member.
+  const org = erstelleOrganisationen({ db: drizzle(client, { schema }), mail: { async sende() {} }, baseURL: "http://localhost" });
+  const zaehlt = async (id: string) => Object.fromEntries((await org.ansicht("a", id))!.eigeneFreigaben.map(f => [f.id, f.zaehlt]));
+  assert.deepEqual(await zaehlt("anonym"), { b1: false, b3: false });
+  assert.deepEqual(await zaehlt("offen"), { b2: true, b3: true });
 });
