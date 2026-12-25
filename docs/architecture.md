@@ -412,8 +412,8 @@ are a flat list; the tree with templates from issue #19 does not exist yet.
 Each unit can have a reusable link for a circular mail (`einheit.link`), valid
 for 90 days, replaceable and revocable. Anyone with the link can join, so its
 page shows the mode before sign-in. A member has one unit per organisation and can
-only change it without an active share. Deleting a unit keeps its members and
-shares without a unit.
+only change it without an active share. Deleting a unit keeps its members and, in
+named mode, moves them and their shares to the pool without a unit.
 
 `/check?neu=1&organisation=<id>` starts an assessment with the prepared
 municipality and `kontext.vorgaben`: size, structure and initiatives as one text.
@@ -433,6 +433,42 @@ deletes all anonymous contributions in the same transaction, so there is nothing
 left to reveal. The assessments stay bound as anonymous, so members need a new
 one to share by name. Going back would mix averages
 with answers the admin has already seen by name.
+
+#### Participation and reminders
+
+`beteiligung.ts` turns the counts per unit into what the admin sees: invited
+people (entered by hand, since a link has no recipient list), started, completed
+and the rate. Completed means shared. Started is a flag without a time on the
+membership, set when a member starts a check for the organisation.
+
+In anonymous mode the admin only learns full steps of three (`erreichteStufen`):
+
+- Units below the first step get no row, only a shared line without numbers.
+- Members without a unit form one more group with the same steps and count in the
+  total from the first step on. Below it nothing says that they exist, not even
+  that line. In named mode their row appears once one of them starts.
+- The total adds up the shown steps. The exact sum would reveal small units.
+- A step that was shown is stored and stays. If it disappeared when a member the
+  admin knows about moves or leaves, it would tell that they took part.
+- A start does not move to another unit with the member. A removed unit stays in
+  the database, marked as `entfernt`, so its members never merge with others.
+  Its published averages stay visible, its participation does not.
+- The admin does not count, and nothing says who took part.
+
+The change to named mode resets the started flags and deletes removed units, so the
+exact counts there only cover what members did after seeing the named notice.
+
+Admins can remind everyone who has not shared, at most once in three days for
+the whole organisation: members and open personal invitations, but not the admin
+or accounts marked for deletion. Each recipient and the mode are checked again
+right before sending. Sending continues after the response, and neither the
+response nor its duration says how many people are missing. A restart during
+sending loses the rest.
+
+Steps still show when a third, sixth or ninth member finishes. Whoever adds
+accounts of their own to a unit can use that to learn that one more person took part,
+but not what they answered. The mail system of the organisation may also see who
+receives a reminder.
 
 #### Anonymous averages
 
@@ -455,8 +491,8 @@ Means are built from fixed groups, separately per unit and topic, and stored in
 - The organisation's mean covers exactly the groups of its units. A unit below
   three contributions appears nowhere, not even in the total, since subtracting
   the visible units would reveal it.
-- When a unit is deleted, its published groups stay as they are and only waiting
-  contributions join the pool of members without a unit.
+- When a unit is removed, its published groups stay as they are. Its waiting
+  contributions never join those of another unit.
 
 Published groups never overlap, so sums and differences of published means only
 ever lead to other whole groups.

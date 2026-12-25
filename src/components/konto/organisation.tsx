@@ -45,6 +45,7 @@ export function OrgFormular({ daten, text, einheiten = [], einheit, kontext }: {
       else if (aktion.aktion === "erstellen" || aktion.aktion === "beitreten") router.push(`/konto/organisation/${id}`);
       else {
         if (aktion.aktion === "vorbereiten" || aktion.aktion === "einheitAendern") setGesendet("Gespeichert.");
+        if (aktion.aktion === "erinnern") setGesendet("Die Erinnerungen werden jetzt versendet.");
         if (aktion.aktion === "einheitAnlegen") formular.reset();
         router.refresh();
       }

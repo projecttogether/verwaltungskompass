@@ -117,9 +117,14 @@ export const organisation = pgTable("organisation", {
   adminId: text("admin_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   /** Prepared by the admin so members need not enter it again. Null until filled in. */
   kontext: jsonb("kontext").$type<OrgKontext>(),
+  /** Last reminder to everyone who has not contributed; limits how often one can be sent. */
+  erinnertAm: zeit("erinnert_am"),
+  /** For members without a unit, as in `einheit`. */
+  begonnenStufe: integer("begonnen_stufe").notNull().default(0),
+  abgeschlossenStufe: integer("abgeschlossen_stufe").notNull().default(0),
 });
 
-/** A flat list of units, no tree. Deleting one keeps its members and their contributions. */
+/** A flat list of units, no tree. Members and their contributions outlive a unit. */
 export const einheit = pgTable("einheit", {
   id: text("id").primaryKey(),
   orgId: text("org_id").notNull().references(() => organisation.id, { onDelete: "cascade" }),
@@ -129,12 +134,19 @@ export const einheit = pgTable("einheit", {
   /** Reusable invitation, replaced on renewal. Anyone with the link can join until it expires. */
   link: text("link").unique(),
   linkBis: zeit("link_bis"),
+  /** Highest participation an anonymous organisation has shown. Never goes down, see beteiligung.ts. */
+  begonnenStufe: integer("begonnen_stufe").notNull().default(0),
+  abgeschlossenStufe: integer("abgeschlossen_stufe").notNull().default(0),
+  /** Removed in anonymous mode. The row stays, so its members never merge with others. */
+  entfernt: boolean("entfernt").notNull().default(false),
 }, t => [index("einheit_org_idx").on(t.orgId)]);
 
 export const zugehoerigkeit = pgTable("zugehoerigkeit", {
   orgId: text("org_id").notNull().references(() => organisation.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   einheitId: text("einheit_id").references(() => einheit.id, { onDelete: "set null" }),
+  /** Started a check for this organisation. Without a time, which could be matched with other observations. */
+  begonnen: boolean("begonnen").notNull().default(false),
 }, t => [primaryKey({ columns: [t.orgId, t.userId] }), index("zugehoerigkeit_user_idx").on(t.userId)]);
 
 export const einladung = pgTable("einladung", {

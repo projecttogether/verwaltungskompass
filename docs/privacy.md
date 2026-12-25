@@ -149,7 +149,9 @@ message with the six-digit sign-in or deletion code, the product name and the
 application's URL. If a member opts in, MailerSend also receives the account
 address and a one-time reminder with the product name and a link to the member
 area. It contains no assessment data. For organisation invitations MailerSend
-receives the invited address, visibility mode and one-time link. Retention follows MailerSend's terms. In development,
+receives the invited address, visibility mode and one-time link. If an admin sends a
+reminder, MailerSend receives the addresses of members without a share and of open
+invitations, the visibility mode and a link. Retention follows MailerSend's terms. In development,
 `KONTO_MAIL_KONSOLE=1` prints these emails to the server log instead.
 
 ## Server memory
@@ -187,9 +189,9 @@ the email address and expire after ten minutes.
 | `mitglied` | Profile: municipality, role, department; deletion request time | Until the account is removed |
 | `bewertung` | Saved assessments: context, AI choice, answers, skipped question IDs, phase, current question, conversation (with the cut-off flag), catalogue including pinned measures, requested plans and drafts with their measure, context and optional team size, questionnaire version, revision, times, previous assessment ID and optional reminder date. Sending, cancellation, repeating or requesting account deletion clears the date. Selected measures retain municipality, department, level, title, category, description, current status, note, edit time and version token | Until the member removes the selection, the member or an admin deletes the assessment, or the account is removed |
 | `einwilligung` | Account ID, text version, time of first consent to that version | Until the account is removed |
-| `organisation`, `zugehoerigkeit` | Name, visibility mode, creator as admin, details about the municipality (size, structure, initiatives), member IDs with their unit | Membership ends on leaving or account removal. Dissolving the organisation or removing its admin account deletes the organisation and related records |
+| `organisation`, `zugehoerigkeit` | Name, visibility mode, creator as admin, details about the municipality (size, structure, initiatives), time of the last reminder, highest participation shown in anonymous mode, member IDs with their unit and whether they started a check for the organisation (no time) | Membership ends on leaving or account removal. Dissolving the organisation or removing its admin account deletes the organisation and related records |
 | `einladung` | Recipient email, organisation ID, random link ID and expiry | Consumed at acceptance, replaced on resend, expires after seven days and purged on the next six-hour cleanup |
-| `einheit` | Unit name, number of invited people, random invitation link and its expiry | Until the admin deletes the unit or the organisation ends; links stop working after 90 days |
+| `einheit` | Unit name, number of invited people, random invitation link and its expiry, highest participation shown in anonymous mode | Until the admin deletes the unit or the organisation ends. In anonymous mode a removed unit is only hidden, until the change to named mode; links stop working after 90 days |
 | `freigabe` | Organisation, member and assessment IDs, sharing time, questionnaire version, level, answers, and in named mode the catalogue | Removed on withdrawal, leaving, deleting the assessment, requesting account deletion, changing an anonymous organisation to named mode or dissolving the organisation |
 | `anonyme_gruppe`, `bewertung.bindung` | Organisation and assessment IDs, topic and random group ID; how an assessment was first shared. No answers | Group entries end with the organisation or assessment and outlive a withdrawal, so that averages cannot be compared to single out a member. The binding ends with the assessment |
 | `kommunal_cache` | Public data per municipality key; no user data | Replaced after 24 hours |
@@ -199,8 +201,9 @@ Organisation membership alone shares nothing. In named mode the organisation
 admin sees the sharing member's email, time, answers, recomputed scores and
 catalogue snapshot. Later changes, chat, source documents, implementation
 materials, tracking status and notes stay private. In anonymous mode the admin
-receives only organisation-wide means built from [fixed groups of at least
-three contributors](architecture.md#anonymous-averages). The admin cannot contribute. Changing to named
+receives only means per unit and for the organisation, built from [fixed groups of
+three contributors](architecture.md#anonymous-averages), and participation per unit
+in steps of three. In named mode participation is exact. The admin cannot contribute. Changing to named
 mode deletes all anonymous contributions. This is
 anonymity in the organisation view. The database retains a member link so the
 application can enforce one contribution per member and honour withdrawal. These

@@ -112,7 +112,8 @@ and the account save rate limit. Creation takes `name` and an explicit `modus`
 or dissolve the organisation, or change it from `anonym` to named with
 `namentlichWerden`. The creator also manages details (`vorbereiten`), units (`einheitAnlegen`,
 `einheitAendern`, `einheitLoeschen`) and their links (`linkErneuern`,
-`linkSperren`). Joining consumes a personal `einladung` once for the invited
+`linkSperren`), and can send a reminder (`erinnern`) once in three days. The
+response never says to how many people. `beginnen` marks a member's start. Joining consumes a personal `einladung` once for the invited
 address within seven days, or uses a unit's link within 90 days, and names the `modus` the member saw. Sharing checks the member's `bewertung` ID, current
 `revision`, organisation `id` and `modus`. Withdrawal uses both IDs. Leaving
 removes all of that member's shares in the organisation. The server renders

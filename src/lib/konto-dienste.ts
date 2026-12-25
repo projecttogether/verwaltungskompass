@@ -45,6 +45,7 @@ export function erstelleKontoDienste(options: {
   mail: MailVersand;
   jetzt?: () => Date;
   rateLimit?: boolean;
+  imHintergrund?: (arbeit: Promise<void>) => void;
 }): KontoDienste {
   const { db, einstellungen, mail, jetzt } = options;
   const einwilligung = einstellungen.einwilligung ?? false;
@@ -58,7 +59,7 @@ export function erstelleKontoDienste(options: {
     db,
     auth: erstelleAuth({ db, secret: einstellungen.secret, baseURL: einstellungen.baseURL, mail, rateLimit: options.rateLimit, jetzt, einwilligung, sitzungIpUa }),
     konten: erstelleKontoVerwaltung({ db, mail, secret: einstellungen.secret, baseURL: einstellungen.baseURL, jetzt }),
-    organisationen: erstelleOrganisationen({ db, mail, baseURL: einstellungen.baseURL, jetzt }),
+    organisationen: erstelleOrganisationen({ db, mail, baseURL: einstellungen.baseURL, jetzt, imHintergrund: options.imHintergrund }),
     erinnerungen: erstelleErinnerungen({ db, mail, baseURL: einstellungen.baseURL, jetzt }),
     bewertungen: erstelleBewertungen({ db, jetzt }),
     admin: erstelleAdmin({ db, jetzt }),

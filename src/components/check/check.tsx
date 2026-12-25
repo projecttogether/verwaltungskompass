@@ -255,6 +255,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
     setNichtGeoeffnet(false);
     goToPhase(ziel);
     if (!darfSpeichern) return;
+    if (vorbereitung) void kontoBrowser.organisation({ aktion: "beginnen", id: vorbereitung.id, modus: vorbereitung.modus }).catch(() => {});
     // Members save automatically. The entered details become the profile for the next assessment.
     if (speicher.bewertungId) {
       void kontoBrowser.speichereProfil({ kommune: kommune.trim(), funktion: funktion.trim(), fachbereich: positionFachbereich.trim() }).catch(() => {});
