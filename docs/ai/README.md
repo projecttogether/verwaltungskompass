@@ -188,7 +188,16 @@ citations, including those received before a paused turn resumed. It takes up
 to three distinct links, preferring operator entries. Web hits use their search
 date, never a guessed publication date. Only chat appends Markdown citations.
 Unmatched URLs disappear. With no matches the measure shows no sources
-section at all. Check that the advice makes no unsupported
+section at all.
+
+Catalogue and combined report requests also list the operator's [check notes](../content.md#pruefhinweisejson)
+with `id`, `titel` and `wann`. Each measure names matching IDs in `hinweise`;
+unknown IDs disappear. The model never sees or writes the note's text. Chat and
+catalogue must not quote legal limits, sections or deadlines from memory. When
+you change `wann`, check with a real model that measures on purchasing, staff
+surveys and online services carry the right notes and others stay empty.
+
+Check that the advice makes no unsupported
 claims about projects, policies, funding or partners.
 
 Each measure's `beschreibung` names the occasion in this unit, a first step the

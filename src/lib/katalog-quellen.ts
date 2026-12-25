@@ -2,20 +2,22 @@ import { z } from "zod";
 
 // The same constraints apply to operator files, search hits and restored assessments.
 // Only link to HTTPS sites with a domain name. Never fetch a supplied URL to check it.
+export const oeffentlicheUrl = z.string().max(1000).regex(/^https:\/\/[^/]/).regex(/^[^\\\s\p{Cc}\p{Cf}<>"`]+$/u)
+  .refine((wert) => {
+    try {
+      const url = new URL(wert);
+      return !url.username && !url.password && !url.port && z.regexes.domain.test(url.hostname)
+        && !/\.(localhost|local|internal)$/.test(url.hostname);
+    } catch {
+      return false;
+    }
+  });
+export const pruefdatum = z.iso.date().refine((d) => d >= "0001-01-01" && d <= new Date().toISOString().slice(0, 10));
 const quelle = z.strictObject({
   art: z.enum(["Projekt", "Programm", "Förderung", "Partner", "Web"]),
   titel: z.string().trim().min(1).max(200).regex(/^[^\p{Cc}\p{Cf}<>]+$/u),
-  url: z.string().max(1000).regex(/^https:\/\/[^/]/).regex(/^[^\\\s\p{Cc}\p{Cf}<>"`]+$/u)
-    .refine((wert) => {
-      try {
-        const url = new URL(wert);
-        return !url.username && !url.password && !url.port && z.regexes.domain.test(url.hostname)
-          && !/\.(localhost|local|internal)$/.test(url.hostname);
-      } catch {
-        return false;
-      }
-    }),
-  datum: z.iso.date().refine((d) => d >= "0001-01-01" && d <= new Date().toISOString().slice(0, 10)),
+  url: oeffentlicheUrl,
+  datum: pruefdatum,
 });
 
 export type KatalogQuelle = z.output<typeof quelle>;

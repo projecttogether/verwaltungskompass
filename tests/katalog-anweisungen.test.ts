@@ -7,7 +7,7 @@ import { KATEGORIEN } from "../src/lib/reifegrad-model";
 const anweisungen = katalogAnweisungen({ orgTyp: "Landkreis", ebeneLabel: "Amt / Fachbereich" });
 
 test("catalogue instructions define the schema the route validates", () => {
-  for (const feld of ["titel", "beschreibung", "bereich", "aufwand", "verantwortung", "wer", "eigener_beitrag"]) {
+  for (const feld of ["titel", "beschreibung", "bereich", "aufwand", "verantwortung", "wer", "eigener_beitrag", "hinweise"]) {
     assert.ok(anweisungen.includes(`"${feld}"`), `missing schema field: ${feld}`);
   }
   for (const kategorie of Object.values(KATEGORIEN)) assert.ok(anweisungen.includes(kategorie.label), kategorie.label);
@@ -66,4 +66,10 @@ test("users' questions come first and every own question must change a measure",
   assert.match(CHAT_PRUEFUNG, /Beantworte jede Frage, bevor du selbst etwas fragst/);
   assert.match(ANTWORTPROTOKOLL, /Entscheide bei jedem Beispiel zuerst, ob die Größe der Kommune für das Thema zählt/);
   assert.match(anweisungen, /nur Projekte aus ähnlich großen Kommunen/);
+});
+
+test("neither the chat nor the catalogue quotes legal limits from memory", () => {
+  for (const text of [ANTWORTPROTOKOLL, CHAT_PRUEFUNG, anweisungen]) {
+    assert.match(text, /Wertgrenzen, Paragrafen oder gesetzliche[n]? Fristen aus dem Gedächtnis/);
+  }
 });

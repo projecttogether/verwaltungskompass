@@ -8,6 +8,7 @@ image serves any organization. The repository contains neutral examples.
 | `inhalte/system-prompt.md` | Instructions for the advice model, in German |
 | `inhalte/knowledge-base.md` | Examples and references for recommendations, in German |
 | `inhalte/katalog-quellen.json` | Optional list of dated sources for individual catalogue measures |
+| `inhalte/pruefhinweise.json` | Optional check notes: whom to ask before a measure starts |
 | `inhalte/betreiber.json` | Product name and start page footer |
 | `inhalte/datenschutz.md` | Privacy policy at `/datenschutz`, in German; optional |
 | `inhalte/nutzungsbedingungen.md` | Terms of use at `/nutzungsbedingungen`, in German; optional |
@@ -42,6 +43,36 @@ or one invalid entry disables the whole list and triggers a warning at startup.
 All providers prefer these entries. Anthropic can also search for gaps. The
 app adds the link, title and date to each selected reference and says when
 there is no match. See [catalogue quality](ai/README.md#catalogue-quality).
+
+## pruefhinweise.json
+
+The [check notes](../inhalte/pruefhinweise.json) say whom to ask before a
+measure starts, for example the procurement office or the staff council. The
+model only picks the notes that fit a measure. The app adds the text, the
+official link and the check date under "Vor dem Start klären". The repository's
+list applies to municipalities in all 16 states and can be used as it is; no
+lawyer has reviewed it yet.
+
+| Field | Rule |
+| --- | --- |
+| `id` | Unique, lowercase letters and hyphens |
+| `titel` | Short topic, up to 60 characters |
+| `wann` | When the note applies, up to 400 characters. Only the model sees it |
+| `text` | What to clarify and with whom, up to 600 characters |
+| `grundlage` | `titel` and an optional public HTTPS `url` of the official rule |
+| `geprueft` | Date you checked the source, in `YYYY-MM-DD` format, no future dates |
+| `laender` | Optional. State name to `text`, `grundlage`, `geprueft` and `gueltigBis` |
+
+The state comes from the selected municipality. For districts and free text only
+the general text appears. After `gueltigBis` the state line disappears, also from
+saved catalogues, and the start log names it. The general text stays, so write
+it so that it does not go stale.
+
+Write whom to ask, not what is allowed. Leave out amounts, sections and
+deadlines; the link carries them. Check the list each January and July: open
+every link, correct the text, then update `geprueft` and `gueltigBis`. A missing
+file or `[]` turns the notes off. An invalid entry disables the whole list and
+triggers a warning at startup.
 
 ## betreiber.json
 

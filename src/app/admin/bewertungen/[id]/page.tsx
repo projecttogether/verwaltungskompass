@@ -3,8 +3,10 @@ import type { Metadata } from "next";
 import { adminSeite } from "@/lib/konto-seite";
 import { ergebnis } from "@/lib/bewertung";
 import { EBENEN, KATEGORIEN, type Kategorie } from "@/lib/reifegrad-model";
-import { gruppiereKatalog } from "@/lib/massnahmenkatalog";
+import { gruppiereKatalog, mitHinweisen } from "@/lib/massnahmenkatalog";
 import { KatalogQuellen } from "@/components/katalog-quellen";
+import { Pruefhinweise } from "@/components/pruefhinweise";
+import { HINWEIS_FUSSNOTE } from "@/lib/pruefhinweise";
 import { formatiereDatumZeit } from "@/lib/konto-browser";
 import { AdminRahmen, AktionKnopf, kopfzelle, zelle } from "@/components/konto/admin-teile";
 import * as stil from "@/components/konto/stil";
@@ -79,6 +81,7 @@ export default async function AdminBewertungSeite({ params }: { params: Promise<
       <h2 style={{ ...stil.abschnittTitel, marginTop: "28px" }}>Maßnahmenkatalog ({stand.katalog?.massnahmen.length ?? 0})</h2>
       <div style={{ ...stil.karte, display: "flex", flexDirection: "column", gap: "16px" }}>
         {!stand.katalog && <p style={stil.klein}>Kein Katalog.</p>}
+        {stand.katalog && mitHinweisen(stand.katalog) && <p style={stil.klein}>{HINWEIS_FUSSNOTE}</p>}
         {stand.katalog && gruppiereKatalog(stand.katalog).filter((g) => g.massnahmen.length > 0).map((g) => (
           <div key={g.id}>
             <div style={{ fontSize: "13px", fontWeight: 700, marginBottom: "6px" }}>{g.label}</div>
@@ -86,6 +89,7 @@ export default async function AdminBewertungSeite({ params }: { params: Promise<
               {g.massnahmen.map((m) => (
                 <li key={m.titel} style={{ fontSize: "13px", lineHeight: 1.6 }}>
                   <strong>{m.titel}</strong> · {m.beschreibung}
+                  <Pruefhinweise hinweise={m.hinweise} />
                   <KatalogQuellen quellen={m.quellen} />
                 </li>
               ))}

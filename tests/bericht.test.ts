@@ -173,7 +173,8 @@ test("the AI gets only computed averages of the selection and returns text witho
   const m = (einheit: string | null, wert: number) => ({ einheit, antworten: voll(wert) });
   const k = await kommune(t, "namentlich", { a: m("Bauamt", 4), b: m("Bürgeramt", 1), c: m("Geheimamt", 0) });
   const captured: { system: { text: string; cache_control?: unknown }[]; messages: { content: string }[] }[] = [];
-  let antwort = kiAntwort();
+  const [massnahme] = katalog("Gemeinsames Ziel festlegen").massnahmen;
+  let antwort = kiAntwort({ massnahmen: [{ ...massnahme, hinweise: ["einkauf", "erfunden"] }] });
   const server = createServer((req, res) => {
     let roh = "";
     req.on("data", d => { roh += d; });
@@ -204,6 +205,7 @@ test("the AI gets only computed averages of the selection and returns text witho
   assert.deepEqual(bericht.gesamt.anzahl, 2, "the page shows the numbers the text was written for");
   assert.deepEqual(text.gemeinsamkeiten, ["Alle Einheiten arbeiten an klaren Zielen."], "a score in the model's words is dropped");
   assert.equal(text.katalog.massnahmen[0].titel, "Gemeinsames Ziel festlegen");
+  assert.deepEqual(text.katalog.massnahmen[0].hinweise.map((h: { id: string }) => h.id), ["einkauf"]);
   const [gemeinsam, anweisungen] = captured[0].system;
   assert.equal(gemeinsam.text, readAdvicePrompt());
   assert.deepEqual(gemeinsam.cache_control, { type: "ephemeral" });
@@ -211,6 +213,7 @@ test("the AI gets only computed averages of the selection and returns text witho
   const nachricht = captured[0].messages[0].content;
   assert.match(nachricht, /"name":"Bauamt","bewertungen":1,"prozent":\{"Gesamt":100/);
   assert.match(nachricht, /180 Beschäftigte/);
+  assert.match(nachricht, /Liste der Prüfhinweise[^\n]*\n\[\{"id":"einkauf"/);
   const alles = JSON.stringify(captured[0]);
   for (const geheim of ["@example.org", "Geheimamt", "Katalogtitel", ...Object.values(k.bewertungen), k.id]) assert.ok(!alles.includes(geheim), geheim);
   assert.doesNotMatch(anweisungen.text, /Beispielstadt|180 Beschäftigte|Bauamt/, "names from the admin are data");
@@ -241,12 +244,12 @@ test("addresses typed into names or details never reach the AI", () => {
 test("measures and sentences with scores are dropped, ordinary numbers stay", () => {
   const [m] = katalog("Gemeinsames Ziel festlegen").massnahmen;
   const fremd = { ...m, verantwortung: "fremd" as const, wer: "Amtsleitung", eigener_beitrag: "Vorschlag schreiben" };
-  const titel = (massnahmen: object[]) => leseBerichtText(kiAntwort({ massnahmen }), "Stadt", []).katalog.massnahmen.map(x => x.titel);
+  const titel = (massnahmen: object[]) => leseBerichtText(kiAntwort({ massnahmen }), "Stadt").katalog.massnahmen.map(x => x.titel);
   for (const wert of ["Reifegradstufe 4", "32 von 60", "9/12 im Bereich Personal", "Stufe zwei", "Reifegrad von 50", "Durchschnitt liegt bei 47", "40 Punkte", "fünfzig Prozent", "12 von maximal 16", "Reifegradstufe fünf", "72/100 im Bereich Führung", "Durchschnittswert von 47"]) {
     for (const feld of ["titel", "beschreibung", "wer", "eigener_beitrag"]) {
       assert.deepEqual(titel([m, { ...fremd, titel: "Zweite Maßnahme", [feld]: `Bei ${wert} ansetzen` }]), [m.titel], `${feld}: ${wert}`);
     }
-    assert.deepEqual(leseBerichtText(kiAntwort({ unterschiede: [`Das Bauamt hat ${wert}.`] }), "Stadt", []).unterschiede, [], wert);
+    assert.deepEqual(leseBerichtText(kiAntwort({ unterschiede: [`Das Bauamt hat ${wert}.`] }), "Stadt").unterschiede, [], wert);
   }
   assert.equal(titel([m, { ...fremd, titel: "60-minütiger Termin mit 3 Ämtern bis 2027" }]).length, 2);
   for (const text of ["durchschnittlich 15 Minuten", "im Durchschnitt von 15 Minuten", "Fünfte Ausbaustufe, fünf Ämter"]) {
@@ -255,7 +258,7 @@ test("measures and sentences with scores are dropped, ordinary numbers stay", ()
 });
 
 test("a reply without usable text is rejected", () => {
-  assert.throws(() => leseBerichtText(kiAntwort({ gemeinsamkeiten: ["Im Mittel 40 Prozent."] }), "Stadt", []));
-  assert.throws(() => leseBerichtText("Kein JSON", "Stadt", []));
-  assert.deepEqual(leseBerichtText(kiAntwort({ unterschiede: undefined }), "Stadt", []).unterschiede, []);
+  assert.throws(() => leseBerichtText(kiAntwort({ gemeinsamkeiten: ["Im Mittel 40 Prozent."] }), "Stadt"));
+  assert.throws(() => leseBerichtText("Kein JSON", "Stadt"));
+  assert.deepEqual(leseBerichtText(kiAntwort({ unterschiede: undefined }), "Stadt").unterschiede, []);
 });

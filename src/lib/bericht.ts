@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { fasseEinheitenZusammen, type EinheitWerte, type Wert } from "./anonyme-auswertung";
-import { erstelleKatalog, type Katalog } from "./massnahmenkatalog";
+import { erstelleKatalog, type Katalog, type KatalogOptionen } from "./massnahmenkatalog";
 import type { KatalogQuelle } from "./katalog-quellen";
 import { beitragsErgebnis, type Beitrag, type Modus, type OrgKontext } from "./organisation";
 import { EBENEN, FRAGEBOGEN_VERSION, TEILE, type ScoreResult } from "./reifegrad-model";
@@ -114,8 +114,8 @@ const mitWert = (...texte: string[]) => texte.some(text =>
   || /\d\s*(\/|von)\s*((maximal|möglichen|insgesamt)\s+)*(100|60|16|12|8|4)\b/i.test(text)
   || /((Reifegrad|Mittelwert|Score|Punktzahl)\p{L}*[\s:]*|\bDurchschnitt(swert)?\b(:|\s+(?=von|bei|ist|liegt|beträgt))\s*)((von|bei|ist|liegt|beträgt)\s+)*\d+\b(?!\s*(Minute|Stunde|Tag|Woche|Monat|Jahr|Euro))/iu.test(text));
 
-export function leseBerichtText(antwort: string, organisation: string, quellen: KatalogQuelle[]): BerichtText {
-  const katalog = erstelleKatalog(antwort, organisation, [], { quellen });
+export function leseBerichtText(antwort: string, organisation: string, optionen: Pick<KatalogOptionen, "quellen" | "hinweise"> = {}): BerichtText {
+  const katalog = erstelleKatalog(antwort, organisation, [], optionen);
   const roh = JSON.parse(antwort.match(/\{[\s\S]*\}/)![0]) as Record<string, unknown>;
   const saetze = (wert: unknown) => z.array(satz).max(10).parse(wert ?? []).filter(s => !mitWert(s));
   const gemeinsamkeiten = saetze(roh.gemeinsamkeiten);

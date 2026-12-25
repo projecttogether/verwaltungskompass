@@ -1,0 +1,275 @@
+[
+  {
+    "id": "einkauf",
+    "titel": "Einkauf",
+    "wann": "Software, Geräte oder Dienstleistungen werden beschafft, beauftragt, verlängert oder als Pilot getestet, auch externe Beratung und Schulungen. Nicht, wenn die Maßnahme ohne Ausgaben auskommt.",
+    "text": "Klären Sie mit Ihrer Vergabestelle, welches Verfahren gilt, bevor Sie Angebote einholen. Rechnen Sie dabei mit den Kosten der gesamten Laufzeit, nicht nur mit dem Piloten.",
+    "grundlage": {
+      "titel": "Öffentliche Aufträge und Vergabe, Bundeswirtschaftsministerium",
+      "url": "https://www.bundeswirtschaftsministerium.de/Redaktion/DE/Dossier/oeffentliche-auftraege-und-vergabe.html"
+    },
+    "geprueft": "2026-12-25",
+    "laender": {
+      "Baden-Württemberg": {
+        "text": "Baden-Württemberg legt einen Höchstbetrag für Einkäufe ohne förmliches Verfahren fest und will ihn ändern. Fragen Sie, welcher Betrag gerade gilt und ob Ihre Kommune eigene, strengere Grenzen hat.",
+        "grundlage": {
+          "titel": "Landesrechtliche Vorschriften zum Auftragswesen, Wirtschaftsministerium Baden-Württemberg",
+          "url": "https://wm.baden-wuerttemberg.de/de/wirtschaft/aufsicht-und-recht/oeffentliches-auftragswesen/landesrechtliche-vorschriften"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-03-31"
+      },
+      "Bayern": {
+        "text": "Bayern legt einen Höchstbetrag für Einkäufe ohne förmliches Verfahren fest. Fragen Sie, ob Ihr Vorhaben darunter liegt und ob Ihre Kommune eigene, strengere Grenzen hat.",
+        "grundlage": {
+          "titel": "Art. 20 Bayerisches Wirtschafts- und Vergabegesetz",
+          "url": "https://www.gesetze-bayern.de/Content/Document/BayZustWiG-20"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Berlin": {
+        "text": "In Berlin gilt für Digitalprojekte befristet ein höherer Höchstbetrag für Einkäufe ohne förmliches Verfahren. Fragen Sie, ob Ihr Vorhaben dazu zählt und wie Sie Markterkundung und Preisvergleich festhalten.",
+        "grundlage": {
+          "titel": "Vergabeleitfaden des Landes Berlin, Rechtsquellen",
+          "url": "https://www.berlin.de/vergabeservice/vergabeleitfaden/rechtsquellen/"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Brandenburg": {
+        "text": "Brandenburg legt einen Höchstbetrag für Einkäufe ohne förmliches Verfahren fest. Fragen Sie, ob Ihr Vorhaben darunter liegt und ob Ihre Kommune eigene, strengere Grenzen hat.",
+        "grundlage": {
+          "titel": "§ 28 Kommunale Haushalts- und Kassenverordnung Brandenburg",
+          "url": "https://bravors.brandenburg.de/verordnungen/komhkv"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Bremen": {
+        "text": "Bremen legt einen Höchstbetrag für Einkäufe ohne förmliches Verfahren fest. Fragen Sie, ob Ihr Vorhaben darunter liegt.",
+        "grundlage": {
+          "titel": "Änderung des Tariftreue- und Vergabegesetzes, Gesetzblatt Bremen 2026 Nr. 99",
+          "url": "https://www.gesetzblatt.bremen.de/fastmedia/218/2026_10_01_GBl_Nr_0099_signed.pdf"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Hamburg": {
+        "text": "Hamburg will den Höchstbetrag für Einkäufe ohne förmliches Verfahren zum Jahresbeginn 2027 anheben. Fragen Sie, welcher Betrag gerade gilt.",
+        "grundlage": {
+          "titel": "Mitteilung der Finanzbehörde Hamburg zur Vergaberechtsreform",
+          "url": "https://www.hamburg.de/politik-und-verwaltung/behoerden/finanzbehoerde/aktuelles/senat-loest-entlastungsversprechen-aus-der-vergaberechtsreform-ein-1244298"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-03-31"
+      },
+      "Hessen": {
+        "text": "Hessen legt einen Höchstbetrag für Einkäufe ohne förmliches Verfahren fest. Fragen Sie, ob Ihr Vorhaben darunter liegt und wie Sie Vergleichspreise einholen und festhalten.",
+        "grundlage": {
+          "titel": "Orientierungshilfe für Direktaufträge hessischer Kommunen, Innenministerium Hessen",
+          "url": "https://innen.hessen.de/sites/innen.hessen.de/files/2026-11/orientierungshilfe_fuer_direktauftraege_hessischer_kommunen_stand_28.10.2026.pdf"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Mecklenburg-Vorpommern": {
+        "text": "Mecklenburg-Vorpommern legt einen Höchstbetrag für Einkäufe ohne förmliches Verfahren fest. Fragen Sie, ob Ihr Vorhaben darunter liegt und wie Sie die Markterkundung festhalten.",
+        "grundlage": {
+          "titel": "Öffentliches Auftragswesen, Land Mecklenburg-Vorpommern",
+          "url": "https://land-mv.de/seite/oeffentliches-auftragswesen"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Niedersachsen": {
+        "text": "Niedersachsen legt einen Höchstbetrag für Einkäufe ohne förmliches Verfahren fest. Fragen Sie, ob Ihr Vorhaben darunter liegt und ob Ihre Kommune eigene, strengere Grenzen hat.",
+        "grundlage": {
+          "titel": "Niedersächsische Wertgrenzenverordnung, Gesetz- und Verordnungsblatt 2026 Nr. 112",
+          "url": "https://www.verkuendung-niedersachsen.de/api/ndsgvbl/2026/112/0/nds-gvbl-2026-112.pdf"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Nordrhein-Westfalen": {
+        "text": "In Nordrhein-Westfalen gibt es keinen landesweiten Höchstbetrag für Einkäufe ohne förmliches Verfahren. Schauen Sie zuerst, ob Ihre Kommune eine eigene Vergabesatzung hat.",
+        "grundlage": {
+          "titel": "§ 75a Gemeindeordnung Nordrhein-Westfalen",
+          "url": "https://recht.nrw.de/lrgv/gesetz/01012026-gemeindeordnung-fuer-das-land-nordrhein-westfalen-bekanntmachung-der/"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Rheinland-Pfalz": {
+        "text": "In Rheinland-Pfalz ist der Höchstbetrag für Einkäufe ohne förmliches Verfahren vergleichsweise niedrig. Fragen Sie früh, ob Sie mehrere Angebote brauchen.",
+        "grundlage": {
+          "titel": "Rundschreiben des Wirtschaftsministeriums Rheinland-Pfalz vom 31.12.2024",
+          "url": "https://esf.rlp.de/fileadmin/esf.rlp.de/Arbeitshilfen/Rechtsgrundlagen/2024-12-31_RS_MWVLW_VergR_Entbuerokratisierung.pdf"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Saarland": {
+        "text": "Das Saarland legt einen Höchstbetrag für Einkäufe ohne förmliches Verfahren fest. Fragen Sie, ob Ihr Vorhaben darunter liegt und ob Ihre Kommune eigene, strengere Grenzen hat.",
+        "grundlage": {
+          "titel": "Vergabeerlass 2025, Innenministerium des Saarlandes",
+          "url": "https://www.saarland.de/SharedDocs/Downloads/DE/mibs/tp_kommunales/kommunale_haushalte_wirtschaft/komm_vergabewesen/Vergabeerlass_2025_Geltung_ab_01.07.2025.pdf?__blob=publicationFile&v=2"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Sachsen": {
+        "text": "In Sachsen ist der Höchstbetrag für Einkäufe ohne Verfahren sehr niedrig. Planen Sie schon bei kleinen Einkäufen Zeit für ein Vergabeverfahren ein.",
+        "grundlage": {
+          "titel": "Sächsisches Vergabegesetz",
+          "url": "https://www.revosax.sachsen.de/vorschrift/12749-Saechsisches-Vergabegesetz"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Sachsen-Anhalt": {
+        "text": "Sachsen-Anhalt legt einen Höchstbetrag für Einkäufe ohne förmliches Verfahren fest. Fragen Sie, ob Ihr Vorhaben darunter liegt und ob Ihre Kommune eigene, strengere Grenzen hat.",
+        "grundlage": {
+          "titel": "Auftragswerteverordnung Sachsen-Anhalt",
+          "url": "https://evergabe.sachsen-anhalt.de/fileadmin/Bibliothek/Politik_und_Verwaltung/StK/eVergabe/Uploads/AwVO_ab_07.11.2025.pdf"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Schleswig-Holstein": {
+        "text": "Schleswig-Holstein legt einen Höchstbetrag für Einkäufe ohne förmliches Verfahren fest. Fragen Sie, ob Ihr Vorhaben darunter liegt und ob Ihre Kommune eigene, strengere Grenzen hat.",
+        "grundlage": {
+          "titel": "Schleswig-Holsteinische Vergabeverordnung, Gesetz- und Verordnungsblatt 2026 Nr. 45",
+          "url": "https://verkuendungsportal.schleswig-holstein.de/home/gvobl/veroeffentlichungen/2026/2026_05/2026-45_mai15.pdf?__blob=publicationFile"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      },
+      "Thüringen": {
+        "text": "Thüringen legt einen Höchstbetrag für Einkäufe ohne förmliches Verfahren fest. Fragen Sie, ob Ihr Vorhaben darunter liegt und ob Ihre Kommune eigene, strengere Grenzen hat. Klären Sie bei Software auch, ob es eine Open-Source-Lösung gibt.",
+        "grundlage": {
+          "titel": "Thüringer Verwaltungsvorschrift zur Vergabe öffentlicher Aufträge",
+          "url": "https://wirtschaft.thueringen.de/fileadmin/wirtschaft/wirtschaftsverwaltung/ThuerVVoeA_vom_27.03.2025.pdf"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-06-30"
+      }
+    }
+  },
+  {
+    "id": "personalrat",
+    "titel": "Personalrat",
+    "wann": "Beschäftigte werden befragt oder bewertet, zum Beispiel bei Feedback an Führungskräfte. Oder Abläufe, Aufgaben oder Arbeitszeiten ändern sich verbindlich. Oder neue Software hält fest, wer was bearbeitet. Auch bei Pilotprojekten. Nicht bei einzelnen Gesprächen.",
+    "text": "Sprechen Sie mit dem Personalrat, bevor entschieden wird. Das gilt auch für Pilotprojekte, wenn Beschäftigte befragt werden oder Software festhält, wer wann was bearbeitet.",
+    "grundlage": {
+      "titel": "Personalvertretungsgesetz Ihres Bundeslandes"
+    },
+    "geprueft": "2026-12-25"
+  },
+  {
+    "id": "online-dienst",
+    "titel": "Online-Dienst",
+    "wann": "Ein Online-Antrag, ein Formular, eine Terminbuchung, eine Website oder eine App für Bürger:innen oder Unternehmen entsteht neu oder wird geändert.",
+    "text": "Fragen Sie zuerst, ob Land oder andere Kommunen den Dienst schon anbieten. Lassen Sie klären, ob eine Unterschrift wirklich nötig ist. Planen Sie Barrierefreiheit von Anfang an ein.",
+    "grundlage": {
+      "titel": "Onlinezugangsgesetz",
+      "url": "https://www.gesetze-im-internet.de/ozg/"
+    },
+    "geprueft": "2026-12-25",
+    "laender": {
+      "Nordrhein-Westfalen": {
+        "text": "Nordrhein-Westfalen schafft 2027 viele Vorgaben zur Schriftform ab. Lassen Sie prüfen, ob das für Ihren Antrag gilt und ob Ihre Kommune dafür Satzungen ändern muss.",
+        "grundlage": {
+          "titel": "Schriftformaufhebungsgesetz, Gesetz- und Verordnungsblatt NRW 2026 S. 896",
+          "url": "https://recht.nrw.de/gvnrw/2026-s896/"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-12-31"
+      }
+    }
+  },
+  {
+    "id": "datenschutz",
+    "titel": "Datenschutz",
+    "wann": "Angaben zu Personen werden neu erhoben, gespeichert, ausgewertet oder an Dienstleister gegeben, zum Beispiel bei Befragungen, die nicht anonym sind, bei neuer Software oder der E-Akte.",
+    "text": "Sobald Angaben zu Personen anfallen: Holen Sie die oder den Datenschutzbeauftragten vor dem Start dazu. Fragen Sie nach Folgenabschätzung und Auftragsverarbeitung.",
+    "grundlage": {
+      "titel": "Datenschutz-Grundverordnung, Art. 28, 35 und 38",
+      "url": "https://eur-lex.europa.eu/legal-content/DE/TXT/HTML/?uri=CELEX:32016R0679"
+    },
+    "geprueft": "2026-12-25"
+  },
+  {
+    "id": "it-sicherheit",
+    "titel": "IT-Sicherheit",
+    "wann": "Software, Schnittstellen oder Cloud-Dienste werden eingeführt oder wesentlich geändert.",
+    "text": "Sprechen Sie vor der Einführung mit der Person, die bei Ihnen für Informationssicherheit zuständig ist.",
+    "grundlage": {
+      "titel": "Weg in die Basis-Absicherung für Kommunen, Bundesamt für Sicherheit in der Informationstechnik",
+      "url": "https://www.bsi.bund.de/dok/WiBA"
+    },
+    "geprueft": "2026-12-25",
+    "laender": {
+      "Bayern": {
+        "text": "Fragen Sie, was das Informationssicherheitskonzept Ihrer Kommune für das Vorhaben vorsieht.",
+        "grundlage": {
+          "titel": "Art. 43 Bayerisches Digitalgesetz",
+          "url": "https://www.gesetze-bayern.de/Content/Document/BayDiG-43"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-12-31"
+      },
+      "Mecklenburg-Vorpommern": {
+        "text": "Fragen Sie, wer in Ihrer Verwaltung als Beauftragte oder Beauftragter für Informationssicherheit benannt ist.",
+        "grundlage": {
+          "titel": "Informationssicherheitsgesetz Mecklenburg-Vorpommern, Gesetz- und Verordnungsblatt 2026 Nr. 14",
+          "url": "https://land-mv.de/sites/default/files/2026-05/GVOBl.%20Nr.%2014%20v.%2019.5.2026_neu.pdf"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-12-31"
+      },
+      "Sachsen": {
+        "text": "Stimmen Sie größere Änderungen an der IT früh mit der oder dem Beauftragten für Informationssicherheit ab.",
+        "grundlage": {
+          "titel": "Sächsisches Informationssicherheitsgesetz",
+          "url": "https://www.revosax.sachsen.de/vorschrift/18349"
+        },
+        "geprueft": "2026-12-25",
+        "gueltigBis": "2027-12-31"
+      }
+    }
+  },
+  {
+    "id": "stellen",
+    "titel": "Stellen besetzen",
+    "wann": "Stellen werden ausgeschrieben oder besetzt, oder das Auswahlverfahren ändert sich.",
+    "text": "Klären Sie mit dem Personalamt die Schritte vor der Ausschreibung: interne Besetzung prüfen, Agentur für Arbeit, Gleichstellungsbeauftragte und Personalrat einbinden.",
+    "grundlage": {
+      "titel": "§ 165 Sozialgesetzbuch IX",
+      "url": "https://www.gesetze-im-internet.de/sgb_9_2018/__165.html"
+    },
+    "geprueft": "2026-12-25"
+  },
+  {
+    "id": "zusammenarbeit",
+    "titel": "Zusammenarbeit",
+    "wann": "Aufgaben, Personal oder IT werden verbindlich mit anderen Kommunen geteilt. Nicht bei reinem Erfahrungsaustausch.",
+    "text": "Sprechen Sie vor dem Ratsbeschluss mit der Kommunalaufsicht, ob eine Genehmigung nötig ist. Klären Sie mit der Kämmerei die Umsatzsteuer; ab 2027 gelten neue Regeln für alle Kommunen.",
+    "grundlage": {
+      "titel": "§ 2b Umsatzsteuergesetz",
+      "url": "https://www.gesetze-im-internet.de/ustg_1980/__2b.html"
+    },
+    "geprueft": "2026-12-25"
+  },
+  {
+    "id": "ki",
+    "titel": "KI",
+    "wann": "KI wird eingeführt, getestet oder ihre Nutzung für Beschäftigte geregelt.",
+    "text": "Klären Sie vor einem Test mit Datenschutz, Personalrat und IT-Sicherheit, wofür die KI genutzt wird. Besonders strenge Regeln sind für KI vorgesehen, die Bewerbungen auswählt, Beschäftigte bewertet oder über Leistungen mitentscheidet.",
+    "grundlage": {
+      "titel": "KI-Verordnung der EU, Anhang III",
+      "url": "https://eur-lex.europa.eu/legal-content/DE/TXT/HTML/?uri=CELEX:32024R1689"
+    },
+    "geprueft": "2026-12-25"
+  }
+]

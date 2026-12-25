@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { KATEGORIEN } from "./reifegrad-model";
 import { massnahmenQuellen, quellenZeilen, waehleQuellen, type KatalogQuelle } from "./katalog-quellen";
+import { HINWEIS_FUSSNOTE, HINWEIS_TITEL, hinweisZeilen, massnahmenHinweise, type Pruefhinweis } from "./pruefhinweise";
 
 type MassnahmeInhalt = {
   titel: string;
@@ -8,6 +9,8 @@ type MassnahmeInhalt = {
   bereich: string;
   aufwand: "niedrig" | "hoch";
   quellen?: KatalogQuelle[];
+  /** Missing when the catalogue was created without check notes; empty when none applies. */
+  hinweise?: Pruefhinweis[];
   fixiert?: true;
 };
 export type Massnahme = MassnahmeInhalt & (
@@ -74,6 +77,7 @@ function leseMassnahmen(value: unknown, gespeichert: boolean): Massnahme[] {
     const inhalt: MassnahmeInhalt = { titel: text(m.titel), beschreibung: text(m.beschreibung), bereich, aufwand: m.aufwand };
     if (gespeichert && m.fixiert === true) inhalt.fixiert = true;
     if (m.quellen !== undefined) inhalt.quellen = massnahmenQuellen.parse(m.quellen);
+    if (m.hinweise !== undefined) inhalt.hinweise = massnahmenHinweise.parse(m.hinweise);
     if (m.verantwortung === "fremd") {
       return { ...inhalt, verantwortung: "fremd", wer: text(m.wer), eigener_beitrag: text(m.eigener_beitrag) };
     }
@@ -128,13 +132,15 @@ function behalteTitel(massnahmen: unknown, bisherige: Massnahme[]): unknown {
   });
 }
 
-interface KatalogOptionen {
+export interface KatalogOptionen {
   grundlage?: string | null;
   quellen?: KatalogQuelle[];
+  /** Turns the IDs a measure names into check notes; without it, model output never becomes a note. */
+  hinweise?: (auswahl: unknown) => Pruefhinweis[];
 }
 
 /** The catalogue from a model's reply; `bisherige` are the measures of the catalogue it refreshes. */
-export function erstelleKatalog(antwort: string, orgName: string, bisherige: Massnahme[] = [], { grundlage, quellen = [] }: KatalogOptionen = {}): Katalog {
+export function erstelleKatalog(antwort: string, orgName: string, bisherige: Massnahme[] = [], { grundlage, quellen = [], hinweise }: KatalogOptionen = {}): Katalog {
   const json = antwort.match(/\{[\s\S]*\}/)?.[0];
   if (!json) throw new Error("Kein JSON in Katalogantwort");
   const parsed = object(JSON.parse(json));
@@ -145,7 +151,7 @@ export function erstelleKatalog(antwort: string, orgName: string, bisherige: Mas
     for (const wert of [m.titel, m.beschreibung, m.wer, m.eigener_beitrag]) {
       if (typeof wert === "string" && /https?:\/\/|\]\(|<a\s/i.test(wert)) throw new Error("Links nur in den Quellen erlaubt");
     }
-    return { ...m, quellen: waehleQuellen(m.quellen, quellen) };
+    return { ...m, quellen: waehleQuellen(m.quellen, quellen), hinweise: hinweise?.(m.hinweise) };
   });
   return leseKatalog({
     version: Date.now(),
@@ -176,8 +182,16 @@ export function gruppiereKatalog(katalog: Katalog) {
   }));
 }
 
+/** Whether the catalogue was created with check notes, even if none applies to a measure. */
+export const mitHinweisen = (katalog: Katalog) => katalog.massnahmen.some((m) => m.hinweise);
+
+const maskiere = (text: string) => text.replace(/[\\[\]*_`&]/g, "\\$&");
+const verweis = ({ text, url }: { text: string; url?: string }) =>
+  url ? `[${maskiere(text)}](<${url.replaceAll("&", "&amp;")}>)` : maskiere(text);
+
 export function exportiereKatalog(katalog: Katalog): string {
   const lines = [`# Maßnahmenkatalog: ${katalog.org_name}`, `Erstellt: ${new Date(katalog.erstellt_am).toLocaleDateString("de-DE")}`, "", `> ${katalog.disclaimer}`, ""];
+  if (mitHinweisen(katalog)) lines.push(`> ${HINWEIS_FUSSNOTE}`, "");
   if (katalog.ausblick) lines.push("## Ausblick 2040", "", ausblickZeilen(katalog.ausblick).join("\n\n"), "");
   for (const gruppe of gruppiereKatalog(katalog)) {
     if (!gruppe.massnahmen.length) continue;
@@ -185,12 +199,14 @@ export function exportiereKatalog(katalog: Katalog): string {
     for (const m of gruppe.massnahmen) {
       lines.push(`### ${m.titel}`, `**Bereich:** ${m.bereich}`, "", m.beschreibung);
       if (m.verantwortung === "fremd") lines.push(`**Entscheidet:** ${m.wer}`, `**Dein Beitrag:** ${m.eigener_beitrag}`);
+      const hinweise = hinweisZeilen(m.hinweise);
+      if (hinweise.length) lines.push("", `**${HINWEIS_TITEL}**`);
+      for (const { titel, text, grundlagen } of hinweise) {
+        lines.push(`- **${maskiere(titel)}:** ${maskiere(text)}`, ...grundlagen.map((g) => `  - ${verweis(g)}`));
+      }
       const quellen = quellenZeilen(m.quellen);
       if (quellen.length) lines.push("", "**Quellen**");
-      for (const { text, url } of quellen) {
-        const label = text.replace(/[\\[\]*_`&]/g, "\\$&");
-        lines.push(url ? `- [${label}](<${url.replaceAll("&", "&amp;")}>)` : text);
-      }
+      for (const quelle of quellen) lines.push(quelle.url ? `- ${verweis(quelle)}` : quelle.text);
       lines.push("");
     }
   }
