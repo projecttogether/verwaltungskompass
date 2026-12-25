@@ -57,6 +57,13 @@
       "when": 1798176788257,
       "tag": "0007_anonyme_gruppen",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798176931650,
+      "tag": "0008_einheiten",
+      "breakpoints": true
     }
   ]
 }

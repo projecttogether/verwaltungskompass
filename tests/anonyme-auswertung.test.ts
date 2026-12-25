@@ -4,8 +4,8 @@ import { ALTE_GRUPPE, werteAnonymAus, type Zuordnung } from "../src/lib/anonyme-
 import { berechneScore, FRAGEBOGEN_VERSION, FRAGEN, KATEGORIEN, TEILE, type Kategorie } from "../src/lib/reifegrad-model";
 
 type Beitraege = Parameters<typeof werteAnonymAus>[0];
-const beitrag = (bewertungId: string, antworten: Record<string, number>, fragebogenVersion = FRAGEBOGEN_VERSION) =>
-  ({ bewertungId, stand: { ebene: "gesamtverwaltung" as const, fragebogenVersion, antworten } });
+const beitrag = (bewertungId: string, antworten: Record<string, number>, fragebogenVersion = FRAGEBOGEN_VERSION, einheit: string | null = null) =>
+  ({ bewertungId, einheit, stand: { ebene: "gesamtverwaltung" as const, fragebogenVersion, antworten } });
 const voll = (wert: number) => Object.fromEntries(FRAGEN.map(f => [f.id, wert]));
 
 /** Repeated evaluations that remember their groups, as the database does. */
@@ -13,9 +13,9 @@ function auswertung() {
   let nr = 0;
   let zuordnung: Zuordnung[] = [];
   return (beitraege: Beitraege) => {
-    const { werte, neu } = werteAnonymAus(beitraege, zuordnung, () => `g${++nr}`);
+    const { gesamt: werte, einheiten, neu } = werteAnonymAus(beitraege, zuordnung, () => `g${++nr}`);
     zuordnung = [...zuordnung, ...neu];
-    return { neu, wert: (label: string) => werte?.find(w => w.label === label)?.wert ?? null, werte };
+    return { neu, wert: (label: string) => werte?.find(w => w.label === label)?.wert ?? null, werte, einheiten };
   };
 }
 
@@ -44,7 +44,7 @@ test("a leaving member ends their group for good, so no two published groups ove
 test("contributions from before fixed groups never count", () => {
   const drei = [0, 1, 2].map(i => beitrag(`b${i}`, voll(2)));
   const alt = drei.flatMap(b => (Object.keys(KATEGORIEN) as Kategorie[]).map(kategorie => ({ bewertungId: b.bewertungId, kategorie, gruppe: ALTE_GRUPPE })));
-  assert.deepEqual(werteAnonymAus(drei, alt, () => "neu"), { werte: null, neu: [] });
+  assert.deepEqual(werteAnonymAus(drei, alt, () => "neu"), { gesamt: null, einheiten: [], neu: [] });
 });
 
 test("the total says nothing beyond the shown topics", () => {
@@ -70,6 +70,30 @@ test("contributions from another questionnaire version do not count", () => {
   assert.equal(rechne([0, 1, 2].map(i => beitrag(`b${i}`, voll(2), i ? FRAGEBOGEN_VERSION : FRAGEBOGEN_VERSION + 1))).werte, null);
 });
 
+test("small units stay out of the total, so subtracting the visible units reveals nothing", () => {
+  const rechne = auswertung();
+  const in_ = (einheit: string | null, werte: number[], ab = 0) => werte.map((w, i) => beitrag(`${einheit}${i + ab}`, voll(w), undefined, einheit));
+  const a = in_("a", [4, 4, 1]);
+  const klein = in_("b", [0, 0]);
+  const vorher = rechne([...a, ...klein]);
+  assert.deepEqual(vorher.einheiten.map(e => e.einheit), ["a"]);
+  assert.deepEqual(vorher.werte, vorher.einheiten[0].werte, "the two of unit b must not shift the total");
+  assert.deepEqual(rechne([...a, ...in_("a", [0], 3), ...klein]).einheiten, vorher.einheiten, "a fourth contribution stays hidden");
+  const nachher = rechne([...a, ...klein, ...in_("b", [3], 2)]);
+  assert.deepEqual(nachher.einheiten.map(e => e.werte[0].wert), [75, 25]);
+  assert.equal(nachher.wert("Gesamt"), 50);
+});
+
+test("deleting units keeps published groups and pools only waiting contributions", () => {
+  const rechne = auswertung();
+  const mitglieder = [4, 4, 1, 0, 0, 0].map((w, i) => beitrag(`b${i}`, voll(w), undefined, i < 4 ? "a" : "b"));
+  const vorher = rechne(mitglieder);
+  assert.equal(vorher.wert("Gesamt"), 75);
+  const ohne = rechne(mitglieder.map(b => ({ ...b, einheit: null })));
+  assert.deepEqual(ohne.einheiten.map(e => [e.einheit, e.werte[0].wert]), [[null, 38]]);
+  assert.ok(ohne.neu.every(z => ["b3", "b4", "b5"].includes(z.bewertungId)), "only the waiting ones form a new group");
+});
+
 test("a contribution enters at most one group per topic, and every group has three", () => {
   let saat = 7;
   const zufall = (n: number) => (saat = (saat * 48271) % 2147483647) % n;
@@ -81,7 +105,7 @@ test("a contribution enters at most one group per topic, and every group has thr
     let nr = 0;
     for (let schritt = 0; schritt < 60; schritt++) {
       if (zufall(3) && aktiv.length < 20) {
-        aktiv.push(beitrag(`b${nr++}`, Object.fromEntries(FRAGEN.filter(() => zufall(4)).map(f => [f.id, zufall(5)]))));
+        aktiv.push(beitrag(`b${nr++}`, Object.fromEntries(FRAGEN.filter(() => zufall(4)).map(f => [f.id, zufall(5)])), undefined, [null, "a", "b"][zufall(3)]));
       } else if (aktiv.length) {
         const weg = zufall(aktiv.length);
         aktiv = aktiv.filter((_, i) => i !== weg);

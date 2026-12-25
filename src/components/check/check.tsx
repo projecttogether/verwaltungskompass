@@ -39,7 +39,7 @@ import { ergebnisEreignis } from "@/lib/nutzung";
 import { DatenschutzHinweis, type DatenschutzAngaben } from "@/components/datenschutz-hinweis";
 import { LogoLink, useProduktname } from "@/components/marke";
 import { bisherUebersprungen, ergebnis, type BewertungStand, type BewertungPhase as Phase } from "@/lib/bewertung";
-import { MODI, type Organisation } from "@/lib/organisation";
+import { MODI, SICHTBARKEIT, type Modus, type Organisation } from "@/lib/organisation";
 import { kontoBrowser } from "@/lib/konto-browser";
 import type { Profil } from "@/lib/konten";
 
@@ -47,6 +47,8 @@ import type { Profil } from "@/lib/konten";
 export interface KontoStart {
   aktiv: boolean;
   organisationen: Organisation[];
+  /** ?neu=1&organisation=<id>: details the organisation filled in for its members. */
+  vorbereitung: { id: string; name: string; modus: Modus; einheit: string | null; kommune: string; vorgaben: string } | null;
   /** Signed-in member. `profil` is null for accounts pending deletion or when it could not be loaded. */
   mitglied: { vorgemerkt: boolean; profil: Profil | null } | null;
   /** Saved assessment opened with ?bewertung=<id>. */
@@ -106,7 +108,9 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   const [phase, setPhase] = useState<Phase>(initial?.phase ?? "kontext");
   // A new assessment (?neu=1) renders pre-filled from the profile on the server.
   const startProfil = konto.mitglied?.profil ?? null;
-  const [kommune, setKommune] = useState(initial?.kontext.orgName ?? startProfil?.kommune ?? "");
+  const vorbereitung = start.auftrag.vorbereitung;
+  const [kommune, setKommune] = useState(initial?.kontext.orgName ?? (vorbereitung?.kommune || startProfil?.kommune) ?? "");
+  const [vorgaben, setVorgaben] = useState((initial ? initial.kontext.vorgaben : vorbereitung?.vorgaben) ?? "");
   const [orgTyp] = useState("Kommune");
   const [ebene, setEbene] = useState<Ebene>(initial?.kontext.ebene ?? "gesamtverwaltung");
   const [positionFachbereich, setPositionFachbereich] = useState(initial?.kontext.positionFachbereich ?? startProfil?.fachbereich ?? "");
@@ -210,13 +214,13 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
       phase,
       aktuelleFrage: aktuelleFrageIndex,
       uebersprungen: skips,
-      kontext: { orgName: kommune, funktion, positionFachbereich, ebene },
+      kontext: { orgName: kommune, funktion, positionFachbereich, ebene, ...(vorgaben ? { vorgaben } : {}) },
       antworten,
       nachrichten: messages.filter((m) => !m.error),
       katalog,
       ...(material.length ? { material } : {}),
     };
-  }, [fragebogenVersion, kiAnbieter, phase, aktuelleFrageIndex, skips, kommune, funktion, positionFachbereich, ebene, antworten, messages, katalog, material]);
+  }, [fragebogenVersion, kiAnbieter, phase, aktuelleFrageIndex, skips, kommune, vorgaben, funktion, positionFachbereich, ebene, antworten, messages, katalog, material]);
 
   const speicher = useBewertungSpeicher(stand, { aktiv: darfSpeichern, pausiert: !geladen || chatLaed });
 
@@ -305,12 +309,17 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
     if (dokumente.length) beratung.setzeDokumente([]);
     setKiAnbieter(neu);
     if (phase === "ergebnis" || phase === "chat") {
-      beratung.aktualisiereKontext({ orgName: kommune, orgTyp, funktion, positionFachbereich, ebene, antworten, kiAnbieter: neu }, neu !== null);
+      beratung.aktualisiereKontext({ orgName: kommune, orgTyp, vorgaben: vorgaben || undefined, funktion, positionFachbereich, ebene, antworten, kiAnbieter: neu }, neu !== null);
       if (phase === "chat" && neu) beratung.start();
     }
   }
 
-  const sichtbarkeit = konto.organisationen.length > 0 && (
+  const sichtbarkeit = vorbereitung ? (
+    <p style={{ fontSize: 13, color: "#d1d7f0", marginBottom: 14, overflowWrap: "anywhere", lineHeight: 1.6 }}>
+      <strong>{vorbereitung.name} · {MODI[vorbereitung.modus]}</strong>{vorbereitung.einheit && ` · ${vorbereitung.einheit}`}<br />
+      {SICHTBARKEIT[vorbereitung.modus]} Diese Bewertung bleibt bis zu Ihrer Freigabe privat.
+    </p>
+  ) : konto.organisationen.length > 0 && (
     <p style={{ fontSize: 13, color: "#d1d7f0", marginBottom: 14, overflowWrap: "anywhere" }}>
       Diese Bewertung bleibt bis zu Ihrer Freigabe privat. {konto.organisationen.map(o => `${o.name} (${MODI[o.modus]})`).join(" · ")}
     </p>
@@ -326,7 +335,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
     if (!kommune.trim()) ziel = "kontext";
     if (ziel === "ergebnis" && !Object.keys(aktuelleAntworten).length) ziel = "assessment";
     if (ziel === "ergebnis" || ziel === "chat") {
-      beratung.aktualisiereKontext({ orgName: kommune, orgTyp, funktion, positionFachbereich, ebene, antworten: aktuelleAntworten, kiAnbieter }, aiEnabled);
+      beratung.aktualisiereKontext({ orgName: kommune, orgTyp, vorgaben: vorgaben || undefined, funktion, positionFachbereich, ebene, antworten: aktuelleAntworten, kiAnbieter }, aiEnabled);
       if (ziel === "chat") {
         setMobileTab("chat");
         beratung.start();
@@ -340,7 +349,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
       history.pushState({ phase: ziel }, "");
     }
     setPhase(ziel);
-  }, [phase, beratung, antworten, ebene, kommune, orgTyp, funktion, positionFachbereich, aiEnabled, kiAnbieter]);
+  }, [phase, beratung, antworten, ebene, kommune, vorgaben, orgTyp, funktion, positionFachbereich, aiEnabled, kiAnbieter]);
 
   useEffect(() => {
     const onPopState = (e: PopStateEvent) => {
@@ -455,6 +464,15 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
                 </div>
               </div>
             </div>
+            {vorgaben && (
+              <div style={{ border: "1px solid rgba(255,255,255,0.2)", borderRadius: "4px", padding: "16px 18px", marginBottom: "28px", fontSize: "13px", lineHeight: 1.7, color: "#ffffff", overflowWrap: "anywhere" }}>
+                <strong>Von Ihrer Organisation vorbereitet</strong>
+                <p style={{ whiteSpace: "pre-line", margin: "6px 0" }}>{vorgaben}</p>
+                {aiEnabled && <p style={{ color: "#d1d7f0", margin: "0 0 6px" }}>Die Angaben fließen in die KI-Beratung ein.</p>}
+                <button type="button" className="btn-text" onClick={() => { beratung.verwerfeAuswertung(); setVorgaben(""); }}
+                  style={{ background: "none", border: "none", padding: 0, color: "#64d2b4", fontSize: "13px", cursor: "pointer" }}>Angaben nicht verwenden</button>
+              </div>
+            )}
             <div style={{ background: "rgba(100,210,180,0.12)", border: "1px solid rgba(100,210,180,0.3)", borderRadius: "4px", padding: "16px 18px", marginBottom: "28px" }}>
               <p style={{ fontSize: "13px", color: "#ffffff", lineHeight: 1.7, margin: 0 }}>
                 {aiEnabled

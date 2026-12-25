@@ -9,6 +9,8 @@ export interface BeratungKontext {
   kiAnbieter: KiAnbieter | null;
   orgName: string;
   orgTyp: string;
+  /** Details prepared by the member's organisation. */
+  vorgaben?: string;
   funktion: string;
   positionFachbereich: string;
   ebene: Ebene;
@@ -204,7 +206,7 @@ export function createBeratung(transport: BeratungTransport, optionen: BeratungO
 
   function gleicherKontext(value: BeratungKontext) {
     if (!kontext) return false;
-    return kontext.orgName === value.orgName && kontext.orgTyp === value.orgTyp
+    return kontext.orgName === value.orgName && kontext.orgTyp === value.orgTyp && kontext.vorgaben === value.vorgaben
       && kontext.funktion === value.funktion && kontext.positionFachbereich === value.positionFachbereich
       && kontext.ebene === value.ebene
       && Object.keys(kontext.antworten).length === Object.keys(value.antworten).length

@@ -407,6 +407,20 @@ in the membership transaction. Reissuing an invitation invalidates the old link.
 Joining and sharing name the mode the member saw; the server refuses them when
 the mode has changed since.
 
+Admins prepare a rollout with units and details about the municipality. Units
+are a flat list; the tree with templates from issue #19 does not exist yet.
+Each unit can have a reusable link for a circular mail (`einheit.link`), valid
+for 90 days, replaceable and revocable. Anyone with the link can join, so its
+page shows the mode before sign-in. A member has one unit per organisation and can
+only change it without an active share. Deleting a unit keeps its members and
+shares without a unit.
+
+`/check?neu=1&organisation=<id>` starts an assessment with the prepared
+municipality and `kontext.vorgaben`: size, structure and initiatives as one text.
+The assessment keeps its own copy, which members see before they start and can
+drop. Someone else wrote it, so chat and catalogue requests send it as JSON in a user
+message and never among the instructions. A share never contains it.
+
 On explicit sharing the server reads the chosen revision of an owned assessment
 and copies the level, version and answers. Named shares also copy the catalogue.
 The organisation admin sees the member email and sharing time in named mode.
@@ -427,7 +441,7 @@ the only path from these contributions to numbers, and `anonymeWerte` in
 `organisationen.ts` is the only query that feeds it. It never sends other
 members' rows to the browser.
 
-Means are built from fixed groups, separately per topic, and stored in
+Means are built from fixed groups, separately per unit and topic, and stored in
 `anonyme_gruppe` before they are shown:
 
 - A group consists of exactly three contributions that were in no group of the
@@ -437,6 +451,12 @@ Means are built from fixed groups, separately per topic, and stored in
   would narrow down the answers of the member who left.
 - The total follows from the shown, rounded topic means and needs all five. A
   mean of the members' own totals would hint at topics that are withheld.
+
+- The organisation's mean covers exactly the groups of its units. A unit below
+  three contributions appears nowhere, not even in the total, since subtracting
+  the visible units would reveal it.
+- When a unit is deleted, its published groups stay as they are and only waiting
+  contributions join the pool of members without a unit.
 
 Published groups never overlap, so sums and differences of published means only
 ever lead to other whole groups.

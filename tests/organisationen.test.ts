@@ -9,6 +9,7 @@ import { leseMitglied } from "../src/lib/konto-dienste";
 import { drizzle } from "drizzle-orm/pglite";
 import { erstelleOrganisationen } from "../src/lib/organisationen";
 import { anonymeGruppe, freigabe, schema, user, zugehoerigkeit } from "../src/lib/db/schema";
+import { LINK_TAGE } from "../src/lib/organisation";
 import { FRAGEBOGEN_VERSION, KATEGORIEN } from "../src/lib/reifegrad-model";
 
 test("organisations bind invitations to their recipient and expose only explicitly shared snapshots", async t => {
@@ -71,7 +72,7 @@ test("organisations bind invitations to their recipient and expose only explicit
   await anna.aktion({ ...teilen, modus: "anonym" }, 400);
   await anna.aktion({ ...teilen, revision: 2 }, 400);
   await anna.aktion({ ...teilen, stand }, 400);
-  assert.deepEqual((await org.ansicht(admin.id, id))?.freigaben, []);
+  assert.deepEqual((await org.ansicht(admin.id, id))?.leitung?.freigaben, []);
   const alt = await dienste.bewertungen.erstelle(anna.id, { ...stand, fragebogenVersion: FRAGEBOGEN_VERSION + 1 });
   assert.ok(typeof alt === "object");
   await anna.aktion({ ...teilen, bewertung: alt.id }, 400);
@@ -83,7 +84,7 @@ test("organisations bind invitations to their recipient and expose only explicit
   assert.deepEqual(teil.katalog, stand.katalog);
   assert.doesNotMatch(JSON.stringify(teil), /Geheimer Chat|fortschritt|material|notiz|prozent/i);
   await ben.aktion(await einladen(id, ben.email));
-  assert.deepEqual((await org.ansicht(ben.id, id))?.freigaben, []);
+  assert.equal((await org.ansicht(ben.id, id))?.leitung, null);
   assert.equal(await org.freigabe(ben.id, id, start.id), undefined);
   const zurueck = { aktion: "zurueckziehen", id, bewertung: start.id };
   await ben.aktion(zurueck, 400);
@@ -106,20 +107,20 @@ test("organisations bind invitations to their recipient and expose only explicit
   const a = await beitrag(anna, 4, true);
   await anna.aktion({ ...teilen, id: anonym, modus: "anonym", revision: 2 }, 400);
   await beitrag(ben, 2, true);
-  assert.equal((await org.ansicht(admin.id, anonym))?.werte, null);
+  assert.equal((await org.ansicht(admin.id, anonym))?.leitung?.werte?.gesamt, null);
   const c = await beitrag(clara, 0);
   const sicht = await org.ansicht(admin.id, anonym);
-  assert.equal(sicht?.werte?.find(w => w.label === "Strategie und Wirkung")?.wert, 50);
-  assert.equal(sicht?.werte?.find(w => w.label === "Personal")?.wert, null);
+  assert.equal(sicht?.leitung?.werte?.gesamt?.find(w => w.label === "Strategie und Wirkung")?.wert, 50);
+  assert.equal(sicht?.leitung?.werte?.gesamt?.find(w => w.label === "Personal")?.wert, null);
   assert.doesNotMatch(JSON.stringify(sicht), /@|antworten|Lernzeit|Geheimer Chat/);
   const d = await beitrag(dora, 0, true);
-  assert.deepEqual((await org.ansicht(admin.id, anonym))?.werte?.[1], sicht?.werte?.[1], "a fourth contribution stays hidden");
+  assert.deepEqual((await org.ansicht(admin.id, anonym))?.leitung?.werte?.gesamt?.[1], sicht?.leitung?.werte?.gesamt?.[1], "a fourth contribution stays hidden");
   await dora.aktion({ aktion: "zurueckziehen", id: anonym, bewertung: d });
   assert.equal(await org.freigabe(admin.id, anonym, a), undefined);
   assert.equal(await org.freigabe(admin.id, id, a), undefined);
   assert.ok((await dienste.db.select().from(freigabe)).every(f => f.katalog === null));
   await dienste.bewertungen.loesche(clara.id, c);
-  assert.equal((await org.ansicht(admin.id, anonym))?.werte, null);
+  assert.equal((await org.ansicht(admin.id, anonym))?.leitung?.werte?.gesamt, null);
   await dienste.konten.beantrageLoeschung(anna.id);
   assert.equal((await org.ansicht(anna.id, anonym))?.eigeneFreigaben.length, 0);
   const verzoegert = await org.ausfuehren(anna, { aktion: "freigeben", id: anonym, modus: "anonym", bewertung: a, revision: 1 });
@@ -165,7 +166,7 @@ test("a change to named mode deletes anonymous contributions and never names the
 
   await abgelehnt(teile(0, "anonym"), /Organisationsleitung/);
   for (const i of [1, 2, 3, 4]) await ok(teile(i, "anonym"));
-  assert.ok((await org.ansicht("leitung", id))?.werte);
+  assert.ok((await org.ansicht("leitung", id))?.leitung?.werte?.gesamt);
 
   // Two averages with overlapping members, or an average and a named assessment, could be subtracted.
   const zweite = await erstellt("anonym");
@@ -179,7 +180,7 @@ test("a change to named mode deletes anonymous contributions and never names the
   assert.ok("fehler" in await org.ausfuehren(leitung, wechsel), "there is no way back");
   const sicht = await org.ansicht("leitung", id);
   assert.equal(sicht?.org.modus, "namentlich");
-  assert.deepEqual([sicht?.werte, sicht?.freigaben], [null, []]);
+  assert.deepEqual([sicht?.leitung?.werte, sicht?.leitung?.freigaben], [null, []]);
   for (const b of bewertungen) assert.equal(await org.freigabe("leitung", id, b), undefined);
   assert.deepEqual(await dienste.db.select().from(freigabe), []);
   assert.ok(await dienste.bewertungen.lade("a", bewertungen[1]), "members keep their assessments");
@@ -191,7 +192,7 @@ test("a change to named mode deletes anonymous contributions and never names the
   const neu = await dienste.bewertungen.erstelle("a", beispielStand());
   assert.ok(typeof neu === "object");
   await ok(teile(1, "namentlich", benannt, neu.id));
-  assert.equal((await org.ansicht("leitung", benannt))?.freigaben.length, 1);
+  assert.equal((await org.ansicht("leitung", benannt))?.leitung?.freigaben.length, 1);
 
   await dienste.bewertungen.loesche("a", bewertungen[1]);
   assert.ok(!(await dienste.db.select().from(anonymeGruppe)).some(z => z.bewertungId === bewertungen[1]));
@@ -219,7 +220,7 @@ test("answers known by name never enter an average, not even after a withdrawal"
     org.ausfuehren({ id: name, email: "" }, { aktion: "freigeben", id, modus, bewertung, revision: 1 });
   const zurueck = (name: string, bewertung: string, { id }: typeof anonym) =>
     org.ausfuehren({ id: name, email: "" }, { aktion: "zurueckziehen", id, bewertung });
-  const werte = async () => (await org.ansicht("leitung", anonym.id))?.werte;
+  const werte = async () => (await org.ansicht("leitung", anonym.id))?.leitung?.werte?.gesamt;
 
   const benannt = await neu("a");
   assert.ok("id" in await teile("a", benannt, namentlich));
@@ -260,4 +261,95 @@ test("the migration keeps earlier anonymous contributions out of new averages", 
   const zaehlt = async (id: string) => Object.fromEntries((await org.ansicht("a", id))!.eigeneFreigaben.map(f => [f.id, f.zaehlt]));
   assert.deepEqual(await zaehlt("anonym"), { b1: false, b3: false });
   assert.deepEqual(await zaehlt("offen"), { b2: true, b3: true });
+});
+
+test("units have their own links, prepared details and averages", async t => {
+  let zeit = Date.now();
+  const { dienste, mails, schliessen } = await testKonten({ jetzt: () => new Date(zeit) });
+  t.after(schliessen);
+  const org = dienste.organisationen;
+  const namen = ["leitung", "fremd", "a", "b", "c", "d"];
+  await dienste.db.insert(user).values(namen.map(name => ({ id: name, name, email: `${name}@example.org` })));
+  const als = (name: string) => ({ id: name, email: `${name}@example.org` });
+  const ok = async (name: string, aktion: Parameters<typeof org.ausfuehren>[1]) => {
+    const e = await org.ausfuehren(als(name), aktion);
+    assert.ok("id" in e, JSON.stringify(e));
+    return e.id;
+  };
+  const abgelehnt = async (name: string, aktion: Parameters<typeof org.ausfuehren>[1]) => assert.ok("fehler" in await org.ausfuehren(als(name), aktion));
+  const id = await ok("leitung", { aktion: "erstellen", name: "Kommune", modus: "anonym" });
+  const fremde = await ok("fremd", { aktion: "erstellen", name: "Andere", modus: "namentlich" });
+  for (const name of ["Bürgeramt", "Bauamt"]) await ok("leitung", { aktion: "einheitAnlegen", id, name, personen: 12 });
+  const einheiten = async () => (await org.ansicht("leitung", id))!.leitung!.einheiten;
+  const [bau, buerger] = (await einheiten()).map(e => e.id);
+
+  // Only the organisation's own admin can prepare anything, and only for its own units.
+  const angaben = { kommune: "Musterstadt", groesse: "180 Beschäftigte", struktur: "", vorhaben: "E-Akte" };
+  await abgelehnt("fremd", { aktion: "vorbereiten", id, ...angaben });
+  for (const wer of [{ name: "fremd", id }, { name: "fremd", id: fremde }]) {
+    await abgelehnt(wer.name, { aktion: "linkErneuern", id: wer.id, einheit: bau });
+    await abgelehnt(wer.name, { aktion: "einheitLoeschen", id: wer.id, einheit: bau });
+  }
+  await abgelehnt("fremd", { aktion: "einladen", id: fremde, email: "a@example.org", einheit: bau });
+  await ok("leitung", { aktion: "vorbereiten", id, ...angaben });
+
+  const link = async (einheit: string) => {
+    await ok("leitung", { aktion: "linkErneuern", id, einheit });
+    return (await einheiten()).find(e => e.id === einheit)!.link!;
+  };
+  const alt = await link(buerger);
+  const neu = await link(buerger);
+  assert.equal(await org.einladung(null, alt), undefined, "a new link replaces the old one");
+  // The mode is visible before anyone signs in, but a personal invitation only to its recipient.
+  assert.deepEqual(await org.einladung(null, neu), { id, name: "Kommune", modus: "anonym", einheit: "Bürgeramt" });
+  await ok("leitung", { aktion: "einladen", id, email: "d@example.org", einheit: bau });
+  const persoenlich = mails.at(-1)!.text.match(/einladung\/([a-f0-9-]+)/)![1];
+  assert.equal(await org.einladung(null, persoenlich), undefined);
+  assert.equal((await org.einladung("d@example.org", persoenlich))?.einheit, "Bauamt");
+
+  await abgelehnt("a", { aktion: "beitreten", einladung: neu, modus: "namentlich" });
+  for (const name of ["a", "b", "c"]) await ok(name, { aktion: "beitreten", einladung: neu, modus: "anonym" });
+  await ok("d", { aktion: "beitreten", einladung: persoenlich, modus: "anonym" });
+  assert.deepEqual(await org.vorbereitung("a", id), { id, name: "Kommune", modus: "anonym", einheit: "Bürgeramt", kommune: "Musterstadt", vorgaben: "Größe: 180 Beschäftigte\nLaufende Vorhaben: E-Akte" });
+  assert.equal(await org.vorbereitung("fremd", id), null);
+  assert.equal((await org.ansicht("a", id))?.leitung, null, "members see neither links nor averages");
+
+  const bewertungen: Record<string, string> = {};
+  for (const [i, name] of ["a", "b", "c", "d"].entries()) {
+    const b = await dienste.bewertungen.erstelle(name, beispielStand({ antworten: { f1: i } }));
+    assert.ok(typeof b === "object");
+    bewertungen[name] = b.id;
+    await ok(name, { aktion: "freigeben", id, modus: "anonym", bewertung: b.id, revision: 1 });
+  }
+  const werte = (await org.ansicht("leitung", id))!.leitung!.werte!;
+  assert.deepEqual(werte.einheiten.map(e => e.einheit), [buerger], "one contribution from the other unit stays hidden");
+  assert.equal(werte.gesamt!.find(w => w.label === "Strategie und Wirkung")!.wert, 25);
+
+  // Moving an active contribution would pull it out of its published group.
+  const zumBauamt = await link(bau);
+  await abgelehnt("a", { aktion: "beitreten", einladung: zumBauamt, modus: "anonym" });
+  await ok("a", { aktion: "zurueckziehen", id, bewertung: bewertungen.a });
+  await ok("a", { aktion: "beitreten", einladung: zumBauamt, modus: "anonym" });
+  assert.equal((await org.vorbereitung("a", id))?.einheit, "Bauamt");
+  assert.equal((await org.ansicht("leitung", id))!.leitung!.werte!.gesamt, null);
+
+  // A personal invitation sets the unit as named in it, also back to none.
+  const persoenlichAnnehmen = async (name: string, einheit?: string) => {
+    await ok("leitung", { aktion: "einladen", id, email: `${name}@example.org`, einheit });
+    return { aktion: "beitreten", einladung: mails.at(-1)!.text.match(/einladung\/([a-f0-9-]+)/)![1], modus: "anonym" } as const;
+  };
+  await abgelehnt("d", await persoenlichAnnehmen("d"));
+  await ok("a", await persoenlichAnnehmen("a"));
+  assert.equal((await org.vorbereitung("a", id))?.einheit, null);
+  await ok("a", await persoenlichAnnehmen("a", bau));
+
+  await ok("leitung", { aktion: "einheitLoeschen", id, einheit: buerger });
+  assert.equal((await org.vorbereitung("b", id))?.einheit, null, "members stay without a unit");
+  assert.equal((await dienste.db.select().from(freigabe)).length, 3, "so do their contributions");
+  await ok("leitung", { aktion: "linkSperren", id, einheit: bau });
+  assert.equal(await org.einladung(null, zumBauamt), undefined);
+  const letzter = await link(bau);
+  zeit += LINK_TAGE * 86400_000;
+  assert.equal(await org.einladung(null, letzter), undefined, "links expire");
+  await abgelehnt("fremd", { aktion: "beitreten", einladung: letzter, modus: "anonym" });
 });

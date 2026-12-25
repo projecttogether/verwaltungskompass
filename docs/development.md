@@ -201,6 +201,9 @@ adapter tests for advice failure and stale-response scenarios.
     and withdraw. In anonymous mode check two and three members, then leave
     and check that the aggregate disappears. Change it to named mode and check
     that no earlier contribution appears.
+17. Prepare details and two units, open a unit's link signed out, join and
+    start the check from the organisation page. Check the mode, the prepared
+    details and the municipality on the first step.
 
 ## Editing content
 
