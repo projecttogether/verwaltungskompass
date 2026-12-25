@@ -33,6 +33,9 @@ test("named participation is exact and a rate never exceeds 100 percent", () => 
   assert.deepEqual([b.gesamt.begonnen, b.gesamt.abgeschlossen, b.gesamt.quote], [11, 9, 90]);
   const ohne = berechneBeteiligung("namentlich", [], [{ einheit: null, begonnen: 2, abgeschlossen: 1 }]);
   assert.deepEqual([ohne.gesamt.quote, ohne.einheiten.length], [null, 1]);
+  const leer = { einheit: null, begonnen: 0, abgeschlossen: 0 };
+  assert.deepEqual(berechneBeteiligung("namentlich", einheiten, [leer]), berechneBeteiligung("namentlich", einheiten, []), "members without a unit only appear once they start");
+  assert.equal(berechneBeteiligung("namentlich", einheiten, [{ ...leer, begonnen: 1 }]).einheiten.length, 3);
 });
 
 test("the dashboard counts starts and shares, and reminders reach only those who are missing", async t => {

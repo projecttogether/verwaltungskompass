@@ -37,5 +37,6 @@ export function berechneBeteiligung(modus: Modus, einheiten: { id: string; perso
     const offen = (z: Beteiligung) => z.begonnen >= MIN_BEITRAEGE;
     return { gesamt, einheiten: [...zeilen, ohne].filter(offen), verdeckt: zeilen.filter(z => !offen(z)).map(z => z.einheit!) };
   }
-  return { gesamt, einheiten: teilnahmen.some(t => t.einheit === null) || !zeilen.length ? [...zeilen, ohne] : zeilen, verdeckt: [] };
+  // An empty row would tell that members without a unit exist, for example from a unit removed in anonymous mode.
+  return { gesamt, einheiten: ohne.begonnen || !zeilen.length ? [...zeilen, ohne] : zeilen, verdeckt: [] };
 }

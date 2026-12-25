@@ -444,7 +444,8 @@ membership, set when a member starts a check for the organisation.
 In anonymous mode the admin only learns full steps of three (`erreichteStufen`):
 
 - Units below the first step get no row, only a shared line without numbers.
-  Members without a unit are not even mentioned there.
+  Members without a unit are not even mentioned there. In named mode their row
+  appears once one of them starts.
 - The total adds up the shown steps. The exact sum would reveal small units.
 - A step that was shown is stored and stays. If it disappeared when a member the
   admin knows about moves or leaves, it would tell that they took part.
