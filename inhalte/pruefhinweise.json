@@ -159,7 +159,7 @@
   {
     "id": "personalrat",
     "titel": "Personalrat",
-    "wann": "Beschäftigte werden befragt oder bewertet, zum Beispiel bei Feedback an Führungskräfte. Oder Abläufe, Aufgaben oder Arbeitszeiten ändern sich verbindlich. Oder neue Software hält fest, wer was bearbeitet. Auch bei Pilotprojekten. Nicht bei einzelnen Gesprächen.",
+    "wann": "Beschäftigte werden befragt oder bewertet, zum Beispiel bei Feedback an Führungskräfte. Oder Abläufe, Aufgaben oder Arbeitszeiten ändern sich verbindlich. Oder neue Software hält fest, wer was bearbeitet. Auch bei Pilotprojekten. Nicht bei einzelnen Gesprächen, bei Entwicklungsgesprächen, die es schon gibt, bei freiwilligem Austausch oder wenn nur Bürger:innen befragt werden.",
     "text": "Sprechen Sie mit dem Personalrat, bevor entschieden wird. Das gilt auch für Pilotprojekte, wenn Beschäftigte befragt werden oder Software festhält, wer wann was bearbeitet.",
     "grundlage": {
       "titel": "Personalvertretungsgesetz Ihres Bundeslandes"
@@ -169,7 +169,7 @@
   {
     "id": "online-dienst",
     "titel": "Online-Dienst",
-    "wann": "Ein Online-Antrag, ein Formular, eine Terminbuchung, eine Website oder eine App für Bürger:innen oder Unternehmen entsteht neu oder wird geändert.",
+    "wann": "Ein Online-Antrag, ein Formular, eine Terminbuchung, eine Website oder eine App für Bürger:innen oder Unternehmen entsteht neu oder wird geändert. Nicht, wenn nur über ein Vorhaben informiert wird.",
     "text": "Fragen Sie zuerst, ob Land oder andere Kommunen den Dienst schon anbieten. Lassen Sie klären, ob eine Unterschrift wirklich nötig ist. Planen Sie Barrierefreiheit von Anfang an ein.",
     "grundlage": {
       "titel": "Onlinezugangsgesetz",
@@ -191,7 +191,7 @@
   {
     "id": "datenschutz",
     "titel": "Datenschutz",
-    "wann": "Angaben zu Personen werden neu erhoben, gespeichert, ausgewertet oder an Dienstleister gegeben, zum Beispiel bei Befragungen, die nicht anonym sind, bei neuer Software oder der E-Akte.",
+    "wann": "Angaben zu Personen werden neu erhoben, gespeichert, ausgewertet oder an Dienstleister gegeben, zum Beispiel bei Befragungen, die nicht anonym sind, bei neuer Software oder der E-Akte. Nicht bei Anleitungen, Checklisten und anderen Texten ohne Angaben zu Personen.",
     "text": "Sobald Angaben zu Personen anfallen: Holen Sie die oder den Datenschutzbeauftragten vor dem Start dazu. Fragen Sie nach Folgenabschätzung und Auftragsverarbeitung.",
     "grundlage": {
       "titel": "Datenschutz-Grundverordnung, Art. 28, 35 und 38",
@@ -253,7 +253,7 @@
   {
     "id": "zusammenarbeit",
     "titel": "Zusammenarbeit",
-    "wann": "Aufgaben, Personal oder IT werden verbindlich mit anderen Kommunen geteilt. Nicht bei reinem Erfahrungsaustausch.",
+    "wann": "Aufgaben, Personal oder IT werden verbindlich mit anderen Kommunen geteilt. Nicht bei Erfahrungsaustausch oder wenn Ergebnisse nur weitergegeben werden.",
     "text": "Sprechen Sie vor dem Ratsbeschluss mit der Kommunalaufsicht, ob eine Genehmigung nötig ist. Klären Sie mit der Kämmerei die Umsatzsteuer; ab 2027 gelten neue Regeln für alle Kommunen.",
     "grundlage": {
       "titel": "§ 2b Umsatzsteuergesetz",
