@@ -1,6 +1,6 @@
 import { DOKUMENT_HINWEIS, dokumentKontext } from "@/lib/dokumente";
 import { NextRequest, NextResponse } from "next/server";
-import { chatAnfrage } from "@/lib/beratung-anfrage";
+import { chatAnfrage, vorgabenKontext } from "@/lib/beratung-anfrage";
 import { massnahmenstand, FORTSCHRITT_HINWEIS } from "@/lib/fortschritt-beratung";
 import { beantworteKiAnfrage } from "@/lib/ki-anfrage";
 import { findeGrunddaten, formatiereKommunaldaten, formatiereVergleichskommunen } from "@/lib/kommunaldaten";
@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   return beantworteKiAnfrage(req, {
     route: "chat",
     schema: chatAnfrage,
-    async vorbereiten({ dokumente, bewertungId, orgName, orgTyp, assessment, messages, funktion, positionFachbereich }) {
+    async vorbereiten({ dokumente, bewertungId, orgName, orgTyp, vorgaben, assessment, messages, funktion, positionFachbereich }) {
       let assessmentContext: string;
       try {
         const ergebnis = leseReifegrad(assessment.antworten, assessment.ebene);
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
       let anweisungen = `---\n\n## Kontext: Aktuelle Beratungssituation\n\nDu berätst gerade: ${orgTyp} "${orgName}"`;
       anweisungen += `\n\nGewählte Ebene: ${EBENEN[assessment.ebene].label}`;
       anweisungen += `\n\nPerson: ${funktion || "Rolle nicht angegeben"}, Fachbereich ${positionFachbereich || "nicht angegeben"}`;
-      anweisungen += `\n\n${formatiereKommunaldaten(orgName)}${formatiereVergleichskommunen(orgName)}`;
+      anweisungen += `\n\n${formatiereKommunaldaten(orgName)}${formatiereVergleichskommunen(orgName)}${vorgabenKontext(vorgaben)}`;
       const ags = findeGrunddaten(orgName)?.ags;
       if (ags) anweisungen += `\n\n${formatiereKommunalpolitik(await getKommunalpolitik().fuerBeratung(ags, WARTEZEIT_BERATUNG_MS))}`;
       anweisungen += assessmentContext

@@ -7,6 +7,8 @@ import { gruppiereKatalog, ausblickZeilen } from "@/lib/massnahmenkatalog";
 import { Seitenkopf } from "@/components/konto/seitenkopf";
 import { SummaryText } from "@/components/check/symbol";
 import { OrgFormular } from "@/components/konto/organisation";
+import { Vorbereitung } from "@/components/konto/vorbereitung";
+import type { Wert } from "@/lib/anonyme-auswertung";
 import { KatalogQuellen } from "@/components/katalog-quellen";
 import * as stil from "@/components/konto/stil";
 
@@ -34,6 +36,10 @@ function Ergebnisse({ score, ebene }: { score: ScoreResult | null; ebene?: Ebene
       })}
     </>
   );
+}
+
+function Durchschnitt({ werte }: { werte: Wert[] }) {
+  return werte.map(({ label, wert }) => <p key={label}>{label} · {wert === null ? "zu wenige Antworten" : `${wert} %`}</p>);
 }
 
 export default async function OrganisationSeite({ params, searchParams }: {
@@ -74,7 +80,8 @@ export default async function OrganisationSeite({ params, searchParams }: {
   }
   const ansicht = await service.ansicht(mitglied.id, id);
   if (!ansicht) notFound();
-  const { org, eigeneFreigaben, werte, freigaben } = ansicht;
+  const { org, eigeneFreigaben, leitung } = ansicht;
+  const vorbereitung = await service.vorbereitung(mitglied.id, id);
   const bewertungen = await dienste.bewertungen.liste(mitglied.id);
   const anonym = org.modus === "anonym";
   const auswahl = bewertungen.filter(b => eigeneFreigaben.some(f => f.id === b.id) || (b.uebersicht?.prozent != null && (!anonym || !eigeneFreigaben.length)));
@@ -86,20 +93,29 @@ export default async function OrganisationSeite({ params, searchParams }: {
           <h1 style={stil.titel}>{org.name}</h1>
           <p style={stil.text}><strong>{MODI[org.modus]}</strong> · {SICHTBARKEIT[org.modus]}</p>
         </header>
-        {org.admin && <>
-          <details className="group" style={stil.karte}>
-            <summary className="cursor-pointer" style={stil.textLink}>Mitglied per E-Mail einladen <SummaryText /></summary>
-            <OrgFormular daten={{ aktion: "einladen", id }} text="Einladung senden" />
-          </details>
+        {!(anonym && org.admin) && <section style={{ ...stil.karte, display: "grid", justifyItems: "start", gap: 12 }}>
+          {vorbereitung?.einheit && <p style={stil.text}>Ihre Einheit · <strong>{vorbereitung.einheit}</strong></p>}
+          <p style={stil.text}>Der Check beginnt mit den Angaben Ihrer Organisation. Ihre Bewertung bleibt privat, bis Sie sie unten freigeben.</p>
+          <a className="btn-primary" style={stil.knopfPrimaer} href={`/check?neu=1&organisation=${encodeURIComponent(id)}`}>Check für diese Organisation starten →</a>
+        </section>}
+        {leitung && <>
+          <Vorbereitung id={id} modus={org.modus} kontext={leitung.kontext} einheiten={leitung.einheiten} baseURL={dienste.baseURL} jetzt={dienste.jetzt()} />
           <section style={{ ...stil.karte, ...stil.text }}>
             <h2 style={stil.abschnittTitel}>{anonym ? "Durchschnitt der Organisation" : "Freigegebene Bewertungen"}</h2>
-            {anonym && werte && <p>Pro Bereich fließen neue Beiträge jeweils zu dritt ein. Zieht ein Mitglied seinen Beitrag zurück, zählen auch die beiden mit ihm gezählten Beiträge nicht mehr. Das erschwert Rückschlüsse auf einzelne Mitglieder.</p>}
-            {anonym ? werte ? werte.map(({ label, wert }) => (
-              <p key={label}>{label} · {wert === null ? "zu wenige Antworten" : `${wert} %`}</p>
-            )) : <p>Noch keine Auswertung verfügbar. Pro Bereich sind mindestens drei Beiträge erforderlich.</p>
-              : !freigaben.length ? <p>Noch keine Freigaben.</p> : freigaben.map(f => (
+            {anonym && leitung.werte?.gesamt && <p>Pro Einheit und Bereich fließen neue Beiträge jeweils zu dritt ein. Zieht ein Mitglied seinen Beitrag zurück, zählen auch die beiden mit ihm gezählten Beiträge nicht mehr. Das erschwert Rückschlüsse auf einzelne Mitglieder.</p>}
+            {anonym ? leitung.werte?.gesamt ? <>
+              <Durchschnitt werte={leitung.werte.gesamt} />
+              {leitung.einheiten.length > 0 && [...leitung.einheiten, { id: null, name: "Ohne Einheit" }].map(e => {
+                const werte = leitung.werte?.einheiten.find(w => w.einheit === e.id)?.werte;
+                return werte && <details key={e.id} className="group" style={{ borderTop: "1px solid #48538d", marginTop: 12, paddingTop: 12 }}>
+                  <summary className="cursor-pointer"><strong>{e.name}</strong> · {werte[0].wert === null ? "Bereiche ansehen" : `${werte[0].wert} %`}</summary>
+                  <Durchschnitt werte={werte} />
+                </details>;
+              })}
+            </> : <p>Noch keine Auswertung verfügbar. Pro Einheit und Bereich sind mindestens drei Beiträge erforderlich.</p>
+              : !leitung.freigaben.length ? <p>Noch keine Freigaben.</p> : leitung.freigaben.map(f => (
                 <article key={f.id} style={{ borderTop: "1px solid #48538d", marginTop: 12, paddingTop: 12 }}>
-                  <strong>{f.email}</strong> · {formatiereDatumZeit(f.geteiltAm)} · {EBENEN[f.stand.ebene].label}
+                  <strong>{f.email}</strong>{f.einheit && ` · ${f.einheit}`} · {formatiereDatumZeit(f.geteiltAm)} · {EBENEN[f.stand.ebene].label}
                   <Ergebnisse score={beitragsErgebnis(f.stand)} />
                   <a style={stil.textLink} href={`${pfad}?bewertung=${f.id}`}>Antworten und Katalog ansehen →</a>
                 </article>

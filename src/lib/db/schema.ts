@@ -1,6 +1,6 @@
 import { pgTable, date, text, timestamp, boolean, jsonb, index, integer, primaryKey, uniqueIndex, foreignKey, type AnyPgColumn } from "drizzle-orm/pg-core";
 import type { BewertungStand } from "../bewertung";
-import type { Beitrag, Modus } from "../organisation";
+import type { Beitrag, Modus, OrgKontext } from "../organisation";
 import type { Fortschritt } from "../fortschritt";
 import type { Kategorie } from "../reifegrad-model";
 
@@ -115,17 +115,33 @@ export const organisation = pgTable("organisation", {
   name: text("name").notNull(),
   modus: text("modus", { enum: ["anonym", "namentlich"] }).$type<Modus>().notNull(),
   adminId: text("admin_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  /** Prepared by the admin so members need not enter it again. Null until filled in. */
+  kontext: jsonb("kontext").$type<OrgKontext>(),
 });
+
+/** A flat list of units, no tree. Deleting one keeps its members and their contributions. */
+export const einheit = pgTable("einheit", {
+  id: text("id").primaryKey(),
+  orgId: text("org_id").notNull().references(() => organisation.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  /** People the admin invites, entered by hand: a link in a circular mail has no recipient list. */
+  personen: integer("personen").notNull(),
+  /** Reusable invitation, replaced on renewal. Anyone with the link can join until it expires. */
+  link: text("link").unique(),
+  linkBis: zeit("link_bis"),
+}, t => [index("einheit_org_idx").on(t.orgId)]);
 
 export const zugehoerigkeit = pgTable("zugehoerigkeit", {
   orgId: text("org_id").notNull().references(() => organisation.id, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  einheitId: text("einheit_id").references(() => einheit.id, { onDelete: "set null" }),
 }, t => [primaryKey({ columns: [t.orgId, t.userId] }), index("zugehoerigkeit_user_idx").on(t.userId)]);
 
 export const einladung = pgTable("einladung", {
   id: text("id").primaryKey(),
   orgId: text("org_id").notNull().references(() => organisation.id, { onDelete: "cascade" }),
   email: text("email").notNull(),
+  einheitId: text("einheit_id").references(() => einheit.id, { onDelete: "set null" }),
   gueltigBis: zeit("gueltig_bis").notNull(),
 }, t => [uniqueIndex("einladung_empfaenger_idx").on(t.orgId, t.email)]);
 
@@ -153,4 +169,4 @@ export const anonymeGruppe = pgTable("anonyme_gruppe", {
   gruppe: text("gruppe").notNull(),
 }, t => [primaryKey({ columns: [t.orgId, t.bewertungId, t.kategorie] }), index("anonyme_gruppe_bewertung_idx").on(t.bewertungId)]);
 
-export const schema = { anonymeGruppe, organisation, zugehoerigkeit, einladung, freigabe, user, session, account, verification, mitglied, bewertung, einwilligung, kommunalCache, nutzung };
+export const schema = { anonymeGruppe, einheit, organisation, zugehoerigkeit, einladung, freigabe, user, session, account, verification, mitglied, bewertung, einwilligung, kommunalCache, nutzung };

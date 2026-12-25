@@ -1,6 +1,6 @@
 import { DOKUMENT_HINWEIS, dokumentKontext } from "@/lib/dokumente";
 import { NextRequest, NextResponse } from "next/server";
-import { katalogAnfrage } from "@/lib/beratung-anfrage";
+import { katalogAnfrage, vorgabenKontext } from "@/lib/beratung-anfrage";
 import { massnahmenstand, FORTSCHRITT_HINWEIS } from "@/lib/fortschritt-beratung";
 import { beantworteKiAnfrage } from "@/lib/ki-anfrage";
 import { ausblickGrundlage, findeGrunddaten, formatiereKommunaldaten, formatiereVergleichskommunen } from "@/lib/kommunaldaten";
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   return beantworteKiAnfrage(req, {
     route: "katalog",
     schema: katalogAnfrage,
-    async vorbereiten({ dokumente, bewertungId, orgName, orgTyp, assessment, chatHistory, nurAktualisieren, funktion, positionFachbereich, bisherigerKatalog }) {
+    async vorbereiten({ dokumente, bewertungId, orgName, orgTyp, vorgaben, assessment, chatHistory, nurAktualisieren, funktion, positionFachbereich, bisherigerKatalog }) {
       const ebeneLabel = EBENEN[assessment.ebene].label;
       let assessmentContext: string;
       let katalogContext = "";
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
 Person: ${funktion || "Rolle nicht angegeben"}, Fachbereich ${positionFachbereich || "nicht angegeben"}
 
-${formatiereKommunaldaten(orgName)}${formatiereVergleichskommunen(orgName)}${kommunalpolitik}
+${formatiereKommunaldaten(orgName)}${formatiereVergleichskommunen(orgName)}${vorgabenKontext(vorgaben)}${kommunalpolitik}
 
 ${assessmentContext ? `Assessment-Ergebnis:\n${assessmentContext}` : "Es liegen keine Antworten auf die Reifegradfragen vor. Leite keinen Reifegrad ab. Stütze dich auf die Angaben zur Verwaltung und das Gespräch."}
 ${chatContext}

@@ -29,7 +29,7 @@ test("browser Back restores the tab state instead of the page data of the first 
     kontext: { orgName: "Testkommune", funktion: "", positionFachbereich: "", ebene: "gesamtverwaltung" },
     antworten, nachrichten: [], katalog: null,
   });
-  const leer: KontoStart = { aktiv: true, organisationen: [], mitglied: null, bewertung: null, angefragt: null, neu: false, speichern: false };
+  const leer: KontoStart = { aktiv: true, organisationen: [], vorbereitung: null, mitglied: null, bewertung: null, angefragt: null, neu: false, speichern: false };
   const neu = { ...leer, neu: true };
   const geoeffnet = { ...leer, angefragt: "a", bewertung: { id: "a", vorherigeId: null, revision: 1, stand: stand({}) } };
   assert.equal(startzustand(neu).sitzung, null);

@@ -16,7 +16,12 @@ export interface BewertungKontext {
   funktion: string;
   positionFachbereich: string;
   ebene: Ebene;
+  /** Details an organisation prepared for its members, copied when the assessment started. */
+  vorgaben?: string;
 }
+
+/** Fits the prepared details of an organisation (organisation.ts). */
+export const MAX_VORGABEN_ZEICHEN = 4000;
 
 export interface BewertungStand {
   version: 1;
@@ -58,6 +63,7 @@ const standSchema = z.object({
     funktion: kontextText,
     positionFachbereich: kontextText,
     ebene: z.enum(Object.keys(EBENEN) as [Ebene, ...Ebene[]]),
+    vorgaben: z.string().trim().max(MAX_VORGABEN_ZEICHEN).optional(),
   }),
   antworten: z.record(z.string(), z.unknown()),
   nachrichten: z.array(nachrichtSchema).max(MAX_NACHRICHTEN),
