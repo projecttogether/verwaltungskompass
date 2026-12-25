@@ -489,8 +489,9 @@ Means are built from fixed groups, separately per unit and topic, and stored in
 - "Gesamt" follows from the shown, rounded topic means and needs all five. A
   mean of the members' own totals would hint at topics that are withheld.
 - The organisation's means are computed from the shown, rounded means of its units,
-  weighted by their groups (`fasseEinheitenZusammen`). They say nothing beyond the
-  units, in any combination. A unit below three contributions appears nowhere, not
+  weighted by the one count each unit shows (`fasseEinheitenZusammen`). They say
+  nothing beyond the units, in any combination. Counts per topic stay hidden and do
+  not affect the total, and units never appear in the order of their contributions. A unit below three contributions appears nowhere, not
   even in the total, since subtracting the visible units would reveal it.
 - When a unit is removed, its published groups stay as they are. Its waiting
   contributions never join those of another unit.
@@ -528,13 +529,17 @@ assessments. The server stores neither.
 | Values | Means of the listed scores | The stored groups of three, as on the organisation page |
 | List | Email, unit, date, level, version and total per assessment | Questionnaire version and count in steps of three |
 
+Units may share a name. `eindeutigeNamen` numbers repeated names, so their values never
+mix.
+
 A filter by period or person would cut through the groups of three, so the anonymous
 request schema has no field for either. An unknown unit and one that is still too small
 get the same answer.
 
 The AI receives the organisation's and units' names, the averages, the counts and the
 details the admin prepared, all as data. It never gets email addresses, single
-assessments, dates or members' catalogues, and no official municipal data. Its reply
+assessments, dates or members' catalogues, and no official municipal data. Addresses the
+admin typed into a name or the details are removed first. Its reply
 holds common points, differences and one catalogue. Sentences and measures that name
 scores are dropped, since the computed numbers are the only ones.
 

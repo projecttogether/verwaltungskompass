@@ -37,7 +37,7 @@ export function Bericht({ id, modus, einheiten, freigaben, optionen }: {
     : gefiltert.map(f => ({ id: f.id as string | null, text: `${f.email} · ${f.einheit} · ${formatiereDatum(f.geteiltAm)}` }));
   const gewaehlt = zeilen.map(z => z.id).filter(z => !abgewaehlt.has(z));
 
-  // A shown report always matches the selection above it.
+  // A shown report always matches the selection above it, so the selection is locked during a request.
   function aendere(neu: () => void) { neu(); setStand(null); setFehler(""); }
   function schalte(zeile: string | null) {
     const neu = new Set(abgewaehlt);
@@ -67,11 +67,11 @@ export function Bericht({ id, modus, einheiten, freigaben, optionen }: {
   const feld = (name: keyof typeof LEER, label: string, eingabe: { type: "date" } | { werte: string[] }) => (
     <label style={stil.label}>{label}
       {"werte" in eingabe ? (
-        <select value={filter[name]} onChange={e => aendere(() => setFilter({ ...filter, [name]: e.target.value }))} style={stil.eingabe}>
+        <select value={filter[name]} disabled={!!laedt} onChange={e => aendere(() => setFilter({ ...filter, [name]: e.target.value }))} style={stil.eingabe}>
           <option value="" style={optionStil}>Alle</option>
           {eingabe.werte.map(w => <option key={w} style={optionStil}>{w}</option>)}
         </select>
-      ) : <input type="date" value={filter[name]} onChange={e => aendere(() => setFilter({ ...filter, [name]: e.target.value }))} style={{ ...stil.eingabe, colorScheme: "dark" }} />}
+      ) : <input type="date" value={filter[name]} disabled={!!laedt} onChange={e => aendere(() => setFilter({ ...filter, [name]: e.target.value }))} style={{ ...stil.eingabe, colorScheme: "dark" }} />}
     </label>
   );
   const eindeutig = (werte: string[]) => [...new Set(werte)].sort((a, b) => a.localeCompare(b, "de"));
@@ -96,7 +96,7 @@ export function Bericht({ id, modus, einheiten, freigaben, optionen }: {
             {feld("bis", "Freigegeben bis", { type: "date" })}
           </div>
         )}
-        <fieldset style={{ maxHeight: 320, overflowY: "auto" }}>
+        <fieldset disabled={!!laedt} style={{ maxHeight: 320, overflowY: "auto" }}>
           <legend style={stil.label}>{anonym ? "Einheiten" : "Bewertungen"} · {gewaehlt.length} von {zeilen.length} ausgewählt</legend>
           {zeilen.map(z => (
             <label key={z.id ?? ""} style={{ display: "block", padding: "4px 0" }}>

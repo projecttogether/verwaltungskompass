@@ -5,6 +5,8 @@ import * as stil from "./stil";
 
 const prozent = (wert: number | null) => wert === null ? "zu wenige Antworten" : `${wert} %`;
 
+export const fehlendText = (n: number) => n === 1 ? "1 ausgewählte Bewertung ist nicht mehr freigegeben und fehlt hier." : `${n} ausgewählte Bewertungen sind nicht mehr freigegeben und fehlen hier.`;
+
 function Teil({ teil, anonym }: { teil: BerichtTeil; anonym: boolean }) {
   return (
     <article aria-label={teil.name} style={{ borderTop: "1px solid #48538d", marginTop: 14, paddingTop: 14, display: "grid", gap: 8 }}>
@@ -28,7 +30,7 @@ export function BerichtWerte({ bericht }: { bericht: Bericht }) {
     <section aria-labelledby="werte" style={{ ...stil.karte, ...stil.text }}>
       <h2 id="werte" style={stil.abschnittTitel}>Durchschnittswerte</h2>
       <p>Berechnet aus den Antworten, ohne KI. Übersprungene Fragen zählen nicht.</p>
-      {bericht.fehlend > 0 && <p role="status">{bericht.fehlend} ausgewählte {bericht.fehlend === 1 ? "Bewertung ist" : "Bewertungen sind"} nicht mehr freigegeben und fehlen hier.</p>}
+      {bericht.fehlend > 0 && <p role="status">{fehlendText(bericht.fehlend)}</p>}
       <Teil teil={bericht.gesamt} anonym={anonym} />
       {bericht.einheiten.map(e => <Teil key={e.name} teil={e} anonym={anonym} />)}
       <h3 style={{ ...stil.label, marginTop: 20 }}>Enthaltene Bewertungen</h3>

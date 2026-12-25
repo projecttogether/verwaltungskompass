@@ -5,6 +5,7 @@ import type { Bericht, BerichtTeil, BerichtText } from "@/lib/bericht";
 import { quellenZeilen } from "@/lib/katalog-quellen";
 import { formatiereDatum } from "@/lib/konto-browser";
 import { gruppiereKatalog } from "@/lib/massnahmenkatalog";
+import { fehlendText } from "./bericht-werte";
 import { FRAGEBOGEN_VERSION } from "@/lib/reifegrad-model";
 
 /** The combined report as shown on the page. The numbers come from the server's report, never from the AI text. */
@@ -44,6 +45,7 @@ export async function exportiereBericht(bericht: Bericht, text: BerichtText | nu
 
   abschnitt("Durchschnittswerte");
   schreibe("Berechnet aus den Antworten, ohne KI. Übersprungene Fragen zählen nicht.", { hex: "#4b5563" });
+  if (bericht.fehlend) schreibe(fehlendText(bericht.fehlend), { hex: "#4b5563" });
   for (const teil of [bericht.gesamt, ...bericht.einheiten]) {
     platz(16 + teil.werte.length * 7);
     y += 3;

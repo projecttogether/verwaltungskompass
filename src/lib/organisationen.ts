@@ -6,7 +6,7 @@ import { leseBestehendenBewertungStand } from "./bewertung";
 import { ALTE_GRUPPE, werteAnonymAus, type AnonymeWerte } from "./anonyme-auswertung";
 import { anonymerBericht, namentlicherBericht, type Bericht, type BerichtAuswahl } from "./bericht";
 import { berechneBeteiligung, erreichteStufen } from "./beteiligung";
-import { beitragsErgebnis, ERINNERUNG_TAGE, LINK_TAGE, OHNE_EINHEIT, vorgabenText, type OrgAktion, type Beitrag, type Modus, type OrgKontext } from "./organisation";
+import { beitragsErgebnis, eindeutigeNamen, ERINNERUNG_TAGE, LINK_TAGE, vorgabenText, type OrgAktion, type Beitrag, type Modus, type OrgKontext } from "./organisation";
 import { einladungsMail, organisationsErinnerungMail, type MailVersand } from "./mail";
 
 const gruppe = { id: organisation.id, name: organisation.name, modus: organisation.modus };
@@ -14,7 +14,6 @@ const ungueltig = "Die Einladung ist abgelaufen, wurde bereits verwendet oder ge
 const geaendert = "Die Sichtbarkeit wurde inzwischen geändert. Bitte laden Sie die Seite neu und prüfen Sie sie.";
 const neueBewertung = (wofuer: string) => `Diese Bewertung wurde bereits ${wofuer} freigegeben. Bitte starten Sie zum Schutz der anderen Mitglieder eine neue Bewertung.`;
 const MAX_EINHEITEN = 200;
-const anzeigename = ({ name, entfernt }: { name: string; entfernt: boolean }) => entfernt ? `${name} (entfernt)` : name;
 const verweigert = "Organisation oder Freigabe nicht gefunden.";
 
 export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Date(), imHintergrund = () => {} }: {
@@ -28,12 +27,15 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
 
   const offenerLink = (link: string) => and(eq(einheit.link, link), gt(einheit.linkBis, jetzt()));
 
+  const alleEinheiten = (id: string) => db
+    .select({ id: einheit.id, name: einheit.name, personen: einheit.personen, link: einheit.link, linkBis: einheit.linkBis, entfernt: einheit.entfernt })
+    .from(einheit).where(eq(einheit.orgId, id)).orderBy(asc(einheit.name), asc(einheit.id));
+
   /** Shares by name, newest first. The only query that joins a share with a member. */
   const namentliche = (userId: string, id: string, nur?: string[]) => db
-    .select({ id: freigabe.bewertungId, email: user.email, einheit: einheit.name, geteiltAm: freigabe.geteiltAm, stand: freigabe.stand })
+    .select({ id: freigabe.bewertungId, email: user.email, einheit: zugehoerigkeit.einheitId, geteiltAm: freigabe.geteiltAm, stand: freigabe.stand })
     .from(freigabe).innerJoin(organisation, eq(organisation.id, freigabe.orgId)).innerJoin(user, eq(user.id, freigabe.userId))
     .innerJoin(zugehoerigkeit, and(eq(zugehoerigkeit.orgId, freigabe.orgId), eq(zugehoerigkeit.userId, freigabe.userId)))
-    .leftJoin(einheit, eq(einheit.id, zugehoerigkeit.einheitId))
     .where(and(leitung(userId, id), eq(organisation.modus, "namentlich"), nur && inArray(freigabe.bewertungId, nur))).orderBy(desc(freigabe.geteiltAm));
 
   const geteilt = db.select({ id: freigabe.bewertungId }).from(freigabe)
@@ -346,13 +348,12 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
       const basis = { org, eigeneFreigaben };
       if (!org.admin) return { ...basis, leitung: null };
       const [{ kontext, erinnertAm }] = await db.select({ kontext: organisation.kontext, erinnertAm: organisation.erinnertAm }).from(organisation).where(leitung(userId, id));
-      const alle = await db.select({ id: einheit.id, name: einheit.name, personen: einheit.personen, link: einheit.link, linkBis: einheit.linkBis, entfernt: einheit.entfernt })
-        .from(einheit).where(eq(einheit.orgId, id)).orderBy(asc(einheit.name), asc(einheit.id));
+      const alle = await alleEinheiten(id);
       const einheiten = alle.filter(e => !e.entfernt).map(({ id, name, personen, link, linkBis }) => ({ id, name, personen, link, linkBis }));
       const vorbereitet = {
         kontext, einheiten, erinnertAm, beteiligung: await beteiligung(userId, org),
         /** Published averages of a removed unit stay visible, otherwise the total would not add up. */
-        namen: [...alle.map(e => ({ id: e.id, name: anzeigename(e) })), { id: null, name: OHNE_EINHEIT }],
+        namen: eindeutigeNamen(alle),
       };
       if (org.modus === "anonym") return { ...basis, leitung: { ...vorbereitet, werte: await anonymeWerte(userId, id), freigaben: [] } };
       return { ...basis, leitung: { ...vorbereitet, werte: null, freigaben: await namentliche(userId, id) } };
@@ -366,16 +367,14 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
       const kopf = { organisation: org.name, kommune: org.kontext?.kommune ?? "", modus: auswahl.modus, erstelltAm: jetzt().toISOString() };
       if (auswahl.modus === "anonym") {
         const werte = await anonymeWerte(userId, auswahl.id);
-        const namen = new Map((await db.select({ id: einheit.id, name: einheit.name, entfernt: einheit.entfernt }).from(einheit).where(eq(einheit.orgId, auswahl.id)))
-          .map(e => [e.id, anzeigename(e)]));
-        const teil = werte && anonymerBericht(werte.einheiten, auswahl.einheiten, id => namen.get(id ?? "") ?? OHNE_EINHEIT);
+        const teil = werte && anonymerBericht(werte.einheiten, auswahl.einheiten, eindeutigeNamen(await alleEinheiten(auswahl.id)));
         // A unit that shows nothing yet is ignored like an unknown one, so asking for it tells nothing.
         return teil && { bericht: { ...kopf, ...teil, fehlend: 0 }, kontext: org.kontext };
       }
       const ids = [...new Set(auswahl.bewertungen)];
       const freigaben = await namentliche(userId, auswahl.id, ids);
       if (!freigaben.length) return null;
-      return { bericht: { ...kopf, ...namentlicherBericht(freigaben), fehlend: ids.length - freigaben.length }, kontext: org.kontext };
+      return { bericht: { ...kopf, ...namentlicherBericht(freigaben, eindeutigeNamen(await alleEinheiten(auswahl.id))), fehlend: ids.length - freigaben.length }, kontext: org.kontext };
     },
 
     async freigabe(userId: string, id: string, bewertungId: string) {

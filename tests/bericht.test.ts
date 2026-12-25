@@ -5,11 +5,11 @@ import type { AddressInfo } from "node:net";
 import { NextRequest } from "next/server";
 import { POST as kiBericht } from "../src/app/api/bericht/route";
 import { POST as bericht } from "../src/app/api/organisationen/bericht/route";
-import { BERICHT_ANWEISUNGEN, leseBerichtText, namentlicherBericht, type Bericht, type BerichtAuswahl } from "../src/lib/bericht";
+import { BERICHT_ANWEISUNGEN, berichtDaten, leseBerichtText, namentlicherBericht, type Bericht, type BerichtAuswahl } from "../src/lib/bericht";
 import { readAdvicePrompt } from "../src/lib/beratung-prompt";
-import { fasseEinheitenZusammen } from "../src/lib/anonyme-auswertung";
+import { fasseEinheitenZusammen, werteAnonymAus } from "../src/lib/anonyme-auswertung";
 import { einheit, freigabe, user, zugehoerigkeit } from "../src/lib/db/schema";
-import type { OrgAktion } from "../src/lib/organisation";
+import { eindeutigeNamen, type OrgAktion } from "../src/lib/organisation";
 import { berechneScore, FRAGEBOGEN_VERSION, FRAGEN } from "../src/lib/reifegrad-model";
 import { katalog, setzeEnv } from "./fixtures";
 import { anfrage, anmelden, beispielStand, testKonten } from "./konto-fixtures";
@@ -97,7 +97,7 @@ test("a named report recomputes exactly the selected assessments and lists them"
 test("another questionnaire version is listed but does not count", () => {
   const stand = { ebene: "gesamtverwaltung" as const, antworten: voll(4), fragebogenVersion: FRAGEBOGEN_VERSION };
   const f = { email: "a@example.org", einheit: null, geteiltAm: new Date() };
-  const b = namentlicherBericht([{ ...f, id: "1", stand }, { ...f, id: "2", stand: { ...stand, antworten: voll(0), fragebogenVersion: FRAGEBOGEN_VERSION + 1 } }]);
+  const b = namentlicherBericht([{ ...f, id: "1", stand }, { ...f, id: "2", stand: { ...stand, antworten: voll(0), fragebogenVersion: FRAGEBOGEN_VERSION + 1 } }], eindeutigeNamen([]));
   assert.deepEqual([b.gesamt.anzahl, b.gesamt.werte[0].wert, b.bewertungen[1].werte], [1, 100, null]);
   assert.deepEqual(b.versionen.map(v => v.anzahl), [1, 1]);
 });
@@ -133,14 +133,34 @@ test("an anonymous report covers only visible units and never a single assessmen
 });
 
 test("combining units says nothing beyond the units themselves", () => {
-  const einheit = (name: string, wert: number, anzahl: number) => ({ einheit: name, anzahl: Array(5).fill(anzahl), werte: ["Gesamt", ..."12345"].map(label => ({ label, wert })) });
+  const einheit = (name: string, wert: number, anzahl: number) => ({ einheit: name, anzahl, werte: ["Gesamt", ..."12345"].map(label => ({ label, wert })) });
   const [a, b, c] = [einheit("a", 33, 3), einheit("b", 50, 6), einheit("c", 90, 3)];
   // Every combination follows from the shown, rounded values, so comparing them adds no digit.
   for (const teil of [[a], [a, b], [b, c], [a, b, c]]) {
-    const summe = teil.reduce((s, e) => s + e.anzahl[0], 0);
-    assert.equal(fasseEinheitenZusammen(teil)![1].wert, Math.round(teil.reduce((s, e) => s + e.werte[1].wert * e.anzahl[0], 0) / summe));
+    const summe = teil.reduce((s, e) => s + e.anzahl, 0);
+    assert.equal(fasseEinheitenZusammen(teil)![1].wert, Math.round(teil.reduce((s, e) => s + e.werte[1].wert * e.anzahl, 0) / summe));
   }
   assert.equal(fasseEinheitenZusammen([]), null);
+});
+
+test("neither the total nor the order of units tells who skipped a topic or withdrew", () => {
+  const beitrag = (einheit: string, i: number, antworten: Record<string, number>) => ({ bewertungId: `${einheit}${i}`, einheit, stand: { ebene: "gesamtverwaltung" as const, fragebogenVersion: FRAGEBOGEN_VERSION, antworten } });
+  const rechne = (b: ReturnType<typeof beitrag>[]) => { let nr = 0; const { gesamt, einheiten } = werteAnonymAus(b, [], () => `g${++nr}`); return { gesamt, einheiten }; };
+  const ohneThema = Object.fromEntries(Object.entries(voll(4)).filter(([frage]) => !["f1", "f2", "f3"].includes(frage)));
+  const b = [0, 1, 2].map(i => beitrag("b", i, voll(0)));
+  const alle = [0, 1, 2, 3, 4, 5].map(i => beitrag("a", i, voll(4)));
+  const teils = alle.map((x, i) => i < 3 ? x : beitrag("a", i, ohneThema));
+  assert.deepEqual(rechne([...alle, ...b]), rechne([...teils, ...b]), "same shown units, same total");
+  assert.deepEqual(rechne([beitrag("b", 9, voll(2)), ...alle, ...b.slice(0, 3)]).einheiten.map(e => e.einheit), ["a", "b"]);
+  assert.deepEqual(rechne([...alle, ...b]).einheiten.map(e => e.einheit), ["a", "b"]);
+});
+
+test("units with the same name keep their own values", () => {
+  const namen = eindeutigeNamen([{ id: "1", name: "Bauamt", entfernt: false }, { id: "2", name: "Bauamt", entfernt: false }, { id: "3", name: "Bauamt (2)", entfernt: false }, { id: "4", name: "Ohne Einheit", entfernt: false }, { id: "5", name: "Bauamt", entfernt: true }]);
+  assert.deepEqual(namen.map(n => n.name), ["Bauamt", "Bauamt (2)", "Bauamt (2) (2)", "Ohne Einheit (2)", "Bauamt (entfernt)", "Ohne Einheit"]);
+  const f = (einheit: string | null, wert: number) => ({ id: String(wert), email: "a@example.org", einheit, geteiltAm: new Date(), stand: { ebene: "gesamtverwaltung" as const, antworten: voll(wert), fragebogenVersion: FRAGEBOGEN_VERSION } });
+  assert.deepEqual(namentlicherBericht([f("1", 4), f("2", 0), f("4", 1), f(null, 2)], namen).einheiten.map(e => [e.name, e.werte[0].wert]),
+    [["Bauamt", 100], ["Bauamt (2)", 0], ["Ohne Einheit", 50], ["Ohne Einheit (2)", 25]]);
 });
 
 const kiAntwort = (ueberschreiben: object = {}) => JSON.stringify({
@@ -202,6 +222,27 @@ test("the AI gets only computed averages of the selection and returns text witho
 
   antwort = kiAntwort({ massnahmen: [] });
   assert.equal((await frage(k.cookie)).status, 500);
+});
+
+test("addresses typed into names or details never reach the AI", () => {
+  const teil = { name: "Bauamt <chef@example.org>", anzahl: 1, werte: [] };
+  const b = { organisation: "Stadt info@example.org", gesamt: teil, einheiten: [teil] } as unknown as Bericht;
+  const text = berichtDaten(b, { kommune: "Beispielstadt", groesse: "180", struktur: "Kontakt:\nmax.muster@amt.example.org, Zimmer 3", vorhaben: "" });
+  assert.doesNotMatch(text, /@/);
+  assert.match(JSON.parse(text.split("\n")[1]).angaben.struktur, /^Kontakt:\n\[E-Mail-Adresse entfernt\], Zimmer 3$/);
+});
+
+test("measures and sentences with scores are dropped, ordinary numbers stay", () => {
+  const [m] = katalog("Gemeinsames Ziel festlegen").massnahmen;
+  const fremd = { ...m, verantwortung: "fremd" as const, wer: "Amtsleitung", eigener_beitrag: "Vorschlag schreiben" };
+  const titel = (massnahmen: object[]) => leseBerichtText(kiAntwort({ massnahmen }), "Stadt", []).katalog.massnahmen.map(x => x.titel);
+  for (const wert of ["Reifegradstufe 4", "32 von 60", "9/12 im Bereich Personal", "Stufe zwei", "Reifegrad von 50", "Durchschnitt liegt bei 47", "40 Punkte", "fünfzig Prozent", "12 von maximal 16"]) {
+    for (const feld of ["titel", "beschreibung", "wer", "eigener_beitrag"]) {
+      assert.deepEqual(titel([m, { ...fremd, titel: "Zweite Maßnahme", [feld]: `Bei ${wert} ansetzen` }]), [m.titel], `${feld}: ${wert}`);
+    }
+    assert.deepEqual(leseBerichtText(kiAntwort({ unterschiede: [`Das Bauamt hat ${wert}.`] }), "Stadt", []).unterschiede, [], wert);
+  }
+  assert.equal(titel([m, { ...fremd, titel: "60-minütiger Termin mit 3 Ämtern bis 2027" }]).length, 2);
 });
 
 test("a reply without usable text is rejected", () => {

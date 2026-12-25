@@ -3,7 +3,6 @@ import { Bericht } from "@/components/konto/bericht";
 import { Seitenkopf } from "@/components/konto/seitenkopf";
 import * as stil from "@/components/konto/stil";
 import { getAiCapabilities } from "@/lib/ai-config";
-import { OHNE_EINHEIT } from "@/lib/organisation";
 import { organisationsKonto } from "@/lib/konto-seite";
 
 export const metadata = { title: "Gemeinsamer Bericht" };
@@ -16,8 +15,8 @@ export default async function BerichtSeite({ params }: { params: Promise<{ id: s
   if (!ansicht?.leitung) notFound();
   const { org, leitung } = ansicht;
   // Anonymous mode offers only units that already show averages. Scores and answers stay on the server.
-  const einheiten = (leitung.werte?.einheiten ?? []).map(e => ({ id: e.einheit, name: leitung.namen.find(n => n.id === e.einheit)?.name ?? OHNE_EINHEIT }));
-  const freigaben = leitung.freigaben.map(f => ({ id: f.id, email: f.email, einheit: f.einheit ?? OHNE_EINHEIT, geteiltAm: f.geteiltAm.toISOString() }));
+  const einheiten = leitung.namen.filter(n => leitung.werte?.einheiten.some(e => e.einheit === n.id));
+  const freigaben = leitung.freigaben.map(f => ({ id: f.id, email: f.email, einheit: leitung.namen.find(n => n.id === f.einheit)!.name, geteiltAm: f.geteiltAm.toISOString() }));
   return (
     <div style={stil.seite}>
       <Seitenkopf><a href={pfad} style={stil.textLink}>← Zur Organisation</a></Seitenkopf>

@@ -110,7 +110,7 @@ export default async function OrganisationSeite({ params, searchParams }: {
             </> : <p>Noch keine Auswertung verfügbar. Pro Einheit und Bereich sind mindestens drei Beiträge erforderlich.</p>
               : !leitung.freigaben.length ? <p>Noch keine Freigaben.</p> : leitung.freigaben.map(f => (
                 <article key={f.id} style={{ borderTop: "1px solid #48538d", marginTop: 12, paddingTop: 12 }}>
-                  <strong>{f.email}</strong>{f.einheit && ` · ${f.einheit}`} · {formatiereDatumZeit(f.geteiltAm)} · {EBENEN[f.stand.ebene].label}
+                  <strong>{f.email}</strong>{f.einheit && ` · ${leitung.namen.find(n => n.id === f.einheit)?.name}`} · {formatiereDatumZeit(f.geteiltAm)} · {EBENEN[f.stand.ebene].label}
                   <Ergebnisse score={beitragsErgebnis(f.stand)} />
                   <a style={stil.textLink} href={`${pfad}?bewertung=${f.id}`}>Antworten und Katalog ansehen →</a>
                 </article>

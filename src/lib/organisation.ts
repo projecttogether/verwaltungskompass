@@ -49,6 +49,19 @@ export function beitragsErgebnis(b: Beitrag) {
 }
 
 export const OHNE_EINHEIT = "Ohne Einheit";
+
+/** Every unit and the members without one (`id: null`) with a label of its own, although names may repeat. */
+export function eindeutigeNamen(einheiten: { id: string; name: string; entfernt: boolean }[]): { id: string | null; name: string }[] {
+  const vergeben = new Set([OHNE_EINHEIT]);
+  const benannt = einheiten.map(({ id, name, entfernt }) => {
+    const basis = entfernt ? `${name} (entfernt)` : name;
+    let label = basis;
+    for (let nr = 2; vergeben.has(label); nr++) label = `${basis} (${nr})`;
+    vergeben.add(label);
+    return { id, name: label };
+  });
+  return [...benannt, { id: null, name: OHNE_EINHEIT }];
+}
 export const LINK_TAGE = 90;
 /** Days between two reminders for one organisation. */
 export const ERINNERUNG_TAGE = 3;
