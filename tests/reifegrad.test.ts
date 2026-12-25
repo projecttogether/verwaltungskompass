@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FRAGEN, KATEGORIEN, ohneAntwort, berechneScore, leseReifegrad, formatiereKategorie, formatiereReifegrad } from "../src/lib/reifegrad-model";
+import { FRAGEN, KATEGORIEN, ohneAntwort, berechneScore, leseReifegrad, formatiereKategorie, formatiereReifegrad, formatiereSchwaechstenBereich } from "../src/lib/reifegrad-model";
 
 test("skipped questions are absent from score denominators and present in evidence", () => {
   const result = berechneScore({ f1: 4, f2: 0, f9: 2 });
@@ -64,4 +64,13 @@ test("skipping a selected zero on the last question removes it from result and e
   assert.equal(leseReifegrad(skipped).prozent, 75);
   assert.equal(leseReifegrad(skipped).kategorieScores.kooperation.beantwortet, 0);
   assert.deepEqual(ohneAntwort(skipped, "f1"), {});
+});
+
+test("the advice prompt names the weakest topic, ties and missing comparisons", () => {
+  const bereich = (antworten: Record<string, number>) => formatiereSchwaechstenBereich(berechneScore(antworten));
+  assert.equal(bereich({}), "");
+  assert.equal(bereich({ f1: 3, f4: 2, f7: 1 }), "Schwächster Bereich laut Assessment: „Personal“.");
+  assert.equal(bereich({ f1: 3, f4: 1, f7: 1 }), "Schwächste Bereiche laut Assessment, gleichauf: „Führung und Kultur“ und „Personal“. Wähle davon einen.");
+  assert.match(bereich({ f1: 2, f4: 2 }), /keiner ist der schwächste/);
+  assert.match(bereich({ f1: 0 }), /nur der Bereich „Strategie und Wirkung“/, "a single topic has nothing to be weaker than");
 });

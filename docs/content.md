@@ -243,10 +243,11 @@ The reply protocol is part of the code
 between the two Markdown files. Operator content does not need to describe it and
 must not contradict it. See [AI content](ai/README.md).
 
-The protocol describes the catalogue beside the chat. The first reply asks
-about missing details for direct advice or offers a next step when assessment
-answers and role are available. Leave the opening to the protocol and keep
-lists of measures out of the chat, as in `inhalte/system-prompt.md`.
+The protocol describes the catalogue beside the chat, the structure of the first
+reply, when the model may ask questions, and when examples need a municipality of
+similar size. Leave these to the protocol: an instruction to ask about the role
+first, or to add an example to every measure, contradicts it. Keep lists of
+measures out of the chat, as in `inhalte/system-prompt.md`.
 
 ## Before you publish a deployment
 

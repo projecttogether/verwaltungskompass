@@ -105,11 +105,28 @@ also tells the model what the user sees: the chat and the catalogue beside it
 The model therefore does not list measures in the chat. Without assessment
 answers, the first reply asks a single follow-up in the format below to
 clarify the user's needs.
-With answers and a known role, the first reply starts with a concrete next
-step and asks at most one question, as plain text at its end. If the role
-is missing, it may start with a follow-up about the role. The protocol also
-describes the room for action of clerks, heads of office, and administration
-heads, so operator content does not need to repeat these rules.
+
+With answers, the first reply covers one topic in five short parts: the weakest
+area, the one topic in it to start with and why, a first step within the user's
+role, a pointer to the catalogue, and an invitation to ask for changes. The chat
+route names the weakest area (`formatiereSchwaechstenBereich`), including ties, so
+the model does not compare percentages. Without a role, the invitation asks for it.
+
+The protocol puts the user's questions first: each one gets an answer before the
+model asks anything, and a follow-up never replaces an answer. The model asks only
+if the answer changes a measure in the catalogue, and says what depends on it.
+
+For examples from other municipalities, the model first decides whether size
+matters for the topic. If it does, examples need a similar size and, where state
+law differs, the same state; if none is documented, the model says so. Chat and
+catalogue requests then list up to five administrations of similar size
+(`formatiereVergleichskommunen`) as contacts, without claiming what they have done.
+Members of an association are compared through it, except in Baden-Württemberg.
+Give the population of the examples in `knowledge-base.md`, so the model can apply
+the rule.
+
+The protocol also describes the room for action of clerks, heads of office, and
+administration heads, so operator content does not need to repeat these rules.
 
 For a follow-up, the chat model emits exactly one question and short choices:
 
@@ -190,8 +207,10 @@ catalogue and a refresh after one conversation turn for these cases:
 For each catalogue, check that every measure has an occasion, a first step and
 a contribution, that no figures or programmes are invented, and that the
 refresh keeps fitting measures and removes ones the user ruled out. For a check
-with answers, also verify that the first chat reply gives a concrete next
-step, asks at most one question and omits lists of measures.
+with answers, also verify that the first chat reply covers one topic with one
+step, points to the catalogue, invites changes and omits lists of measures. Then
+ask for comparable municipalities, once for a topic that depends on staff or
+budget and once for an online service, and check size, state and the reason given.
 
 ## On-demand plans and templates
 

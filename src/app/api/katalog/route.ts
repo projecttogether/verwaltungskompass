@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { katalogAnfrage } from "@/lib/beratung-anfrage";
 import { massnahmenstand, FORTSCHRITT_HINWEIS } from "@/lib/fortschritt-beratung";
 import { beantworteKiAnfrage } from "@/lib/ki-anfrage";
-import { ausblickGrundlage, findeGrunddaten, formatiereKommunaldaten } from "@/lib/kommunaldaten";
+import { ausblickGrundlage, findeGrunddaten, formatiereKommunaldaten, formatiereVergleichskommunen } from "@/lib/kommunaldaten";
 import { getKommunalpolitik, formatiereKommunalpolitik, WARTEZEIT_BERATUNG_MS } from "@/lib/kommunalpolitik";
 import { EBENEN, leseReifegrad, formatiereReifegrad } from "@/lib/reifegrad-model";
 import { katalogAnweisungen, katalogAuftrag } from "@/lib/katalog-anweisungen";
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
 Person: ${funktion || "Rolle nicht angegeben"}, Fachbereich ${positionFachbereich || "nicht angegeben"}
 
-${formatiereKommunaldaten(orgName)}${kommunalpolitik}
+${formatiereKommunaldaten(orgName)}${formatiereVergleichskommunen(orgName)}${kommunalpolitik}
 
 ${assessmentContext ? `Assessment-Ergebnis:\n${assessmentContext}` : "Es liegen keine Antworten auf die Reifegradfragen vor. Leite keinen Reifegrad ab. Stütze dich auf die Angaben zur Verwaltung und das Gespräch."}
 ${chatContext}

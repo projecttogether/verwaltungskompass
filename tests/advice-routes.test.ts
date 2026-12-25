@@ -105,6 +105,7 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   const chatSystem = assertCachedAdvicePrompt(chatBody);
   assert.match(chatSystem, /Gesamtreifegrad: 100% \(Stufe 1\)/);
   assert.match(chatSystem, /2 von 3 Fragen übersprungen/);
+  assert.match(chatSystem, /Bewertet ist nur der Bereich „Strategie und Wirkung“/);
   assert.deepEqual(nutzung.at(-1), { ...nutzung.at(-1), route: "chat", anbieter: "anthropic", modell: "test-modell", eingabeGesamt: 15420, cacheGelesen: 15000, cacheGeschrieben: 300, ausgabe: 42, ende: "end_turn" });
   assert.equal(typeof nutzung.at(-1)!.dauerMs, "number");
   assert.match(chatSystem, /Für „Testkommune“ liegen keine amtlichen Grunddaten vor/);
@@ -117,6 +118,7 @@ test("advice routes use canonical evidence, a cached advice prompt and the confi
   await flensburg.text();
   const flensburgSystem = captured.at(-1)!.system!.map((block) => block.text).join("\n\n");
   assert.match(flensburgSystem, /Amtlicher Gemeindeschlüssel 01001000/);
+  assert.match(flensburgSystem, /## Ähnlich große Verwaltungen/);
   assert.match(flensburgSystem, /Quellen:\n- Statistisches Bundesamt \(Destatis\)/);
   assert.match(flensburgSystem, /## Kommunalpolitik \(automatisch abgerufen am 05\.11\.2026\)\n\n- Verwaltungsspitze laut Wikidata: Test Person/);
 

@@ -79,6 +79,61 @@ ${quellen.map((q) => `- ${q}`).join("\n")}
 Nutze diese Angaben nur, wenn sie eine Empfehlung tatsächlich verändern, etwa durch die Größe der Verwaltung, ländliche oder städtische Lage, Alterung und Bevölkerungsentwicklung, den finanziellen Spielraum, die soziale Lage, die Rolle als Arbeitsort oder die Zusammenarbeit in Gemeindeverband und Kreis. Wenn du dich darauf stützt, nenne den Befund und die jeweilige Quelle in Kurzform. Ergänze keine weiteren Kennzahlen aus eigenem Wissen und stelle keine Vermutungen als Fakten dar.`;
 }
 
+interface Verwaltungseinheit { schluessel: string; name: string; kreis: string | null; bundesland: string; einwohner: number }
+
+/**
+ * Members of an association (Verbandsgemeinde, Amt, Samtgemeinde) have no administration of their
+ * own, so the association is the unit to compare. In Baden-Württemberg they keep their own.
+ */
+const einheitSchluessel = (g: Grunddaten) => (g.verbandArs && g.bundesland !== "Baden-Württemberg" ? g.verbandArs : g.ags);
+
+let einheiten: Map<string, Verwaltungseinheit> | undefined;
+function verwaltungseinheiten() {
+  if (einheiten) return einheiten;
+  einheiten = new Map();
+  for (const g of daten.gemeinden as Grunddaten[]) {
+    if (!g.einwohner) continue;
+    const schluessel = einheitSchluessel(g);
+    const einheit = einheiten.get(schluessel);
+    if (einheit) einheit.einwohner += g.einwohner;
+    else einheiten.set(schluessel, {
+      schluessel,
+      name: schluessel === g.ags ? kurzAnzeige(g) : `${g.verbandArt} ${g.verband?.split(",")[0]}`,
+      kreis: g.kreis === g.name ? null : g.kreis,
+      bundesland: g.bundesland,
+      einwohner: g.einwohner,
+    });
+  }
+  return einheiten;
+}
+
+/**
+ * Prompt section with administrations of similar size (half to twice the population) to contact,
+ * nearest first. Those in the same state come first, since state law shapes local government;
+ * other states fill the remaining places. It says nothing about what they have done.
+ */
+export function formatiereVergleichskommunen(orgName: string): string {
+  const g = findeGrunddaten(orgName);
+  const eigene = g && verwaltungseinheiten().get(einheitSchluessel(g));
+  if (!eigene) return "";
+  const abstand = (e: Verwaltungseinheit) => Math.abs(Math.log(e.einwohner / eigene.einwohner));
+  const passend = [...verwaltungseinheiten().values()]
+    .filter((e) => e !== eigene && abstand(e) <= Math.LN2)
+    .sort((a, b) => abstand(a) - abstand(b));
+  const imLand = (e: Verwaltungseinheit) => e.bundesland === eigene.bundesland;
+  const auswahl = [...passend.filter(imLand), ...passend.filter((e) => !imLand(e))].slice(0, 5);
+  if (!auswahl.length) return "";
+  return `
+
+## Ähnlich große Verwaltungen
+
+Maßstab ist die zuständige Verwaltung: ${eigene.name} mit ${zahl(eigene.einwohner)} Einwohner:innen.
+
+${auswahl.map((e) => `- ${[e.name, e.kreis].filter(Boolean).join(", ")} (${e.bundesland}): ${zahl(e.einwohner)} Einwohner:innen`).join("\n")}
+
+Quelle: Destatis, Stand ${daten.datenstand}. Die Liste sagt nur etwas über die Größe. Was diese Verwaltungen umgesetzt haben, weißt du daraus nicht. Nutze sie als mögliche Ansprechpartner, wenn ein Beispiel ähnlicher Größe gefragt ist oder fehlt.`;
+}
+
 export function schuldenVergleich(g: Grunddaten | null) {
   if (g?.schulden?.proKopf == null || g.schulden.landProKopf == null) return null;
   return {

@@ -3,9 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { chatAnfrage } from "@/lib/beratung-anfrage";
 import { massnahmenstand, FORTSCHRITT_HINWEIS } from "@/lib/fortschritt-beratung";
 import { beantworteKiAnfrage } from "@/lib/ki-anfrage";
-import { findeGrunddaten, formatiereKommunaldaten } from "@/lib/kommunaldaten";
+import { findeGrunddaten, formatiereKommunaldaten, formatiereVergleichskommunen } from "@/lib/kommunaldaten";
 import { getKommunalpolitik, formatiereKommunalpolitik, WARTEZEIT_BERATUNG_MS } from "@/lib/kommunalpolitik";
-import { leseReifegrad, formatiereReifegrad, EBENEN } from "@/lib/reifegrad-model";
+import { leseReifegrad, formatiereReifegrad, formatiereSchwaechstenBereich, EBENEN } from "@/lib/reifegrad-model";
 import { CHAT_PRUEFUNG } from "@/lib/beratung-protokoll";
 
 export async function POST(req: NextRequest) {
@@ -15,7 +15,8 @@ export async function POST(req: NextRequest) {
     async vorbereiten({ dokumente, bewertungId, orgName, orgTyp, assessment, messages, funktion, positionFachbereich }) {
       let assessmentContext: string;
       try {
-        assessmentContext = formatiereReifegrad(leseReifegrad(assessment.antworten, assessment.ebene));
+        const ergebnis = leseReifegrad(assessment.antworten, assessment.ebene);
+        assessmentContext = [formatiereReifegrad(ergebnis), formatiereSchwaechstenBereich(ergebnis)].filter(Boolean).join("\n\n");
       } catch {
         return NextResponse.json({ error: "Ungültige Reifegradantworten" }, { status: 400 });
       }
@@ -23,16 +24,16 @@ export async function POST(req: NextRequest) {
       let anweisungen = `---\n\n## Kontext: Aktuelle Beratungssituation\n\nDu berätst gerade: ${orgTyp} "${orgName}"`;
       anweisungen += `\n\nGewählte Ebene: ${EBENEN[assessment.ebene].label}`;
       anweisungen += `\n\nPerson: ${funktion || "Rolle nicht angegeben"}, Fachbereich ${positionFachbereich || "nicht angegeben"}`;
-      anweisungen += `\n\n${formatiereKommunaldaten(orgName)}`;
+      anweisungen += `\n\n${formatiereKommunaldaten(orgName)}${formatiereVergleichskommunen(orgName)}`;
       const ags = findeGrunddaten(orgName)?.ags;
       if (ags) anweisungen += `\n\n${formatiereKommunalpolitik(await getKommunalpolitik().fuerBeratung(ags, WARTEZEIT_BERATUNG_MS))}`;
       anweisungen += assessmentContext
-        ? `\n\n## Assessment-Ergebnisse\n\n${assessmentContext}\n\nNutze diese Daten als Ausgangspunkt der Beratung und ordne den Stand in eigenen Worten ein, ohne einzelne Fragen, Antwortstufen oder Prozentwerte zu zitieren. Priorisiere: Was hat den größten Hebel für diese Organisation? Schließe Empfehlungen mit einem ersten Schritt, den die Person sofort gehen kann.`
+        ? `\n\n## Assessment-Ergebnisse\n\nDas Assessment liegt vor. Deine erste Antwort folgt deshalb dem Aufbau aus „Einstieg in die Beratung“, ohne vorher etwas zu fragen.\n\n${assessmentContext}\n\nNutze diese Daten als Ausgangspunkt der Beratung und ordne den Stand in eigenen Worten ein, ohne einzelne Fragen, Antwortstufen oder Prozentwerte zu zitieren. Schließe Empfehlungen mit einem ersten Schritt, den die Person sofort gehen kann.`
         : `\n\nEs liegen keine Antworten auf die Reifegradfragen vor. Leite daraus keinen Reifegrad und keine Stärken oder Schwächen ab.`;
       if (!assessmentContext) {
         anweisungen += messages.length === 1
           ? " Deine erste Antwort ist auch bei bekannter Rolle eine einzelne RÜCKFRAGE mit drei Optionen zum wichtigsten offenen Punkt, etwa dem konkreten Anliegen."
-          : " Nutze das bisherige Gespräch. Kläre nur noch fehlende Angaben, bis du gezielt beraten kannst.";
+          : " Nutze das bisherige Gespräch. Kläre eine fehlende Angabe nur, wenn du ohne sie nicht gezielt beraten kannst.";
       }
       const stand = await massnahmenstand(req, bewertungId, { orgName, funktion, positionFachbereich, ebene: assessment.ebene });
       if (stand) {
