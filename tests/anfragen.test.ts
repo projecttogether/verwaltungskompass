@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { AnfrageFehler, leseBegrenztesJson } from "../src/lib/anfrage";
 import { gleicheHerkunft } from "../src/lib/konto-http";
-import { clientIp, proxyIpHeaders } from "../src/lib/proxy";
+import { clientIp, meldeProxyEinstellung, proxyIpHeaders } from "../src/lib/proxy";
 import { erstelleLimiter, LIMITER_BEREINIGUNG_MS } from "../src/lib/limiter";
 import { kiLimiter, pruefeKiLimit, reserviereKiAnfrage, KI_LIMITS } from "../src/lib/ki-limit";
 import { setzeKontoDiensteFuerTests } from "../src/lib/konto-dienste";
@@ -163,6 +163,44 @@ test("requests wait for a taken provider slot and get it in arrival order; relea
   assert.ok(!(frei instanceof Response), "all slots are free again"); frei.beenden();
 });
 
+test("one client cannot queue ahead of everyone else for provider slots", async (t) => {
+  setzeEnv(t, { KI_MAX_PARALLEL: "2", TRUSTED_PROXY_IP_HEADER: "x-real-ip" });
+  const reihenfolge: string[] = [];
+  const reserviere = async (ip: string) => {
+    const slot = await reserviereKiAnfrage(new Request("http://localhost", { headers: { "x-real-ip": ip } }));
+    assert.ok(!(slot instanceof Response));
+    reihenfolge.push(ip);
+    return slot;
+  };
+  const [viele, andere] = ["192.0.2.1", "192.0.2.2"];
+  const ersterSlot = await reserviere(viele);
+  const zweiterSlot = await reserviere(viele);
+  const warten = [viele, viele, viele, andere, andere].map(reserviere);
+  reihenfolge.length = 0;
+  ersterSlot.beenden();
+  await settle();
+  assert.deepEqual(reihenfolge, [andere], "a client without a running call goes first");
+  zweiterSlot.beenden();
+  await settle();
+  assert.deepEqual(reihenfolge, [andere, viele], "then the client without a running call again");
+  for (const slot of warten) { (await slot).beenden(); await settle(); }
+  assert.equal(reihenfolge.length, 5, "every slot is used, nobody is turned away");
+  for (const slot of [await reserviere(viele), await reserviere(viele)]) slot.beenden();
+});
+
+test("with a single provider slot, waiting clients take turns", async (t) => {
+  setzeEnv(t, { KI_MAX_PARALLEL: "1", TRUSTED_PROXY_IP_HEADER: "x-real-ip" });
+  const reihenfolge: string[] = [];
+  const [a, b, c] = ["192.0.2.1", "192.0.2.2", "192.0.2.3"];
+  await Promise.all([a, a, a, b, b, c].map(async (ip) => {
+    const slot = await reserviereKiAnfrage(new Request("http://localhost", { headers: { "x-real-ip": ip } }));
+    assert.ok(!(slot instanceof Response));
+    reihenfolge.push(ip);
+    slot.beenden();
+  }));
+  assert.deepEqual(reihenfolge, [a, b, c, a, b, a]);
+});
+
 test("a waiting request answers 429 after the wait time or when the browser gives up, and leaves the queue", async (t) => {
   setzeEnv(t, { KI_MAX_PARALLEL: "1" });
   const slot = await reserviereKiAnfrage(new Request("http://localhost"));
@@ -182,7 +220,7 @@ test("malformed, oversized and unsupported AI input never reaches a provider", a
   setzeKontoDiensteFuerTests(null); kiLimiter().zuruecksetzen();
   t.after(() => { setzeKontoDiensteFuerTests(undefined); kiLimiter().zuruecksetzen(); });
   t.mock.method(globalThis, "fetch", () => { assert.fail("invalid input must not call a provider"); });
-  const req = (body: string) => new NextRequest("http://localhost/api/test", { method: "POST", body });
+  const req = (body: string) => new NextRequest("http://localhost/api/test", { method: "POST", headers: { "Content-Type": "application/json" }, body });
   for (const handler of [chat, katalog, erklaerung]) {
     for (const body of ["{", "null", "[]"]) assert.equal((await handler(req(body))).status, 400);
     assert.equal((await handler(req(" ".repeat(MAX_KI_ANFRAGE_BYTES + 1)))).status, 413);
@@ -230,4 +268,13 @@ test("already blocked identities cannot consume the remaining shared budget", as
   for (let i = 0; i < 120; i++) assert.equal(await pruefeKiLimit(req("192.0.2.1")), null);
   for (let i = 0; i < 5; i++) assert.equal((await pruefeKiLimit(req("192.0.2.1")))?.status, 429);
   assert.equal(await pruefeKiLimit(req("192.0.2.2")), null);
+});
+
+test("server start warns in production when all visitors share one limit", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  meldeProxyEinstellung({ NODE_ENV: "development" });
+  meldeProxyEinstellung({ NODE_ENV: "production", TRUSTED_PROXY_IP_HEADER: "x-real-ip" });
+  assert.equal(warn.mock.callCount(), 0);
+  for (const header of [undefined, "x real ip"]) meldeProxyEinstellung({ NODE_ENV: "production", TRUSTED_PROXY_IP_HEADER: header });
+  assert.equal(warn.mock.callCount(), 2);
 });

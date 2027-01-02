@@ -43,6 +43,7 @@ job queue; a timer in the server process removes expired accounts.
 | [anfrage.ts](../src/lib/anfrage.ts) | Streaming body-byte limits before parsing |
 | [beratung-anfrage.ts](../src/lib/beratung-anfrage.ts) | Bounded advice request schemas |
 | [ki-verlauf.ts](../src/lib/ki-verlauf.ts) | Bounded recent provider history, separate from saved conversation |
+| [protokoll.ts](../src/lib/protokoll.ts) | Removes the values of failed database queries from everything written to the log, also by libraries |
 | [konto-config.ts](../src/lib/konto-config.ts) | Request-time account availability from optional settings |
 | [konto-dienste.ts](../src/lib/konto-dienste.ts) | Wires auth, database, and mail from settings; test override; session lookup |
 | [auth.ts](../src/lib/auth.ts) | Better Auth with email one-time codes and 30-day rolling sessions |
@@ -219,7 +220,8 @@ maps municipalities to OParl systems from the OParl endpoint directory; about 75
 municipalities have a reachable system. Results are shared by all users, signed
 in or not: in the `kommunal_cache` table when member accounts are configured,
 otherwise in process memory. Entries stay valid for 24 hours, or one hour after
-a source failed; concurrent requests share one fetch. Advice waits at most five
+a source failed; concurrent requests share one fetch. Background loading pauses while ten lookups
+run, so nobody can use the app to flood the sources. Advice waits at most five
 seconds for data still loading and otherwise says they are unavailable. The
 prompt marks names and titles as external data, not instructions; Wikidata is
 labelled as community-maintained, and a paper is not a decision. For large
@@ -436,7 +438,8 @@ drop. Someone else wrote it, so chat and catalogue requests send it as JSON in a
 message and never among the instructions. A share never contains it.
 
 On explicit sharing the server reads the chosen revision of an owned assessment
-and copies the level, version and answers. Named shares also copy the catalogue.
+and copies the level, version and answers. Named shares also copy the catalogue;
+one account's shared catalogues may take at most 20 MiB in the database.
 The organisation admin sees the member email and sharing time in named mode.
 Private assessment queries remain owner-scoped. Members can withdraw shares
 or leave while keeping the original assessment. Deleting the assessment also

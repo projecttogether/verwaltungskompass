@@ -1,5 +1,6 @@
 import type * as Sentry from "@sentry/nextjs";
 import type { Breadcrumb, ErrorEvent, EventHint, NodeOptions } from "@sentry/nextjs";
+import { ABFRAGE, ohneAbfragewerte, ohneAbgelehntenWert } from "./protokoll";
 
 // Optional error reports to Sentry (docs/deployment.md, "Error reports"). SENTRY_DSN turns
 // them on; the SDK itself reads SENTRY_ENVIRONMENT, SENTRY_RELEASE and
@@ -15,7 +16,7 @@ const E_MAIL = /[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.[a-z]{2,}/gi;
 
 /** Error text without SQL or e-mail addresses. Drizzle appends the query and its parameters to its messages. */
 export function bereinigeFehlertext(text: string): string {
-  const abfrage = text.indexOf("Failed query:");
+  const abfrage = text.indexOf(ABFRAGE);
   const ohneAbfrage = abfrage === -1 ? text : `${text.slice(0, abfrage)}Failed query (details removed)`;
   return ohneAbfrage.replace(E_MAIL, "[E-Mail]");
 }
@@ -27,10 +28,33 @@ function istAbbruch(fehler: unknown): boolean {
   return fehler instanceof Error && (fehler.name === "AbortError" || ABBRUCH.test(fehler.message));
 }
 
+const ohneEinladung = <T,>(teil: T): T =>
+  JSON.parse(JSON.stringify(teil).replace(/(einladung(?:\/|%2F))(?!\[)[^/?#&%"\\\s]+/gi, "$1[id]")) as T;
+
+/**
+ * An invitation link admits whoever holds it, so its ID leaves every page address. The SDK adds
+ * addresses to reports, traces and their headers, some of them after `beforeSend` and
+ * `beforeSendSpan`, so this runs on the finished package.
+ */
+const einladungenEntfernen: Extract<NodeOptions["integrations"], unknown[]>[number] = {
+  name: "EinladungenEntfernen",
+  setup(client) {
+    client.on("beforeEnvelope", (umschlag) => {
+      umschlag[0] = ohneEinladung(umschlag[0]);
+      for (const teil of umschlag[1]) {
+        if (typeof teil[1] === "object" && !ArrayBuffer.isView(teil[1])) teil[1] = ohneEinladung(teil[1]);
+      }
+    });
+  },
+};
+
 function bereinigeEreignis(event: ErrorEvent, hint: EventHint): ErrorEvent | null {
   if (istAbbruch(hint.originalException)) return null;
-  for (const ausnahme of event.exception?.values ?? []) {
-    if (ausnahme.value) ausnahme.value = bereinigeFehlertext(ausnahme.value);
+  const ausnahmen = event.exception?.values ?? [];
+  // A failed query arrives together with its cause, the error of the database itself.
+  const abfrage = ausnahmen.some(({ value }) => value?.includes(ABFRAGE));
+  for (const ausnahme of ausnahmen) {
+    if (ausnahme.value) ausnahme.value = bereinigeFehlertext(abfrage ? ohneAbgelehntenWert(ausnahme.value) : ausnahme.value);
   }
   if (event.message) event.message = bereinigeFehlertext(event.message);
   if (event.extra && Array.isArray(event.extra.arguments)) {
@@ -61,6 +85,7 @@ export function sentryOptionen(): NodeOptions {
     },
     beforeBreadcrumb: (breadcrumb: Breadcrumb) => (breadcrumb.category === "console" ? null : breadcrumb),
     beforeSend: bereinigeEreignis,
+    integrations: [einladungenEntfernen],
   };
 }
 
@@ -91,7 +116,7 @@ export function meldeKonsolenfehler(
       fehler.name = "console.error";
       Error.captureStackTrace(fehler, melde);
     }
-    melder.captureException(fehler, { level: "error", extra: { arguments: texte } });
+    melder.captureException(ohneAbfragewerte(fehler), { level: "error", extra: { arguments: texte } });
   };
   konsole.error = melde;
 }

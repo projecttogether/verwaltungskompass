@@ -29,7 +29,7 @@ The selector-parser override takes compatible 6.1 security fixes where the
 Tailwind typography plugin pins an older 6.x release. The legacy
 `@esbuild-kit/core-utils` loader used by drizzle-kit is constrained to patched
 esbuild 0.25; its transform-only usage is checked with `drizzle-kit export`.
-TypeScript ESLint's `typescript-estree` gets minimatch 11, which fixes
+TypeScript ESLint's `typescript-estree` gets minimatch 11.0.25 or later, which fixes
 [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249); it only
 calls `minimatch(path, pattern, { dot: true })`, which minimatch 11 keeps.
 Sentry's `bundler-plugins` gets glob 15, which fixes
@@ -45,9 +45,9 @@ CI at moderate severity. The full audit still needs review; a dependency-package
 count is not a count of independently exploitable application vulnerabilities.
 
 The tooling tree also uses minimatch 3 through ESLint and its plugins. That line
-is outside the advisory's affected range (7.0.0 to below 11.0.1). Do not replace
+is outside the affected ranges, which start at 7.0.0. Do not replace
 minimatch 3 with 11 globally: its module interface is incompatible with those
-consumers. As of 7 November 2026, `npm audit` reports no findings. CI runs lint
+consumers. As of 2 January 2027, `npm audit` reports no findings. CI runs lint
 on repository-controlled patterns without provider or deployment secrets, using
 a read-only GitHub token.
 

@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lte,
 import type { Datenbank } from "./db";
 import { anonymeGruppe, bewertung, einheit, einladung, freigabe, mitglied, organisation, user, zugehoerigkeit } from "./db/schema";
 import { leseBestehendenBewertungStand } from "./bewertung";
+import { MAX_SPEICHER_PRO_KONTO } from "./bewertungen";
 import { ALTE_GRUPPE, werteAnonymAus, type AnonymeWerte } from "./anonyme-auswertung";
 import { anonymerBericht, namentlicherBericht, type Bericht, type BerichtAuswahl } from "./bericht";
 import { berechneBeteiligung, erreichteStufen } from "./beteiligung";
@@ -13,6 +14,7 @@ const gruppe = { id: organisation.id, name: organisation.name, modus: organisati
 const ungueltig = "Die Einladung ist abgelaufen, wurde bereits verwendet oder gehört zu einer anderen E-Mail-Adresse.";
 const geaendert = "Die Sichtbarkeit wurde inzwischen geändert. Bitte laden Sie die Seite neu und prüfen Sie sie.";
 const neueBewertung = (wofuer: string) => `Diese Bewertung wurde bereits ${wofuer} freigegeben. Bitte starten Sie zum Schutz der anderen Mitglieder eine neue Bewertung.`;
+const freigabenVoll = "Ihr Speicherplatz für freigegebene Kataloge ist voll. Bitte ziehen Sie eine ältere Freigabe zurück.";
 const MAX_EINHEITEN = 200;
 const verweigert = "Organisation oder Freigabe nicht gefunden.";
 
@@ -327,10 +329,17 @@ export function erstelleOrganisationen({ db, mail, baseURL, jetzt = () => new Da
           const [gezaehlt] = await tx.select({ gruppe: anonymeGruppe.gruppe }).from(anonymeGruppe).where(eq(anonymeGruppe.bewertungId, a.bewertung)).limit(1);
           if (gezaehlt) return { fehler: neueBewertung("für einen Durchschnitt") };
         }
+        const katalog = anonym ? null : b.katalog;
+        if (katalog) {
+          // Each share stores its own copy. Without a limit, sharing one large catalogue into many organisations fills the disk.
+          const [{ belegt }] = await tx.select({ belegt: sql<number>`coalesce(sum(pg_column_size(${freigabe.katalog})), 0)`.mapWith(Number) })
+            .from(freigabe).where(eq(freigabe.userId, userId));
+          if (belegt + Buffer.byteLength(JSON.stringify(katalog)) > MAX_SPEICHER_PRO_KONTO) return { fehler: freigabenVoll };
+        }
         await tx.update(bewertung).set({ bindung }).where(eq(bewertung.id, a.bewertung));
         const [neu] = await tx.insert(freigabe).values({
           orgId: id, userId, bewertungId: a.bewertung, geteiltAm: jetzt(), stand,
-          katalog: anonym ? null : b.katalog,
+          katalog,
         }).onConflictDoNothing().returning({ id: freigabe.orgId });
         return neu ?? { fehler: "Diese Bewertung ist schon freigegeben." };
       });

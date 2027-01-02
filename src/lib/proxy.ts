@@ -33,3 +33,9 @@ function ipv6Netz(ip: string): string {
   }
   return `${zahlen.slice(0, 4).map((zahl) => zahl.toString(16)).join(":")}::/64`;
 }
+
+/** At server start: without the header one visitor can use up everyone's limits, and nothing else shows it. */
+export function meldeProxyEinstellung(env: Record<string, string | undefined> = process.env) {
+  if (env.NODE_ENV !== "production" || proxyIpHeaders(env).length > 0) return;
+  console.warn("TRUSTED_PROXY_IP_HEADER fehlt oder ist ungültig: Alle Besucher teilen sich die Limits für KI-Anfragen und Anmeldecodes. Hinter einem Reverse Proxy bitte setzen.");
+}

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { leseKiEinstellungen } from "./ai-config";
-import { erzeugeKiText, streameKiText, type KiAuftrag, type KiEnde, type KiRoute } from "./ki-anbieter";
+import { erzeugeKiText, ohneAnbietertext, streameKiText, type KiAuftrag, type KiEnde, type KiRoute } from "./ki-anbieter";
 import { leseKiAnfrage } from "./beratung-anfrage";
 import { pruefeKiLimit, reserviereKiAnfrage } from "./ki-limit";
 import { readAdvicePrompt } from "./beratung-prompt";
@@ -44,20 +44,30 @@ export interface KiRouteAuftrag<S extends z.ZodType> {
 const hatDokumente = (body: unknown) =>
   typeof body === "object" && body !== null && "dokumente" in body && Array.isArray(body.dokumente) && body.dokumente.length > 0;
 
+/** JSON.parse quotes the text around the error, here a piece of the reply. */
+function istJsonFehler(fehler: unknown): boolean {
+  return fehler instanceof Error && (fehler instanceof SyntaxError || istJsonFehler(fehler.cause));
+}
+
 const nichtVerfuegbar = () => NextResponse.json({ error: "KI-Beratung ist derzeit nicht verfügbar." }, { status: 500 });
 
 /**
- * Answers an advice request in a fixed order: AI settings (503), request budget (429),
- * body and schema (413/400), the route's preparation, a provider slot (waits up to 90 seconds,
- * then 429), the provider call, and the response. Dashes in the reply become commas
+ * Answers an advice request in a fixed order: AI settings (503), JSON content type (415), request
+ * budget (429), body and schema (413/400), the route's preparation, a provider slot (waits up to
+ * 90 seconds, then 429), the provider call, and the response. Dashes in the reply become commas
  * (gedankenstriche.ts). The slot is given back on every path, also when the browser cancels a
- * streamed reply. A request whose body has `dokumente` never searches the web, never caches the
- * conversation and never logs the provider's error, whatever the route asks for.
+ * streamed reply. A request whose body has `dokumente` never searches the web and never caches the
+ * conversation, whatever the route asks for. Logged errors never repeat the request or the reply.
  */
 export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auftrag: KiRouteAuftrag<S>): Promise<Response> {
   const ki = leseKiEinstellungen(process.env, req.headers.get("X-KI-Anbieter"));
   if (!ki) {
     return NextResponse.json({ code: "AI_UNAVAILABLE", error: "Die gewählte KI-Beratung ist nicht verfügbar." }, { status: 503 });
+  }
+  // Other websites can send JSON only after a CORS preflight, which this app never grants. Without
+  // this check, any page could start paid AI calls from its visitors' browsers.
+  if (!/^application\/json\s*(;|$)/i.test(req.headers.get("Content-Type") ?? "")) {
+    return NextResponse.json({ error: "Ungültige Beratungsanfrage." }, { status: 415 });
   }
   const limit = await pruefeKiLimit(req);
   if (limit) return limit;
@@ -65,8 +75,9 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
   const body = await leseKiAnfrage(req, auftrag.schema);
   if (body instanceof Response) return body;
   const vertraulich = hatDokumente(body);
-  // Provider errors can echo request data. Keep document text out of logs and stream errors.
-  const fehler = (e: unknown) => vertraulich ? new Error("Fehler bei einer Anfrage mit Dokumenten.") : e;
+  // Provider errors can echo request data, and broken JSON is quoted in its error. The log and the
+  // failed stream get neither; without attachments, the conversation can still quote a document.
+  const fehler = (e: unknown) => istJsonFehler(e) ? new Error("Die KI-Antwort enthält ungültiges JSON.") : ohneAnbietertext(e);
   const aufgabe = await auftrag.vorbereiten(body);
   if (aufgabe instanceof Response) return aufgabe;
 

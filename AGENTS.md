@@ -40,6 +40,7 @@ explicitly changes them.
 | Order of every advice request, provider slot release | `src/lib/ki-anfrage.ts` |
 | AI request limits | `src/lib/ki-limit.ts` |
 | Optional error reports to Sentry: data exclusions, cleaning, console reports | `src/lib/sentry-config.ts`, started in `src/instrumentation.ts` |
+| Keeping the values of failed database queries out of the log | `src/lib/protokoll.ts`, started in `src/instrumentation.ts` |
 | Saved assessment format, validation, overview, and comparison | `src/lib/bewertung.ts` |
 | Optional account availability | `src/lib/konto-config.ts` |
 | Account services wiring (auth, database, mail); test override | `src/lib/konto-dienste.ts` |

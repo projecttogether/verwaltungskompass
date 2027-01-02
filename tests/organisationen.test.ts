@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import test from "node:test";
@@ -6,7 +7,9 @@ import { anfrage, anmelden, beispielStand, testKonten } from "./konto-fixtures";
 import { katalog } from "./fixtures";
 import { POST } from "../src/app/api/organisationen/route";
 import { leseMitglied } from "../src/lib/konto-dienste";
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
+import { MAX_SPEICHER_PRO_KONTO } from "../src/lib/bewertungen";
 import { erstelleOrganisationen } from "../src/lib/organisationen";
 import { anonymeGruppe, freigabe, schema, user, zugehoerigkeit } from "../src/lib/db/schema";
 import { LINK_TAGE } from "../src/lib/organisation";
@@ -352,4 +355,47 @@ test("units have their own links, prepared details and averages", async t => {
   zeit += LINK_TAGE * 86400_000;
   assert.equal(await org.einladung(null, letzter), undefined, "links expire");
   await abgelehnt("fremd", { aktion: "beitreten", einladung: letzter, modus: "anonym" });
+});
+
+test("sharing a large catalogue into many organisations cannot fill the database", async t => {
+  const { dienste, schliessen } = await testKonten();
+  t.after(schliessen);
+  const person = { id: "a", email: "a@example.org" };
+  await dienste.db.insert(user).values({ ...person, name: "a" });
+  // Random text does not compress, so each copy takes about 3.5 MiB.
+  const [massnahme] = katalog().massnahmen;
+  const gross = { ...katalog(), massnahmen: Array.from({ length: 30 }, () => ({ ...massnahme, beschreibung: randomBytes(90_000).toString("base64") })) };
+  const b = await dienste.bewertungen.erstelle(person.id, beispielStand({ katalog: gross }));
+  assert.ok(typeof b === "object");
+  const teile = async () => {
+    const o = await dienste.organisationen.ausfuehren(person, { aktion: "erstellen", name: "Kommune", modus: "namentlich" });
+    assert.ok("id" in o);
+    return { id: o.id, ergebnis: await dienste.organisationen.ausfuehren(person, { aktion: "freigeben", id: o.id, modus: "namentlich", bewertung: b.id, revision }) };
+  };
+  let revision = 1;
+  const geteilt: string[] = [];
+  for (let i = 0; i < 8; i++) {
+    const { id, ergebnis } = await teile();
+    if ("fehler" in ergebnis) { assert.match(ergebnis.fehler, /Speicherplatz .* ist voll/); break; }
+    geteilt.push(id);
+  }
+  assert.ok(geteilt.length >= 3 && geteilt.length < 8, `${geteilt.length} copies fit`);
+  const [{ belegt }] = await dienste.db.select({ belegt: sql<string>`sum(pg_column_size(${freigabe.katalog}))` }).from(freigabe);
+  assert.ok(Number(belegt) <= MAX_SPEICHER_PRO_KONTO);
+
+  // An account from before the limit keeps everything and can still read, change and delete it.
+  const weitere: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const { id } = await teile();
+    await dienste.db.execute(sql`insert into freigabe select ${id}, user_id, bewertung_id, stand, katalog, geteilt_am from freigabe where org_id = ${geteilt[0]}`);
+    weitere.push(id);
+  }
+  assert.ok((await dienste.organisationen.freigabe(person.id, weitere[0], b.id))?.katalog);
+  assert.ok(typeof await dienste.bewertungen.aktualisiere(person.id, b.id, beispielStand({ katalog: katalog() }), 1) === "object");
+  for (const id of [...weitere, geteilt[0]]) {
+    assert.ok("id" in await dienste.organisationen.ausfuehren(person, { aktion: "zurueckziehen", id, bewertung: b.id }));
+  }
+  assert.ok(typeof await dienste.bewertungen.aktualisiere(person.id, b.id, beispielStand({ katalog: gross }), 2) === "object");
+  revision = 3;
+  assert.ok("id" in (await teile()).ergebnis, "withdrawing a share frees its space");
 });

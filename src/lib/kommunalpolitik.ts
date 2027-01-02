@@ -146,11 +146,18 @@ export async function ladeRatsdokumente(ags: string, jetzt: Date, abruf: Abruf =
 export interface KommunalpolitikDienst {
   /** Liefert frische Daten aus dem Zwischenspeicher oder lädt sie; gleichzeitige Aufrufe teilen sich einen Abruf. */
   lade(ags: string): Promise<Kommunalpolitik>;
-  /** Startet das Laden im Hintergrund, ohne zu warten. */
+  /** Startet das Laden im Hintergrund, ohne zu warten; entfällt, wenn schon viele Abrufe laufen. */
   vorabladen(ags: string): void;
   /** Wartet höchstens wartezeitMs; liefert null, wenn die Daten bis dahin nicht vorliegen. */
   fuerBeratung(ags: string, wartezeitMs: number): Promise<Kommunalpolitik | null>;
 }
+
+/**
+ * Lookups running at once before background loading pauses. Anyone can request
+ * `GET /api/kommunaldaten` for thousands of municipalities, and each lookup sends several
+ * outbound requests. Skipped data is loaded when the advice asks for it.
+ */
+export const MAX_ABRUFE_IM_HINTERGRUND = 10;
 
 export function erstelleKommunalpolitik(optionen: { speicher: () => Zwischenspeicher; abruf?: Abruf; jetzt?: () => Date }): KommunalpolitikDienst {
   const abruf = optionen.abruf ?? fetch;
@@ -183,7 +190,10 @@ export function erstelleKommunalpolitik(optionen: { speicher: () => Zwischenspei
 
   return {
     lade,
-    vorabladen(ags) { lade(ags).catch((fehler) => console.error("Kommunalpolitik:", fehler)); },
+    vorabladen(ags) {
+      if (laufend.size >= MAX_ABRUFE_IM_HINTERGRUND) return;
+      lade(ags).catch((fehler) => console.error("Kommunalpolitik:", fehler));
+    },
     async fuerBeratung(ags, wartezeitMs) {
       let zeitgeber: ReturnType<typeof setTimeout> | undefined;
       const abgelaufen = new Promise<null>((resolve) => { zeitgeber = setTimeout(() => resolve(null), wartezeitMs); });

@@ -64,7 +64,7 @@ test("catalogue JSON selects only this search's hits and citations, including be
   const anfragen = await mitSuche(t, [
     PAUSIERT.replace(ende("pause_turn"), treffer + ende("pause_turn")), mitText(antwort), mitText(antwort, false),
   ]);
-  const anfrage = () => katalogRoute(new NextRequest("http://localhost/api/katalog", { method: "POST", body: JSON.stringify({ ...kontext, bisherigerKatalog: alt }) }));
+  const anfrage = () => katalogRoute(new NextRequest("http://localhost/api/katalog", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...kontext, bisherigerKatalog: alt }) }));
   const vorher = new Date().toISOString().slice(0, 10);
   const response = await anfrage();
   assert.equal(response.status, 200);
@@ -112,7 +112,7 @@ test("a reply still paused by the search after the last resumption reaches the b
 test("a catalogue still paused after the last resumption cannot replace the accepted one", async (t) => {
   const anfragen = await mitSuche(t, [PAUSIERT, PAUSIERT, mitText(JSON.stringify(katalog()), true, "pause_turn")]);
   t.mock.method(console, "error", () => {});
-  const res = await katalogRoute(new NextRequest("http://localhost/api/katalog", { method: "POST", body: JSON.stringify(kontext) }));
+  const res = await katalogRoute(new NextRequest("http://localhost/api/katalog", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(kontext) }));
   assert.equal(anfragen.length, 3);
   assert.equal(res.status, 500);
 });

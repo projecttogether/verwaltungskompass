@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as Sentry from "@sentry/nextjs";
 import type { ErrorEvent } from "@sentry/nextjs";
+import { onRequestError } from "../src/instrumentation";
+import { setzeEnv } from "./fixtures";
 import { bereinigeFehlertext, meldeKonsolenfehler, sentryAktiv, sentryOptionen } from "../src/lib/sentry-config";
 
 test("error reports stay off without SENTRY_DSN", () => {
@@ -77,12 +80,12 @@ test("reports are cleaned before sending, and cancelled AI requests are not repo
   const event = {
     type: undefined,
     message: "Datenbankfehler für anna@beispiel.de",
-    exception: { values: [{ type: "Error", value: datenbankfehler.message }] },
+    exception: { values: [{ type: "error", value: 'invalid input syntax for type json: "Haushaltsentwurf"' }, { type: "Error", value: datenbankfehler.message }] },
     extra: { arguments: ["Konto-Anfrage fehlgeschlagen:", { query: "select 1", params: ["anna@beispiel.de"] }] },
   } satisfies ErrorEvent;
   const gesendet = beforeSend(event, { originalException: datenbankfehler }) as ErrorEvent;
   assert.equal(gesendet.message, "Datenbankfehler für [E-Mail]");
-  assert.equal(gesendet.exception?.values?.[0].value, "Failed query (details removed)");
+  assert.deepEqual(gesendet.exception?.values?.map((a) => a.value), ["invalid input syntax for type json", "Failed query (details removed)"]);
   assert.deepEqual(gesendet.extra?.arguments, ["Konto-Anfrage fehlgeschlagen:"]);
 
   const abbrueche = [
@@ -96,4 +99,44 @@ test("reports are cleaned before sending, and cancelled AI requests are not repo
   }
   const anbieterfehler = new Error("OpenAI-Stream ohne Abschluss beendet");
   assert.notEqual(beforeSend({ type: undefined }, { originalException: anbieterfehler }), null);
+});
+
+test("a sent report holds neither query values nor invitation links", async (t) => {
+  setzeEnv(t, { SENTRY_DSN: "https://schluessel@sentry.example/1" });
+  const gesendet: string[] = [];
+  Sentry.init({
+    ...sentryOptionen(), dsn: process.env.SENTRY_DSN, tracesSampleRate: 1,
+    transport: () => ({ send: async (umschlag: unknown) => { gesendet.push(JSON.stringify(umschlag)); return {}; }, flush: async () => true }),
+  });
+  t.after(() => Sentry.close());
+  const abfragefehler = () => {
+    // A line of the conversation that looks like a line of a call stack.
+    const text = "Notiz\n    at Haushaltsentwurf (Musterstadt.ts:1:2)\n Ende";
+    const fehler = new Error(`Failed query: insert into "bewertung" values ($1)\nparams: ${text}`, { cause: new Error(`invalid input syntax for type json: "${text}"`) });
+    return fehler;
+  };
+  const konsole = { error() {} };
+  meldeKonsolenfehler(Sentry, konsole);
+  (konsole.error as (...argumente: unknown[]) => void)("Konto-Anfrage fehlgeschlagen:", abfragefehler());
+  // Next.js names the trace of a page that fails after its address.
+  const adresse = { name: "GET /konto/einladung/geheimer-link", attributes: { "sentry.source": "route", "url.full": "https://kompass.example/anmelden?weiter=%2Fkonto%2Feinladung%2Fgeheimer-link&x=1" } };
+  await Sentry.startSpan(adresse, () => onRequestError(abfragefehler(), { path: "/konto/einladung/geheimer-link?x=1", method: "GET", headers: {} },
+    { routerKind: "App Router", routePath: "/konto/einladung/[id]", routeType: "render", renderSource: "react-server-components", revalidateReason: undefined }));
+  await Sentry.flush(2000);
+
+  const pakete = gesendet.map((e) => JSON.parse(e) as [object, [{ type: string }, ErrorEvent][]]);
+  assert.ok(pakete.some(([, teile]) => teile.some(([{ type }]) => type === "span")), "the trace arrives");
+  assert.match(JSON.stringify(pakete.map(([kopf]) => kopf)), /"transaction":"GET \/konto\/einladung\/\[id\]"/);
+  const berichte = pakete.flatMap(([, teile]) => teile).map(([, teil]) => teil).filter((teil) => teil.exception);
+  // Sentry adds the code around each call, here this test with its made-up text.
+  for (const frame of berichte.flatMap((b) => b.exception!.values!).flatMap((a) => a.stacktrace?.frames ?? [])) {
+    delete frame.pre_context; delete frame.context_line; delete frame.post_context;
+  }
+  assert.doesNotMatch(JSON.stringify(pakete), /Haushaltsentwurf|Musterstadt|geheimer-link/);
+  assert.equal(berichte.length, 2);
+  for (const { exception } of berichte) {
+    assert.deepEqual(exception?.values?.map((a) => a.value), ["invalid input syntax for type json", "Failed query (details removed)"]);
+    assert.match(JSON.stringify(exception), /sentry-config\.test/, "the place in the code stays");
+  }
+  assert.equal(berichte[1].contexts?.nextjs?.request_path, "/konto/einladung/[id]");
 });
