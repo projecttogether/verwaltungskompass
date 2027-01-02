@@ -3,6 +3,7 @@ import { and, eq, isNotNull, lte, or } from "drizzle-orm";
 import type { Datenbank } from "./db";
 import { bewertung, einladung, freigabe, mitglied, session, user, verification } from "./db/schema";
 import { loeschcodeMail, type MailVersand } from "./mail";
+import { geraeteCodeSchluessel } from "./anmelde-geraet";
 
 export const WIEDERHERSTELLUNG_TAGE = 30;
 const LOESCHCODE_MINUTEN = 10;
@@ -48,7 +49,8 @@ export function erstelleKontoVerwaltung(options: { db: Datenbank; mail: MailVers
         : and(eq(mitglied.userId, userId), isNotNull(mitglied.loeschungBeantragtAm));
       const [vorgemerkt] = await tx.select({ userId: mitglied.userId }).from(mitglied).where(bedingung).for("update");
       if (!vorgemerkt) return false;
-      await tx.delete(user).where(eq(user.id, userId));
+      const [konto] = await tx.delete(user).where(eq(user.id, userId)).returning({ email: user.email });
+      if (konto) await tx.delete(verification).where(eq(verification.identifier, geraeteCodeSchluessel(`sign-in-otp-${konto.email}`)));
       return true;
     });
   }

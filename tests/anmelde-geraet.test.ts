@@ -188,27 +188,39 @@ test("a copied or re-signed proof gives no second allowance", async (t) => {
   for (let i = 0; i < 5; i++) assert.equal((await fremd.fordereAn("bea@kommune.example")).status, 200);
 
   assert.equal((await anna.fordereAn("bea@kommune.example")).status, 429, "Anna's proof does not count for another address");
-  const andererSchluessel = erstelleGeraeteNachweis("another-secret-".padEnd(40, "x"), Date.now).ergaenze(undefined, "anna@kommune.example");
+  const [{ id }] = await konten.dienste.db.select().from(user);
+  const andererSchluessel = erstelleGeraeteNachweis("another-secret-".padEnd(40, "x"), Date.now).ergaenze(undefined, id);
   fremd.cookies.set("better-auth.geraet", andererSchluessel);
   assert.equal((await fremd.fordereAn("anna@kommune.example")).status, 429, "a proof from before a secret change is worthless");
   fremd.cookies.set("better-auth.geraet", echt);
   assert.equal((await fremd.fordereAn("anna@kommune.example")).status, 200, "the genuine proof does count");
 });
 
-test("after an account is removed its proof opens nothing and the database keeps no trace", async (t) => {
+test("the proof ends with its account, also after signing up again, and the database keeps no trace", async (t) => {
   const konten = await testKonten();
   t.after(konten.schliessen);
   const b = await bekannterBrowser(konten);
+  const altesCookie = b.cookies.get("better-auth.geraet")!;
   const { db, konten: verwaltung } = konten.dienste;
   const [{ id }] = await db.select().from(user);
   await verwaltung.beantrageLoeschung(id);
+  // Until the removal the owner must be able to sign in and restore the account.
+  await b.fordereAn();
+  const offen = letzterCode(konten.mails);
+  assert.equal((await db.select().from(verification))[0].identifier, `geraet-sign-in-otp-${INHABERIN}`);
   assert.equal(await verwaltung.loescheEndgueltig(id), true);
+  for (const tabelle of [user, session, verification]) assert.equal((await db.select().from(tabelle)).length, 0);
+  assert.notEqual((await b.melde(offen)).status, 200, "a pending code goes with the account");
 
-  assert.equal(await (await b.sende("/api/auth/get-session")).json(), null);
-  assert.notEqual((await b.melde("123456")).status, 200);
-  assert.equal((await db.select().from(user)).length, 0);
-  assert.equal((await db.select().from(session)).length, 0);
-  assert.equal((await db.select().from(verification)).length, 0);
+  // Someone signs up with the address again: the old proof selects the shared allowance.
+  const neu = browser(konten);
+  await neu.fordereAn();
+  assert.equal((await neu.melde(letzterCode(konten.mails))).status, 200);
+  // The first sign-in and the new sign-up used two of the five shared codes.
+  for (let i = 0; i < 3; i++) assert.equal((await browser(konten).fordereAn()).status, 200);
+  b.cookies.set("better-auth.geraet", altesCookie);
+  assert.equal((await b.fordereAn()).status, 429);
+  assert.equal((await neu.fordereAn()).status, 200, "the new account's own proof counts");
 });
 
 test("existing sessions get the proof when they renew, and codes sent before keep working", async (t) => {
@@ -229,30 +241,30 @@ test("existing sessions get the proof when they renew, and codes sent before kee
   assert.equal((await b.melde(code)).status, 200, "a code from the shared allowance still signs in");
 });
 
-test("the proof holds for its address and secret, for a year, and names nobody", () => {
+test("the proof holds for its account and secret, for a year", () => {
   let jetzt = Date.parse("2027-01-04T08:00:00Z");
   const nachweis = erstelleGeraeteNachweis("geheim-a", () => jetzt);
-  const wert = nachweis.ergaenze(undefined, "Anna@Kommune.example ");
-  assert.equal(nachweis.gilt(wert, "anna@kommune.example"), true);
-  assert.equal(nachweis.gilt(wert, "bea@kommune.example"), false);
-  assert.equal(erstelleGeraeteNachweis("geheim-b", () => jetzt).gilt(wert, "anna@kommune.example"), false);
-  assert.doesNotMatch(wert, /anna|kommune/i);
+  const wert = nachweis.ergaenze(undefined, "anna");
+  assert.equal(nachweis.gilt(wert, "anna"), true);
+  assert.equal(nachweis.gilt(wert, "bea"), false);
+  assert.equal(erstelleGeraeteNachweis("geheim-b", () => jetzt).gilt(wert, "anna"), false);
+  assert.doesNotMatch(wert, /anna/);
   for (const kaputt of [undefined, "", ".", "x", wert.slice(0, -1), wert.replace(/^\d+/, (tag) => String(Number(tag) - 1)), `0${wert}`]) {
-    assert.equal(nachweis.gilt(kaputt, "anna@kommune.example"), false);
+    assert.equal(nachweis.gilt(kaputt, "anna"), false);
   }
 
-  // Renewing replaces the entry; other addresses stay, up to five.
+  // Renewing replaces the entry; other accounts stay, up to five.
   let mehrere = wert;
   jetzt += TAG;
-  for (const name of ["anna", "b", "c", "d", "e"]) mehrere = nachweis.ergaenze(mehrere, `${name}@kommune.example`);
+  for (const name of ["anna", "b", "c", "d", "e"]) mehrere = nachweis.ergaenze(mehrere, name);
   assert.equal(mehrere.split(".").length, 5);
-  assert.equal(nachweis.gilt(mehrere, "anna@kommune.example"), true);
-  mehrere = nachweis.ergaenze(mehrere, "f@kommune.example");
+  assert.equal(nachweis.gilt(mehrere, "anna"), true);
+  mehrere = nachweis.ergaenze(mehrere, "f");
   assert.equal(mehrere.split(".").length, 5);
-  assert.equal(nachweis.gilt(mehrere, "anna@kommune.example"), false, "the oldest entry gives way");
+  assert.equal(nachweis.gilt(mehrere, "anna"), false, "the oldest entry gives way");
 
   jetzt += (GERAET_TAGE - 1) * TAG;
-  assert.equal(nachweis.gilt(mehrere, "f@kommune.example"), true);
+  assert.equal(nachweis.gilt(mehrere, "f"), true);
   jetzt += TAG;
-  assert.equal(nachweis.gilt(mehrere, "f@kommune.example"), false);
+  assert.equal(nachweis.gilt(mehrere, "f"), false);
 });

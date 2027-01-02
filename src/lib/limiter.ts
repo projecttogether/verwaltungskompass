@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 /** Expired counters are removed at least this often, so client IPs and addresses do not linger in memory. */
 export const LIMITER_BEREINIGUNG_MS = 60_000;
 
@@ -7,6 +9,9 @@ export function erstelleLimiter(jetzt: () => number = Date.now, maxEintraege = 1
   const fenster = new Map<string, { bis: number; anzahl: number }>();
   let naechsteBereinigung = -Infinity;
   let timer: ReturnType<typeof setInterval> | null = null;
+  // A timer keeps the async context it starts in. Started inside a request, it would hold that
+  // request's headers and body for as long as it runs.
+  const ausserhalbDerAnfrage = AsyncLocalStorage.snapshot();
 
   /** Removes expired counters. Returns the earliest end of the remaining windows. */
   function bereinige(t = jetzt()): number {
@@ -42,7 +47,7 @@ export function erstelleLimiter(jetzt: () => number = Date.now, maxEintraege = 1
       fenster.set(schluessel, { bis: t + grenze.fensterMs, anzahl: 1 });
       if (!timer) {
         // Without further requests, expired counters still go within a minute.
-        timer = setInterval(() => bereinige(), LIMITER_BEREINIGUNG_MS);
+        timer = ausserhalbDerAnfrage(() => setInterval(() => bereinige(), LIMITER_BEREINIGUNG_MS));
         timer.unref?.();
       }
       return null;

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { NextRequest } from "next/server";
 import { AnfrageFehler, leseBegrenztesJson } from "../src/lib/anfrage";
 import { gleicheHerkunft } from "../src/lib/konto-http";
@@ -78,6 +79,17 @@ test("capacity cannot evict active counters, and each entry expires in its own w
   now = 1000;
   assert.equal(limiter.zaehle("c", { max: 1, fensterMs: 1000 }), null);
   assert.equal(limiter.zaehle("b", { max: 1, fensterMs: 1000 }), 1);
+});
+
+test("the cleanup timer does not hold on to the request that started it", (t) => {
+  const anfrage = new AsyncLocalStorage<string>();
+  const limiter = erstelleLimiter();
+  const echt = globalThis.setInterval;
+  let kontext: string | undefined = "no timer";
+  globalThis.setInterval = ((...args: Parameters<typeof echt>) => { kontext = anfrage.getStore(); return echt(...args); }) as typeof echt;
+  t.after(() => { globalThis.setInterval = echt; limiter.zuruecksetzen(); });
+  anfrage.run("headers and body", () => limiter.zaehle("a", { max: 1, fensterMs: 1000 }));
+  assert.equal(kontext, undefined);
 });
 
 test("expired counters are removed regularly, not only when the limiter is full", () => {

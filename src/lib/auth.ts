@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { proxyIpHeaders } from "./proxy";
 import { betterAuth } from "better-auth";
+import { eq } from "drizzle-orm";
 import { parseCookies } from "better-auth/cookies";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
@@ -10,7 +11,7 @@ import { user, session, account, verification, einwilligung } from "./db/schema"
 import { einwilligungsFassung } from "./inhalte";
 import { anmeldecodeMail, type MailVersand } from "./mail";
 import { erstelleLimiter } from "./limiter";
-import { erstelleGeraeteNachweis, GERAET_TAGE } from "./anmelde-geraet";
+import { erstelleGeraeteNachweis, geraeteCodeSchluessel, GERAET_TAGE } from "./anmelde-geraet";
 
 export const SITZUNG_TAGE = 30;
 export const CODE_MINUTEN = 10;
@@ -26,9 +27,6 @@ const CODES_PRO_ADRESSE = { max: 5, fensterMs: 10 * 60_000 };
 const CODES_PRO_TAG = { max: 20, fensterMs: 24 * 60 * 60_000 };
 
 const CODE_SCHLUESSEL = "sign-in-otp-";
-// Better Auth builds every key from a fixed code type and the address as typed. A prefix in
-// front of the type is therefore out of reach for any address someone could send.
-const GERAET_PRAEFIX = "geraet-";
 
 /** The legal texts the sign-in page showed must still be the current ones. Throws otherwise. */
 function pruefeEinwilligung(body: Record<string, unknown> | undefined) {
@@ -59,12 +57,28 @@ export function erstelleAuth(options: {
   const kontingente = { bekannt: erstelleKontingent(), fremd: erstelleKontingent() };
 
   const nachweis = erstelleGeraeteNachweis(options.secret, uhr);
-  const sicher = options.baseURL.startsWith("https://");
+  const sicher = new URL(options.baseURL).protocol === "https:";
   const nachweisCookie = `${sicher ? "__Secure-" : ""}better-auth.geraet`;
   // The storage key of a code is chosen without access to the request, hence the async context.
-  const anfrageHeaders = new AsyncLocalStorage<Headers>();
-  const nachweisWert = () => parseCookies(anfrageHeaders.getStore()?.get("cookie") ?? "").get(nachweisCookie);
-  const bekannterBrowser = (email: string) => nachweis.gilt(nachweisWert(), email);
+  const anfrage = new AsyncLocalStorage<{ headers: Headers; konten: Map<string, Promise<string | null>> }>();
+  const nachweisWert = () => parseCookies(anfrage.getStore()?.headers.get("cookie") ?? "").get(nachweisCookie);
+
+  async function pruefeBrowser(email: string): Promise<string | null> {
+    const wert = nachweisWert();
+    if (!nachweis.moeglich(wert)) return null;
+    const [konto] = await options.db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1);
+    // The same work with and without an account, so a made-up proof does not tell them apart.
+    const gilt = nachweis.gilt(wert, konto?.id ?? "");
+    return konto && gilt ? konto.id : null;
+  }
+  /** ID of the address's account if this browser signed in to it before. Decided once per request. */
+  function bekanntesKonto(adresse: string): Promise<string | null> {
+    const email = adresse.trim().toLowerCase();
+    const konten = anfrage.getStore()?.konten;
+    const ergebnis = konten?.get(email) ?? pruefeBrowser(email);
+    konten?.set(email, ergebnis);
+    return ergebnis;
+  }
 
   const auth = betterAuth({
     appName: "VerwaltungsKompass",
@@ -82,7 +96,7 @@ export function erstelleAuth(options: {
         overrides: {
           [CODE_SCHLUESSEL]: {
             // Without a code of its own, a known browser falls back to the shared one.
-            hash: async (schluessel) => (bekannterBrowser(schluessel.slice(CODE_SCHLUESSEL.length)) ? GERAET_PRAEFIX + schluessel : schluessel),
+            hash: async (schluessel) => ((await bekanntesKonto(schluessel.slice(CODE_SCHLUESSEL.length))) ? geraeteCodeSchluessel(schluessel) : schluessel),
           },
         },
       },
@@ -125,20 +139,23 @@ export function erstelleAuth(options: {
         if (!codeAnfrage) return;
         const email = typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
         if (!email) return;
-        const { proAdresse, proTag } = kontingente[bekannterBrowser(email) ? "bekannt" : "fremd"];
-        if (proAdresse.zaehle(email, CODES_PRO_ADRESSE) !== null) {
+        // Known browsers count by account ID, so no address outlives its account here.
+        const kontoId = await bekanntesKonto(email);
+        const { proAdresse, proTag } = kontingente[kontoId ? "bekannt" : "fremd"];
+        const schluessel = kontoId ?? email;
+        if (proAdresse.zaehle(schluessel, CODES_PRO_ADRESSE) !== null) {
           throw new APIError("TOO_MANY_REQUESTS", { message: "Zu viele Codes für diese Adresse. Bitte warten Sie einige Minuten.", code: "CODES_PRO_ADRESSE" });
         }
-        if (proTag.zaehle(email, CODES_PRO_TAG) !== null) {
+        if (proTag.zaehle(schluessel, CODES_PRO_TAG) !== null) {
           throw new APIError("TOO_MANY_REQUESTS", { message: "Für diese Adresse wurden heute zu viele Codes angefordert. Bitte versuchen Sie es morgen erneut.", code: "CODES_PRO_TAG" });
         }
       }),
       // Every new or renewed session renews the proof, so members who are already signed in
       // get it on their next visit. Nothing is set before a sign-in succeeded.
       after: createAuthMiddleware(async (ctx) => {
-        const email = ctx.context.newSession?.user.email;
-        if (!email) return;
-        ctx.setCookie(nachweisCookie, nachweis.ergaenze(nachweisWert(), email), {
+        const kontoId = ctx.context.newSession?.user.id;
+        if (!kontoId) return;
+        ctx.setCookie(nachweisCookie, nachweis.ergaenze(nachweisWert(), kontoId), {
           httpOnly: true, secure: sicher, sameSite: "lax", path: "/api/auth", maxAge: GERAET_TAGE * 24 * 60 * 60,
         });
       }),
@@ -158,7 +175,7 @@ export function erstelleAuth(options: {
       }),
     ],
   });
-  return { ...auth, handler: (req: Request) => anfrageHeaders.run(req.headers, () => auth.handler(req)) };
+  return { ...auth, handler: (req: Request) => anfrage.run({ headers: req.headers, konten: new Map() }, () => auth.handler(req)) };
 }
 
 export type Auth = ReturnType<typeof erstelleAuth>;
