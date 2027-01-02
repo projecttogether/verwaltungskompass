@@ -1,5 +1,8 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { proxyIpHeaders } from "./proxy";
 import { betterAuth } from "better-auth";
+import { eq } from "drizzle-orm";
+import { parseCookies } from "better-auth/cookies";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -8,6 +11,7 @@ import { user, session, account, verification, einwilligung } from "./db/schema"
 import { einwilligungsFassung } from "./inhalte";
 import { anmeldecodeMail, type MailVersand } from "./mail";
 import { erstelleLimiter } from "./limiter";
+import { erstelleGeraeteNachweis, geraeteCodeSchluessel, GERAET_TAGE } from "./anmelde-geraet";
 
 export const SITZUNG_TAGE = 30;
 export const CODE_MINUTEN = 10;
@@ -16,8 +20,13 @@ export const CODE_MINUTEN = 10;
 // Each email address additionally receives at most CODES_PRO_ADRESSE codes per window
 // and CODES_PRO_TAG per day. Each code allows 5 attempts, so the daily cap bounds
 // guessing at 100 attempts per address and day against a million possible codes.
+// Browsers that signed in to the address before share a second allowance of the same size
+// and have their own pending code. So nobody else can use up their codes, replace the
+// pending one or spend its attempts.
 const CODES_PRO_ADRESSE = { max: 5, fensterMs: 10 * 60_000 };
 const CODES_PRO_TAG = { max: 20, fensterMs: 24 * 60 * 60_000 };
+
+const CODE_SCHLUESSEL = "sign-in-otp-";
 
 /** The legal texts the sign-in page showed must still be the current ones. Throws otherwise. */
 function pruefeEinwilligung(body: Record<string, unknown> | undefined) {
@@ -42,10 +51,37 @@ export function erstelleAuth(options: {
   einwilligung?: boolean; sitzungIpUa?: boolean;
 }) {
   const uhr = () => (options.jetzt ? options.jetzt().getTime() : Date.now());
-  const proAdresse = erstelleLimiter(uhr);
   // A full limiter refuses new addresses, so the day-long counter gets more room.
-  const proTag = erstelleLimiter(uhr, 100_000);
-  return betterAuth({
+  const erstelleKontingent = () => ({ proAdresse: erstelleLimiter(uhr), proTag: erstelleLimiter(uhr, 100_000) });
+  // Separate counters, so requests for many addresses cannot fill up those of known browsers.
+  const kontingente = { bekannt: erstelleKontingent(), fremd: erstelleKontingent() };
+
+  const nachweis = erstelleGeraeteNachweis(options.secret, uhr);
+  const sicher = new URL(options.baseURL).protocol === "https:";
+  const nachweisCookie = `${sicher ? "__Secure-" : ""}better-auth.geraet`;
+  // The storage key of a code is chosen without access to the request, hence the async context.
+  const anfrage = new AsyncLocalStorage<{ headers: Headers; konten: Map<string, Promise<string | null>> }>();
+  const nachweisWert = () => parseCookies(anfrage.getStore()?.headers.get("cookie") ?? "").get(nachweisCookie);
+
+  async function pruefeBrowser(email: string): Promise<string | null> {
+    const wert = nachweisWert();
+    if (!nachweis.moeglich(wert)) return null;
+    const [konto] = await options.db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1);
+    // The same work with and without an account, so a made-up proof does not tell them apart.
+    const gilt = nachweis.gilt(wert, konto?.id ?? "");
+    return konto && gilt ? konto.id : null;
+  }
+  /** ID of the address's account if this browser signed in to it before. Decided once per request. */
+  function bekanntesKonto(adresse: string): Promise<string | null> {
+    // Not trimmed, like Better Auth's own account lookup.
+    const email = adresse.toLowerCase();
+    const konten = anfrage.getStore()?.konten;
+    const ergebnis = konten?.get(email) ?? pruefeBrowser(email);
+    konten?.set(email, ergebnis);
+    return ergebnis;
+  }
+
+  const auth = betterAuth({
     appName: "VerwaltungsKompass",
     baseURL: options.baseURL,
     basePath: "/api/auth",
@@ -55,6 +91,20 @@ export function erstelleAuth(options: {
     emailAndPassword: { enabled: false },
     // Rolling 30-day sessions: each visit after a day extends the expiry.
     session: { expiresIn: 60 * 60 * 24 * SITZUNG_TAGE, updateAge: 60 * 60 * 24 },
+    verification: {
+      storeIdentifier: {
+        default: "plain",
+        overrides: {
+          [CODE_SCHLUESSEL]: {
+            // Without a code of its own, a known browser falls back to the shared one.
+            async hash(schluessel) {
+              const kontoId = await bekanntesKonto(schluessel.slice(CODE_SCHLUESSEL.length));
+              return kontoId ? geraeteCodeSchluessel(kontoId) : schluessel;
+            },
+          },
+        },
+      },
+    },
     rateLimit: {
       enabled: options.rateLimit ?? true,
       window: 60,
@@ -93,12 +143,25 @@ export function erstelleAuth(options: {
         if (!codeAnfrage) return;
         const email = typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
         if (!email) return;
-        if (proAdresse.zaehle(email, CODES_PRO_ADRESSE) !== null) {
+        // Known browsers count by account ID, so no address outlives its account here.
+        const kontoId = await bekanntesKonto(email);
+        const { proAdresse, proTag } = kontingente[kontoId ? "bekannt" : "fremd"];
+        const schluessel = kontoId ?? email;
+        if (proAdresse.zaehle(schluessel, CODES_PRO_ADRESSE) !== null) {
           throw new APIError("TOO_MANY_REQUESTS", { message: "Zu viele Codes für diese Adresse. Bitte warten Sie einige Minuten.", code: "CODES_PRO_ADRESSE" });
         }
-        if (proTag.zaehle(email, CODES_PRO_TAG) !== null) {
+        if (proTag.zaehle(schluessel, CODES_PRO_TAG) !== null) {
           throw new APIError("TOO_MANY_REQUESTS", { message: "Für diese Adresse wurden heute zu viele Codes angefordert. Bitte versuchen Sie es morgen erneut.", code: "CODES_PRO_TAG" });
         }
+      }),
+      // Every new or renewed session renews the proof, so members who are already signed in
+      // get it on their next visit. Nothing is set before a sign-in succeeded.
+      after: createAuthMiddleware(async (ctx) => {
+        const kontoId = ctx.context.newSession?.user.id;
+        if (!kontoId) return;
+        ctx.setCookie(nachweisCookie, nachweis.ergaenze(nachweisWert(), kontoId), {
+          httpOnly: true, secure: sicher, sameSite: "lax", path: "/api/auth", maxAge: GERAET_TAGE * 24 * 60 * 60,
+        });
       }),
     },
     plugins: [
@@ -116,6 +179,7 @@ export function erstelleAuth(options: {
       }),
     ],
   });
+  return { ...auth, handler: (req: Request) => anfrage.run({ headers: req.headers, konten: new Map() }, () => auth.handler(req)) };
 }
 
 export type Auth = ReturnType<typeof erstelleAuth>;

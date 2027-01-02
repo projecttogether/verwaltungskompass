@@ -90,6 +90,7 @@ Tests use Node's built-in test runner with `tsx`; there is no browser test suite
 | [bewertung-speicher.test.ts](../tests/bewertung-speicher.test.ts) | Auto-save against an in-memory server: debounce and order, lost replies, conflicts, retries, relinking after reload, create-once, and the account and storage limits |
 | [sitzungsspeicher.test.ts](../tests/sitzungsspeicher.test.ts) | Legacy tab-state recovery and migration without losing valid answers or conversation |
 | [konten.test.ts](../tests/konten.test.ts) | Code sign-in through Better Auth, session length, per-address code limits per 10 minutes and per day, deletion codes, restore window, removal, and the MailerSend payload |
+| [anmelde-geraet.test.ts](../tests/anmelde-geraet.test.ts) | A stranger using up codes, replacing the pending one or spending its attempts does not lock out a known browser; parallel guessing; forged proofs; equal answers with and without an account |
 | [fortschritt.test.ts](../tests/fortschritt.test.ts) | Owner checks, selection bounds, concurrent edits, catalogue refreshes and advice scope |
 | [konto-routes.test.ts](../tests/konto-routes.test.ts) | Ownership checks, origin checks, account and admin routes, admin re-sign-in, overview lists, storage budget, assessment limit under parallel saves, save rate limit, disabled accounts, and AI rate limits |
 | [anfragen.test.ts](../tests/anfragen.test.ts) | Streamed body limits, request schemas, proxy trust, IPv6 /64 identities, exact origins, limiter cleanup, provider history, concurrency and shared budgets |

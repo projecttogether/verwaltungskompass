@@ -328,6 +328,22 @@ account routes answer 404 or 503 and pages show no sign-in links.
   day, which bounds guessing at 100 attempts per address and day; further
   requests are refused before a new code replaces the last one sent. Only
   sign-in requests count, because other code types send no mail.
+- **Known browsers:** anyone can request codes for any address, so the limits above
+  alone would let a stranger lock the owner out. Each sign-in and session renewal
+  therefore sets the cookie `better-auth.geraet`
+  ([anmelde-geraet.ts](../src/lib/anmelde-geraet.ts)), which proves that this browser
+  signed in to the account before. All such browsers share a second allowance of the
+  same size and have their own pending code (key `geraet-<account ID>`), so a stranger
+  cannot use up their codes, replace the pending one or spend its five attempts.
+  The cookie grants no access: signing in still needs the code. It is bound to the
+  account ID and the signing secret, so it ends with the account. An account marked
+  for deletion keeps its allowance, because its owner must sign in to restore it.
+  Without the cookie, guessing stays bounded at 100 attempts per address and day;
+  with it there are 100 more. A browser without the cookie (first sign-in, cleared cookies, private window)
+  can still be locked out while someone keeps using up the shared allowance.
+  The request limits per client IP address apply to known browsers too, so someone on
+  the same connection can still block them, and anyone can without
+  `TRUSTED_PROXY_IP_HEADER`.
 - **Consent:** with `KONTO_EINWILLIGUNG=1`, `/anmelden` shows a checkbox for the
   privacy policy and terms in the content folder, and every sign-in must send the
   current text version (`einwilligungsFassung()` in `inhalte.ts`). Better Auth's

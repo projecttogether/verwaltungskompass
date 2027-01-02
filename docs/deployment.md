@@ -385,7 +385,7 @@ commit or image.
 | `/anmelden` says sign-in is not possible | `KONTO_EINWILLIGUNG=1` without `datenschutz.md` or `nutzungsbedingungen.md`; see the start log |
 | `/datenschutz` or `/nutzungsbedingungen` answers 404, links missing | The file is missing or blank in the content folder; the start log names it |
 | Account pages fail after deploy | Server log for `Datenbankmigration fehlgeschlagen`, database reachability from the container |
-| Sign-in codes do not arrive | Server log for MailerSend errors, MailerSend activity, spam folder; each address gets 5 codes per 10 minutes and 20 per day |
+| Sign-in codes do not arrive | Server log for MailerSend errors, MailerSend activity, spam folder; each address gets 5 codes per 10 minutes and 20 per day, and the same again in browsers that signed in to it before. If someone used up the codes, sign in from such a browser; restarting the app resets the counts |
 | Saving shows "Speicherplatz voll" | The account reached 200 assessments or 20 MiB of stored states; the member deletes older assessments |
 | Saving answers with 403 `HERKUNFT` | `BETTER_AUTH_URL` matches the browser Origin, including scheme and port |
 
