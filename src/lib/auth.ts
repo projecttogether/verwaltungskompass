@@ -96,7 +96,10 @@ export function erstelleAuth(options: {
         overrides: {
           [CODE_SCHLUESSEL]: {
             // Without a code of its own, a known browser falls back to the shared one.
-            hash: async (schluessel) => ((await bekanntesKonto(schluessel.slice(CODE_SCHLUESSEL.length))) ? geraeteCodeSchluessel(schluessel) : schluessel),
+            async hash(schluessel) {
+              const kontoId = await bekanntesKonto(schluessel.slice(CODE_SCHLUESSEL.length));
+              return kontoId ? geraeteCodeSchluessel(kontoId) : schluessel;
+            },
           },
         },
       },

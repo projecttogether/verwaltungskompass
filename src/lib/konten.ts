@@ -49,8 +49,8 @@ export function erstelleKontoVerwaltung(options: { db: Datenbank; mail: MailVers
         : and(eq(mitglied.userId, userId), isNotNull(mitglied.loeschungBeantragtAm));
       const [vorgemerkt] = await tx.select({ userId: mitglied.userId }).from(mitglied).where(bedingung).for("update");
       if (!vorgemerkt) return false;
-      const [konto] = await tx.delete(user).where(eq(user.id, userId)).returning({ email: user.email });
-      if (konto) await tx.delete(verification).where(eq(verification.identifier, geraeteCodeSchluessel(`sign-in-otp-${konto.email}`)));
+      await tx.delete(user).where(eq(user.id, userId));
+      await tx.delete(verification).where(eq(verification.identifier, geraeteCodeSchluessel(userId)));
       return true;
     });
   }

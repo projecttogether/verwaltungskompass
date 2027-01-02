@@ -102,9 +102,10 @@ test("no typed address reaches the codes or the allowance of known browsers", as
   await inhaberin.fordereAn();
   const code = letzterCode(konten.mails);
   const [{ identifier }] = await konten.dienste.db.select().from(verification).where(like(verification.identifier, "geraet-%"));
-  assert.equal(identifier, `geraet-sign-in-otp-${INHABERIN}`);
+  const [{ id }] = await konten.dienste.db.select().from(user);
+  assert.equal(identifier, `geraet-${id}`, "the key holds no address");
   const fremd = browser(konten);
-  for (const email of [identifier, `geraet-${INHABERIN}`, `bekannt:${INHABERIN}`, `-otp-${INHABERIN}`]) {
+  for (const email of [identifier, id, `geraet-${INHABERIN}`, `bekannt:${INHABERIN}`, `-otp-${INHABERIN}`]) {
     for (const type of ["sign-in", "email-verification", "forget-password", "change-email"]) {
       for (const pfad of [SENDEN, ANMELDEN, PRUEFEN]) assert.notEqual((await fremd.sende(pfad, { email, type, otp: code })).status, 500);
     }
@@ -207,7 +208,7 @@ test("the proof ends with its account, also after signing up again, and the data
   // Until the removal the owner must be able to sign in and restore the account.
   await b.fordereAn();
   const offen = letzterCode(konten.mails);
-  assert.equal((await db.select().from(verification))[0].identifier, `geraet-sign-in-otp-${INHABERIN}`);
+  assert.equal((await db.select().from(verification))[0].identifier, `geraet-${id}`);
   assert.equal(await verwaltung.loescheEndgueltig(id), true);
   for (const tabelle of [user, session, verification]) assert.equal((await db.select().from(tabelle)).length, 0);
   assert.notEqual((await b.melde(offen)).status, 200, "a pending code goes with the account");

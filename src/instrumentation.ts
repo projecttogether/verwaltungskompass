@@ -10,6 +10,8 @@ import { meldeKonsolenfehler, sentryAktiv, sentryOptionen } from "./lib/sentry-c
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   schuetzeProtokoll();
+  const { merkeStartKontext } = await import("./lib/limiter");
+  merkeStartKontext();
   if (sentryAktiv()) {
     const Sentry = await import("@sentry/nextjs");
     Sentry.init(sentryOptionen());

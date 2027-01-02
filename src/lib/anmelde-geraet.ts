@@ -6,10 +6,11 @@ const MAX_KONTEN = 5;
 const TAG_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Storage key of a known browser's pending code. Better Auth builds every key from a fixed code
- * type and the address as typed, so a prefix before the type is out of reach for any address.
+ * Storage key of a known browser's pending code. Better Auth's own keys start with a fixed code
+ * type, so no typed address reaches this one. Without the address, nothing personal remains even
+ * if a request stores a code while the account is being removed.
  */
-export const geraeteCodeSchluessel = (schluessel: string) => `geraet-${schluessel}`;
+export const geraeteCodeSchluessel = (kontoId: string) => `geraet-${kontoId}`;
 
 /**
  * Cookie value proving that a browser signed in to an account before. It never signs anyone in;

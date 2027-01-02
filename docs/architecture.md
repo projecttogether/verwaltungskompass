@@ -333,7 +333,7 @@ account routes answer 404 or 503 and pages show no sign-in links.
   therefore sets the cookie `better-auth.geraet`
   ([anmelde-geraet.ts](../src/lib/anmelde-geraet.ts)), which proves that this browser
   signed in to the account before. All such browsers share a second allowance of the
-  same size and have their own pending code (key prefix `geraet-`), so a stranger
+  same size and have their own pending code (key `geraet-<account ID>`), so a stranger
   cannot use up their codes, replace the pending one or spend its five attempts.
   The cookie grants no access: signing in still needs the code. It is bound to the
   account ID and the signing secret, so it ends with the account. An account marked
