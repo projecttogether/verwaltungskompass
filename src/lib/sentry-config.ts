@@ -28,14 +28,25 @@ function istAbbruch(fehler: unknown): boolean {
   return fehler instanceof Error && (fehler.name === "AbortError" || ABBRUCH.test(fehler.message));
 }
 
+const ohneEinladung = <T,>(teil: T): T =>
+  JSON.parse(JSON.stringify(teil).replace(/(einladung(?:\/|%2F))(?!\[)[^/?#&%"\\\s]+/gi, "$1[id]")) as T;
+
 /**
- * An invitation link admits whoever holds it, so its ID leaves the addresses of pages.
- * Takes the plain JSON parts of a report, such as its request or a span.
+ * An invitation link admits whoever holds it, so its ID leaves every page address. The SDK adds
+ * addresses to reports, traces and their headers, some of them after `beforeSend` and
+ * `beforeSendSpan`, so this runs on the finished package.
  */
-function ohneEinladung<T>(teil: T): T {
-  if (!teil) return teil;
-  return JSON.parse(JSON.stringify(teil).replace(/(einladung(?:\/|%2F))(?!\[)[^/?#&%"\\\s]+/gi, "$1[id]")) as T;
-}
+const einladungenEntfernen: Extract<NodeOptions["integrations"], unknown[]>[number] = {
+  name: "EinladungenEntfernen",
+  setup(client) {
+    client.on("beforeEnvelope", (umschlag) => {
+      umschlag[0] = ohneEinladung(umschlag[0]);
+      for (const teil of umschlag[1]) {
+        if (typeof teil[1] === "object" && !ArrayBuffer.isView(teil[1])) teil[1] = ohneEinladung(teil[1]);
+      }
+    });
+  },
+};
 
 function bereinigeEreignis(event: ErrorEvent, hint: EventHint): ErrorEvent | null {
   if (istAbbruch(hint.originalException)) return null;
@@ -49,9 +60,6 @@ function bereinigeEreignis(event: ErrorEvent, hint: EventHint): ErrorEvent | nul
   if (event.extra && Array.isArray(event.extra.arguments)) {
     event.extra.arguments = event.extra.arguments.filter((wert) => typeof wert === "string").map(bereinigeFehlertext);
   }
-  event.request = ohneEinladung(event.request);
-  event.contexts = ohneEinladung(event.contexts);
-  event.transaction = ohneEinladung(event.transaction);
   return event;
 }
 
@@ -77,7 +85,7 @@ export function sentryOptionen(): NodeOptions {
     },
     beforeBreadcrumb: (breadcrumb: Breadcrumb) => (breadcrumb.category === "console" ? null : breadcrumb),
     beforeSend: bereinigeEreignis,
-    beforeSendSpan: ohneEinladung,
+    integrations: [einladungenEntfernen],
   };
 }
 

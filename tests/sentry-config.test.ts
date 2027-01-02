@@ -105,7 +105,7 @@ test("a sent report holds neither query values nor invitation links", async (t) 
   setzeEnv(t, { SENTRY_DSN: "https://schluessel@sentry.example/1" });
   const gesendet: string[] = [];
   Sentry.init({
-    ...sentryOptionen(), dsn: process.env.SENTRY_DSN,
+    ...sentryOptionen(), dsn: process.env.SENTRY_DSN, tracesSampleRate: 1,
     transport: () => ({ send: async (umschlag: unknown) => { gesendet.push(JSON.stringify(umschlag)); return {}; }, flush: async () => true }),
   });
   t.after(() => Sentry.close());
@@ -118,26 +118,25 @@ test("a sent report holds neither query values nor invitation links", async (t) 
   const konsole = { error() {} };
   meldeKonsolenfehler(Sentry, konsole);
   (konsole.error as (...argumente: unknown[]) => void)("Konto-Anfrage fehlgeschlagen:", abfragefehler());
-  await onRequestError(abfragefehler(), { path: "/konto/einladung/geheimer-link?x=1", method: "GET", headers: {} },
-    { routerKind: "App Router", routePath: "/konto/einladung/[id]", routeType: "render", renderSource: "react-server-components", revalidateReason: undefined });
+  // Next.js names the trace of a page that fails after its address.
+  const adresse = { name: "GET /konto/einladung/geheimer-link", attributes: { "sentry.source": "route", "url.full": "https://kompass.example/anmelden?weiter=%2Fkonto%2Feinladung%2Fgeheimer-link&x=1" } };
+  await Sentry.startSpan(adresse, () => onRequestError(abfragefehler(), { path: "/konto/einladung/geheimer-link?x=1", method: "GET", headers: {} },
+    { routerKind: "App Router", routePath: "/konto/einladung/[id]", routeType: "render", renderSource: "react-server-components", revalidateReason: undefined }));
   await Sentry.flush(2000);
 
-  const berichte = gesendet.flatMap((e) => JSON.parse(e)[1] as [unknown, ErrorEvent][]).map(([, teil]) => teil).filter((teil) => teil.exception);
+  const pakete = gesendet.map((e) => JSON.parse(e) as [object, [{ type: string }, ErrorEvent][]]);
+  assert.ok(pakete.some(([, teile]) => teile.some(([{ type }]) => type === "span")), "the trace arrives");
+  assert.match(JSON.stringify(pakete.map(([kopf]) => kopf)), /"transaction":"GET \/konto\/einladung\/\[id\]"/);
+  const berichte = pakete.flatMap(([, teile]) => teile).map(([, teil]) => teil).filter((teil) => teil.exception);
   // Sentry adds the code around each call, here this test with its made-up text.
   for (const frame of berichte.flatMap((b) => b.exception!.values!).flatMap((a) => a.stacktrace?.frames ?? [])) {
     delete frame.pre_context; delete frame.context_line; delete frame.post_context;
   }
-  assert.doesNotMatch(JSON.stringify(berichte), /Haushaltsentwurf|Musterstadt|geheimer-link/);
+  assert.doesNotMatch(JSON.stringify(pakete), /Haushaltsentwurf|Musterstadt|geheimer-link/);
   assert.equal(berichte.length, 2);
   for (const { exception } of berichte) {
     assert.deepEqual(exception?.values?.map((a) => a.value), ["invalid input syntax for type json", "Failed query (details removed)"]);
     assert.match(JSON.stringify(exception), /sentry-config\.test/, "the place in the code stays");
   }
   assert.equal(berichte[1].contexts?.nextjs?.request_path, "/konto/einladung/[id]");
-});
-
-test("traces lose invitation links too", () => {
-  const spanne = { name: "GET /konto/einladung/geheim", attributes: { "url.full": "https://kompass.example/anmelden?weiter=%2Fkonto%2Feinladung%2Fgeheim&x=1" } };
-  const bereinigt = (sentryOptionen().beforeSendSpan as unknown as (s: typeof spanne) => typeof spanne)(spanne);
-  assert.deepEqual(bereinigt, { name: "GET /konto/einladung/[id]", attributes: { "url.full": "https://kompass.example/anmelden?weiter=%2Fkonto%2Feinladung%2F[id]&x=1" } });
 });
