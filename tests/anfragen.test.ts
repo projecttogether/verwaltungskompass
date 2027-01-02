@@ -163,6 +163,31 @@ test("requests wait for a taken provider slot and get it in arrival order; relea
   assert.ok(!(frei instanceof Response), "all slots are free again"); frei.beenden();
 });
 
+test("one client cannot queue ahead of everyone else for provider slots", async (t) => {
+  setzeEnv(t, { KI_MAX_PARALLEL: "2", TRUSTED_PROXY_IP_HEADER: "x-real-ip" });
+  const reihenfolge: string[] = [];
+  const reserviere = async (ip: string) => {
+    const slot = await reserviereKiAnfrage(new Request("http://localhost", { headers: { "x-real-ip": ip } }));
+    assert.ok(!(slot instanceof Response));
+    reihenfolge.push(ip);
+    return slot;
+  };
+  const [viele, andere] = ["192.0.2.1", "192.0.2.2"];
+  const ersterSlot = await reserviere(viele);
+  const zweiterSlot = await reserviere(viele);
+  const warten = [viele, viele, viele, andere, andere].map(reserviere);
+  reihenfolge.length = 0;
+  ersterSlot.beenden();
+  await settle();
+  assert.deepEqual(reihenfolge, [andere], "a client without a running call goes first");
+  zweiterSlot.beenden();
+  await settle();
+  assert.deepEqual(reihenfolge, [andere, viele], "with equal shares, arrival decides");
+  for (const slot of warten) { (await slot).beenden(); await settle(); }
+  assert.equal(reihenfolge.length, 5, "every slot is used, nobody is turned away");
+  for (const slot of [await reserviere(viele), await reserviere(viele)]) slot.beenden();
+});
+
 test("a waiting request answers 429 after the wait time or when the browser gives up, and leaves the queue", async (t) => {
   setzeEnv(t, { KI_MAX_PARALLEL: "1" });
   const slot = await reserviereKiAnfrage(new Request("http://localhost"));

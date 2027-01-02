@@ -423,8 +423,11 @@ in production.
 
 Each process additionally accepts at most 1,200 AI requests per 15 minutes and
 8 simultaneous provider calls by default. When all slots are taken, a request
-waits in arrival order for up to 90 seconds and answers 429 only after that, or
-earlier when the browser gives up. The limits can be lowered or raised with
+waits for up to 90 seconds and answers 429 only after that, or earlier when the
+browser gives up. A free slot goes to the waiting client (IP address) with the
+fewest running calls, then by arrival, so one address cannot queue ahead of
+everyone else. Without a trusted IP header all visitors count as one client and
+wait in arrival order. The limits can be lowered or raised with
 `KI_IP_MAX_REQUESTS`, `KI_GLOBAL_MAX_REQUESTS` and `KI_MAX_PARALLEL`; see
 [workshops and load test](#workshops-and-load-test). Invalid values retain defaults.
 Requests already rejected by their identity limit do not consume the shared

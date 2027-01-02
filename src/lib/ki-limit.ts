@@ -57,34 +57,55 @@ export async function pruefeKiLimit(req: Request): Promise<Response | null> {
  */
 export const KI_WARTEZEIT_MS = 90_000;
 
-const parallel = globalThis as typeof globalThis & { __kompassKiAktiv?: number; __kompassKiWartende?: (() => void)[] };
+interface Wartende { client: string; weiter: () => void }
+/** Running provider calls per client, and the requests waiting for one in arrival order. */
+const parallel = globalThis as typeof globalThis & { __kompassKiAktiv?: Map<string, number>; __kompassKiWartende?: Wartende[] };
+const aktive = () => (parallel.__kompassKiAktiv ??= new Map());
 const wartende = () => (parallel.__kompassKiWartende ??= []);
 
-/** Waits in arrival order for a free slot, false after the wait time or when the browser gives up. */
-function warteAufSlot(req: Request, wartezeitMs: number): Promise<boolean> {
+function zaehleAktive(client: string, differenz: 1 | -1) {
+  const anzahl = (aktive().get(client) ?? 0) + differenz;
+  if (anzahl > 0) aktive().set(client, anzahl); else aktive().delete(client);
+}
+
+/**
+ * A freed slot goes to the waiting client with the fewest running calls, then by arrival.
+ * Otherwise one address could queue its whole request budget and keep everyone else waiting.
+ */
+function gibWeiter() {
+  const liste = wartende();
+  const belegt = ({ client }: Wartende) => aktive().get(client) ?? 0;
+  const naechste = liste.reduce<Wartende | undefined>((beste, w) => beste && belegt(beste) <= belegt(w) ? beste : w, undefined);
+  if (!naechste) return;
+  liste.splice(liste.indexOf(naechste), 1);
+  zaehleAktive(naechste.client, 1);
+  naechste.weiter();
+}
+
+/** False after the wait time or when the browser gives up. With true, the slot is already taken. */
+function warteAufSlot(req: Request, client: string, wartezeitMs: number): Promise<boolean> {
   return new Promise((resolve) => {
     const aufraeumen = () => { clearTimeout(timer); req.signal.removeEventListener("abort", aufgeben); };
-    const weiter = () => { aufraeumen(); resolve(true); };
+    const eintrag: Wartende = { client, weiter: () => { aufraeumen(); resolve(true); } };
     const aufgeben = () => {
-      const i = wartende().indexOf(weiter);
+      const i = wartende().indexOf(eintrag);
       if (i >= 0) wartende().splice(i, 1);
       aufraeumen();
       resolve(false);
     };
     const timer = setTimeout(aufgeben, wartezeitMs);
     req.signal.addEventListener("abort", aufgeben, { once: true });
-    wartende().push(weiter);
+    wartende().push(eintrag);
   });
 }
 
 /** Hold a slot until the provider response (including a stream) ends; waits for one while all are taken. */
 export async function reserviereKiAnfrage(req: Request, wartezeitMs = KI_WARTEZEIT_MS): Promise<{ signal: AbortSignal; beenden: () => void } | Response> {
   if (req.signal.aborted) return begrenzt(1);
-  if ((parallel.__kompassKiAktiv ?? 0) < ganzzahl("KI_MAX_PARALLEL", 8, 64) && wartende().length === 0) {
-    parallel.__kompassKiAktiv = (parallel.__kompassKiAktiv ?? 0) + 1;
-  } else if (!await warteAufSlot(req, wartezeitMs)) {
-    return begrenzt(1);
-  } // Otherwise a finished request handed its slot over; the count stays.
+  const client = clientIp(req.headers);
+  const belegt = [...aktive().values()].reduce((summe, anzahl) => summe + anzahl, 0);
+  if (belegt < ganzzahl("KI_MAX_PARALLEL", 8, 64) && wartende().length === 0) zaehleAktive(client, 1);
+  else if (!await warteAufSlot(req, client, wartezeitMs)) return begrenzt(1);
   let beendet = false;
   return {
     // Websuche im Chat und längere Kataloge brauchen mehr als eine Minute.
@@ -92,9 +113,8 @@ export async function reserviereKiAnfrage(req: Request, wartezeitMs = KI_WARTEZE
     beenden() {
       if (beendet) return;
       beendet = true;
-      const naechste = wartende().shift();
-      if (naechste) naechste();
-      else parallel.__kompassKiAktiv = Math.max(0, (parallel.__kompassKiAktiv ?? 1) - 1);
+      zaehleAktive(client, -1);
+      gibWeiter();
     },
   };
 }
