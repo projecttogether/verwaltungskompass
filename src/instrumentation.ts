@@ -1,5 +1,5 @@
 import type { Instrumentation } from "next";
-import { schuetzeProtokoll } from "./lib/protokoll";
+import { ohneAbfragewerte, schuetzeProtokoll } from "./lib/protokoll";
 import { meldeKonsolenfehler, sentryAktiv, sentryOptionen } from "./lib/sentry-config";
 
 // Runs once per server start. Keeps database values out of the log from the first line on, then
@@ -29,8 +29,8 @@ export async function register() {
 }
 
 // Errors that Next.js catches while rendering or in route handlers.
-export const onRequestError: Instrumentation.onRequestError = async (...args) => {
+export const onRequestError: Instrumentation.onRequestError = async (fehler, ...args) => {
   if (!sentryAktiv()) return;
   const { captureRequestError } = await import("@sentry/nextjs");
-  captureRequestError(...args);
+  captureRequestError(ohneAbfragewerte(fehler), ...args);
 };

@@ -1,6 +1,6 @@
 import type * as Sentry from "@sentry/nextjs";
 import type { Breadcrumb, ErrorEvent, EventHint, NodeOptions } from "@sentry/nextjs";
-import { ABFRAGE, ohneAbgelehntenWert } from "./protokoll";
+import { ABFRAGE, ohneAbfragewerte, ohneAbgelehntenWert } from "./protokoll";
 
 // Optional error reports to Sentry (docs/deployment.md, "Error reports"). SENTRY_DSN turns
 // them on; the SDK itself reads SENTRY_ENVIRONMENT, SENTRY_RELEASE and
@@ -28,6 +28,15 @@ function istAbbruch(fehler: unknown): boolean {
   return fehler instanceof Error && (fehler.name === "AbortError" || ABBRUCH.test(fehler.message));
 }
 
+/**
+ * An invitation link admits whoever holds it, so its ID leaves the addresses of pages.
+ * Takes the plain JSON parts of a report, such as its request or a span.
+ */
+function ohneEinladung<T>(teil: T): T {
+  if (!teil) return teil;
+  return JSON.parse(JSON.stringify(teil).replace(/(einladung(?:\/|%2F))(?!\[)[^/?#&%"\\\s]+/gi, "$1[id]")) as T;
+}
+
 function bereinigeEreignis(event: ErrorEvent, hint: EventHint): ErrorEvent | null {
   if (istAbbruch(hint.originalException)) return null;
   const ausnahmen = event.exception?.values ?? [];
@@ -40,6 +49,9 @@ function bereinigeEreignis(event: ErrorEvent, hint: EventHint): ErrorEvent | nul
   if (event.extra && Array.isArray(event.extra.arguments)) {
     event.extra.arguments = event.extra.arguments.filter((wert) => typeof wert === "string").map(bereinigeFehlertext);
   }
+  event.request = ohneEinladung(event.request);
+  event.contexts = ohneEinladung(event.contexts);
+  event.transaction = ohneEinladung(event.transaction);
   return event;
 }
 
@@ -65,6 +77,7 @@ export function sentryOptionen(): NodeOptions {
     },
     beforeBreadcrumb: (breadcrumb: Breadcrumb) => (breadcrumb.category === "console" ? null : breadcrumb),
     beforeSend: bereinigeEreignis,
+    beforeSendSpan: ohneEinladung,
   };
 }
 
@@ -95,7 +108,7 @@ export function meldeKonsolenfehler(
       fehler.name = "console.error";
       Error.captureStackTrace(fehler, melde);
     }
-    melder.captureException(fehler, { level: "error", extra: { arguments: texte } });
+    melder.captureException(ohneAbfragewerte(fehler), { level: "error", extra: { arguments: texte } });
   };
   konsole.error = melde;
 }

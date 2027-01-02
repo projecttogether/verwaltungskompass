@@ -126,5 +126,6 @@ test("provider errors keep status, codes and request ID, and errors without prov
   assert.equal(text(new Anthropic.APIError(undefined, { type: "error", error: { type: "overloaded_error", message: geheim } }, undefined, kopf)),
     "Antwort des KI-Anbieters: Fehler im Stream, overloaded_error, req_9");
   assert.equal(text(OpenAI.APIError.generate(400, { error: { message: "x", code: geheim } }, undefined, new Headers())), "Antwort des KI-Anbieters: HTTP 400", "codes with spaces are text");
-  for (const fehler of [new Anthropic.APIUserAbortError(), new OpenAI.APIConnectionError({ cause: new Error("ECONNREFUSED") }), new Error("Unvollständige Katalogantwort")]) assert.equal(ohneAnbietertext(fehler), fehler);
+  assert.equal(text(new OpenAI.APIConnectionError({ cause: new Error(geheim, { cause: Object.assign(new Error("x"), { code: "ECONNREFUSED" }) }) })), "Connection error. (ECONNREFUSED)");
+  for (const fehler of [new Anthropic.APIUserAbortError(), new Error("Unvollständige Katalogantwort")]) assert.equal(ohneAnbietertext(fehler), fehler);
 });

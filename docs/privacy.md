@@ -267,7 +267,7 @@ project. A report holds the error message with SQL and email addresses removed,
 the stack trace with nearby code lines, the URL without query string, the HTTP
 method, and the server's runtime and host details. It holds no user, IP address,
 cookies, headers, request or response bodies, answers, conversation or AI
-prompts. Browsers never contact Sentry. Retention and the storage region follow
+prompts, and the IDs of invitation links are removed from page addresses. Browsers never contact Sentry. Retention and the storage region follow
 the operator's Sentry settings. Details: [error reports](deployment.md#error-reports). The operator's reverse proxy
 usually does, with IP addresses and URLs; `/api/kommunaldaten` URLs contain the
 municipality name.

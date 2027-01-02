@@ -62,14 +62,24 @@ const CLIENT = { timeout: 120_000, maxRetries: 0, logLevel: "off" } as const;
 /**
  * What may go to the log of a provider's error. Its message can repeat the request, so only the
  * status, codes and request ID remain; the provider's console shows the rest under that ID.
- * Connection errors and cancelled requests hold no such text and stay as they are.
+ * Connection errors keep their message and the network's code, but not their cause.
  */
 export function ohneAnbietertext(fehler: unknown): unknown {
   const sdk = fehler instanceof Anthropic.APIError || fehler instanceof OpenAI.APIError;
-  if (!sdk || (fehler.status === undefined && fehler.error === undefined)) return fehler;
+  if (!sdk) return fehler;
+  if (fehler.status === undefined && fehler.error === undefined) {
+    const netz = netzcode(fehler.cause);
+    return fehler.cause ? new Error(`${fehler.message}${netz ? ` (${netz})` : ""}`) : fehler;
+  }
   const code = fehler instanceof OpenAI.APIError ? [fehler.code, fehler.param] : [fehler.errorCode];
   const angaben = [fehler.type, ...code, fehler.requestID].filter((wert) => typeof wert === "string" && /^[\w.:[\]-]{1,80}$/.test(wert));
   return new Error(`Antwort des KI-Anbieters: ${[fehler.status ? `HTTP ${fehler.status}` : "Fehler im Stream", ...angaben].join(", ")}`);
+}
+
+/** Such as ECONNREFUSED, which fetch puts on an inner error. */
+function netzcode(fehler: unknown): string | undefined {
+  if (!(fehler instanceof Error)) return undefined;
+  return "code" in fehler && typeof fehler.code === "string" && /^[A-Z_\d]{1,40}$/.test(fehler.code) ? fehler.code : netzcode(fehler.cause);
 }
 
 async function* anthropicText(ki: KiEinstellungen, auftrag: KiAuftrag, nutzung: KiNutzung): AsyncGenerator<string> {
