@@ -69,13 +69,14 @@ function zaehleAktive(client: string, differenz: 1 | -1) {
 }
 
 /**
- * A freed slot goes to the waiting client with the fewest running calls, then by arrival, and on
- * a tie not back to the client that had it. Otherwise one address could queue its whole request
- * budget and keep everyone else waiting.
+ * A freed slot goes to the waiting client with the fewest running calls, then in the order of the
+ * list, where the client that just finished moves to the end. Otherwise one address could queue
+ * its whole request budget and keep everyone else waiting.
  */
-function gibWeiter(vorher: string) {
+function gibWeiter(fertig: string) {
   const liste = wartende();
-  const belegt = ({ client }: Wartende) => (aktive().get(client) ?? 0) + (client === vorher ? 0.5 : 0);
+  liste.sort((a, b) => Number(a.client === fertig) - Number(b.client === fertig));
+  const belegt = ({ client }: Wartende) => aktive().get(client) ?? 0;
   const naechste = liste.reduce<Wartende | undefined>((beste, w) => beste && belegt(beste) <= belegt(w) ? beste : w, undefined);
   if (!naechste) return;
   liste.splice(liste.indexOf(naechste), 1);

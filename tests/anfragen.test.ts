@@ -191,14 +191,14 @@ test("one client cannot queue ahead of everyone else for provider slots", async 
 test("with a single provider slot, waiting clients take turns", async (t) => {
   setzeEnv(t, { KI_MAX_PARALLEL: "1", TRUSTED_PROXY_IP_HEADER: "x-real-ip" });
   const reihenfolge: string[] = [];
-  const [viele, andere] = ["192.0.2.1", "192.0.2.2"];
-  await Promise.all([viele, viele, viele, andere].map(async (ip) => {
+  const [a, b, c] = ["192.0.2.1", "192.0.2.2", "192.0.2.3"];
+  await Promise.all([a, a, a, b, b, c].map(async (ip) => {
     const slot = await reserviereKiAnfrage(new Request("http://localhost", { headers: { "x-real-ip": ip } }));
     assert.ok(!(slot instanceof Response));
     reihenfolge.push(ip);
     slot.beenden();
   }));
-  assert.deepEqual(reihenfolge, [viele, andere, viele, viele]);
+  assert.deepEqual(reihenfolge, [a, b, c, a, b, a]);
 });
 
 test("a waiting request answers 429 after the wait time or when the browser gives up, and leaves the queue", async (t) => {
