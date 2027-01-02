@@ -438,7 +438,8 @@ drop. Someone else wrote it, so chat and catalogue requests send it as JSON in a
 message and never among the instructions. A share never contains it.
 
 On explicit sharing the server reads the chosen revision of an owned assessment
-and copies the level, version and answers. Named shares also copy the catalogue.
+and copies the level, version and answers. Named shares also copy the catalogue;
+one account's shared catalogues may take at most 20 MiB in the database.
 The organisation admin sees the member email and sharing time in named mode.
 Private assessment queries remain owner-scoped. Members can withdraw shares
 or leave while keeping the original assessment. Deleting the assessment also
