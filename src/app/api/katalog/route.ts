@@ -74,7 +74,7 @@ ${dokumente?.length ? dokumentKontext(dokumente) : ""}${vorgabenKontext(vorgaben
 Antworte nur mit JSON.`;
 
       // The JSON takes about 2,000 tokens; models that think count their thinking against this limit too.
-      return { mitBeratungsPrompt: true, anweisungen, nachrichten: [{ role: "user", content: userPrompt }], maxTokens: 32_000, websuche: dokumente?.length ? undefined : { katalogTreffer } };
+      return { mitBeratungsPrompt: true, anweisungen, nachrichten: [{ role: "user", content: userPrompt }], maxTokens: 32_000, websuche: { katalogTreffer } };
     },
     antwort: (text, { orgName }) =>
       NextResponse.json(erstelleKatalog(text, orgName, bisherige, {

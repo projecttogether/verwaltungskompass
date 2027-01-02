@@ -22,7 +22,7 @@ job queue; a timer in the server process removes expired accounts.
 | [katalog-quellen.ts](../src/lib/katalog-quellen.ts) | Catalogue source validation, matching against request data and labels shared by display and exports |
 | [pruefhinweise.ts](../src/lib/pruefhinweise.ts) | Check notes: validation, selection by ID and state, expiry of state lines, labels shared by display and exports |
 | [ai-config.ts](../src/lib/ai-config.ts) | AI provider, model and effort from the environment; request-time availability |
-| [ki-anfrage.ts](../src/lib/ki-anfrage.ts) | Fixed order of every advice request (settings, budget, body, provider slot, provider call, response), slot release on every path, advice prompt first |
+| [ki-anfrage.ts](../src/lib/ki-anfrage.ts) | Fixed order of every advice request (settings, budget, body, provider slot, provider call, response), slot release on every path, advice prompt first, no web search, conversation cache or logged provider errors with documents |
 | [ki-anbieter.ts](../src/lib/ki-anbieter.ts) | Anthropic, OpenAI and Mistral calls, prompt caching of the shared advice prompt, token usage log |
 | [inhalte.ts](../src/lib/inhalte.ts) | Operator content: folder, prompt files, product name and footer, privacy policy and terms with their consent version, start log |
 | [fusszeile.tsx](../src/components/fusszeile.tsx), [rechtstext.tsx](../src/components/rechtstext.tsx) | Footer with operator lines, operator links and legal links; sanitized rendering of `/datenschutz` and `/nutzungsbedingungen` |

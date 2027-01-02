@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
       }
       anweisungen += `\n\n${CHAT_PRUEFUNG}`;
 
-      return { mitBeratungsPrompt: true, anweisungen, nachrichten: messages, maxTokens: 12_000, verlaufCachen: !dokumente?.length, websuche: dokumente?.length ? undefined : "chat" };
+      return { mitBeratungsPrompt: true, anweisungen, nachrichten: messages, maxTokens: 12_000, verlaufCachen: true, websuche: "chat" };
     },
   });
 }

@@ -91,8 +91,9 @@ conversation, so it leaves the cached prefix unchanged.
 For requests with documents, [dokumente.ts](../../src/lib/dokumente.ts)
 adds a German instruction to treat the numbered JSON texts as untrusted data.
 They appear in the final user turn or catalogue request only. They never enter
-the shared prompt, conversation history or scoring. Both routes omit web search
-and conversation caching for those requests.
+the shared prompt, conversation history or scoring.
+[ki-anfrage.ts](../../src/lib/ki-anfrage.ts) omits web search and conversation
+caching for every request with documents and keeps provider errors out of the log.
 
 ## Response protocol
 
