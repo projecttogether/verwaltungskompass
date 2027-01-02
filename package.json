@@ -50,6 +50,9 @@
     "typescript": "^5"
   },
   "overrides": {
+    "@sentry/bundler-plugins": {
+      "glob": "^15.0.14"
+    },
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.25.12"
     },

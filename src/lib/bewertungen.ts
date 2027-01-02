@@ -46,22 +46,12 @@ function lies(stand: unknown): BewertungStand | null {
   try { return leseBestehendenBewertungStand(stand); } catch { return null; }
 }
 
-// Array length at a fixed JSON path, 0 when there is no array.
-function laenge(pfad: "{nachrichten}" | "{katalog,massnahmen}") {
-  const wert = sql`${bewertung.stand} #> ${sql.raw(`'${pfad}'`)}`;
-  return sql<number>`case jsonb_typeof(${wert}) when 'array' then jsonb_array_length(${wert}) else 0 end`.mapWith(Number);
-}
-
 /**
  * What an overview needs from a stored state. Conversations and catalogues stay in the
  * database: an account may hold hundreds of states of up to 4 MiB each, and loading
  * them all for a list would exhaust the server's memory.
  */
-export const uebersichtSpalten = {
-  kopf: sql<unknown>`${bewertung.stand} - 'nachrichten' - 'katalog' - 'material'`.mapWith((wert: unknown): unknown => (typeof wert === "string" ? JSON.parse(wert) : wert)),
-  nachrichten: laenge("{nachrichten}"),
-  massnahmen: laenge("{katalog,massnahmen}"),
-};
+export const uebersichtSpalten = { kopf: bewertung.kopf, nachrichten: bewertung.nachrichtenAnzahl, massnahmen: bewertung.massnahmenAnzahl };
 
 export function leseUebersicht(zeile: { kopf: unknown; nachrichten: number; massnahmen: number }): BewertungUebersicht | null {
   return uebersichtAusKopf(zeile.kopf, zeile);
@@ -82,9 +72,7 @@ export function erstelleBewertungen(options: { db: Datenbank; jetzt?: () => Date
 
   return {
     async liste(userId: string): Promise<BewertungListenEintrag[]> {
-      const status = sql<Status[]>`jsonb_path_query_array(${bewertung.fortschritt}, '$[*].status')`
-        .mapWith((wert: unknown): Status[] => typeof wert === "string" ? JSON.parse(wert) : wert as Status[]);
-      const zeilen = await db.select({ id: bewertung.id, revision: bewertung.revision, vorherigeId: bewertung.vorherigeId, erinnerungAm: bewertung.erinnerungAm, erstelltAm: bewertung.erstelltAm, aktualisiertAm: bewertung.aktualisiertAm, status, ...uebersichtSpalten })
+      const zeilen = await db.select({ id: bewertung.id, revision: bewertung.revision, vorherigeId: bewertung.vorherigeId, erinnerungAm: bewertung.erinnerungAm, erstelltAm: bewertung.erstelltAm, aktualisiertAm: bewertung.aktualisiertAm, status: bewertung.fortschrittStatus, ...uebersichtSpalten })
         .from(bewertung).where(eq(bewertung.userId, userId)).orderBy(desc(bewertung.aktualisiertAm));
       return zeilen.map((z) => ({ id: z.id, revision: z.revision, vorherigeId: z.vorherigeId, erinnerungAm: z.erinnerungAm, erstelltAm: z.erstelltAm, aktualisiertAm: z.aktualisiertAm, uebersicht: leseUebersicht(z), status: z.status }));
     },

@@ -27,7 +27,8 @@ import { useBeratung } from "./use-beratung";
 import { Dokumente } from "./dokumente";
 import { KatalogSidebar } from "./katalog-sidebar";
 import { exportiereErgebnis, exportiereVollbericht } from "./pdf-export";
-import { KommuneInput, kurzName } from "./kommune-input";
+import { KommuneInput } from "./kommune-input";
+import { useVerzeichnis } from "./kommunen-verzeichnis";
 import { ChatEingabe } from "./chat-eingabe";
 import { loescheSitzung, speichereSitzung } from "./sitzungsspeicher";
 import { merkeStart, startzustand } from "./startzustand";
@@ -95,6 +96,7 @@ export default function Check(props: CheckProps) {
 function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browser }: CheckProps & { browser: boolean }) {
   const router = useRouter();
   const produktname = useProduktname();
+  const verzeichnis = useVerzeichnis();
   const [start] = useState(() => browser ? startzustand(konto) : { auftrag: konto, sitzung: null, nichtGeoeffnet: !!konto.angefragt && !konto.bewertung });
   const initial = start.sitzung?.stand;
   const startAnbieter = kiBeimStart(optionen, initial);
@@ -292,7 +294,7 @@ function CheckInhalt({ optionen, serverort, konto, datenschutz: hinweise, browse
   // Narrow screens show municipality and level as one short line below the logo (globals.css).
   const kopfSchmal = (
     <div className="kopf-schmal" title={kommune || undefined}>
-      {kommune.trim() && <><span className="kopf-schmal-kommune">{kurzName(kommune)}</span><span aria-hidden="true">·</span></>}
+      {kommune.trim() && <><span className="kopf-schmal-kommune">{verzeichnis?.kurzName(kommune) ?? kommune.trim()}</span><span aria-hidden="true">·</span></>}
       <span style={{ color: "#64d2b4", fontWeight: 600 }}>{EBENEN[ebene].kurzLabel}</span>
     </div>
   );

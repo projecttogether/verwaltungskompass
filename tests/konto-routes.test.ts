@@ -95,6 +95,14 @@ test("lists show the same overview without reading conversations or catalogues",
   assert.deepEqual((await json(await bewertungenRoute.GET(anfrage("/api/bewertungen", { cookie })))).body.bewertungen[0].uebersicht, erwartet);
   assert.deepEqual((await dienste.admin.konto(annaId))!.bewertungen[0].uebersicht, erwartet);
 
+  // The database keeps the overview in its own columns, without the conversation, and updates it with the state.
+  const spalten = { kopf: bewertung.kopf, nachrichten: bewertung.nachrichtenAnzahl, massnahmen: bewertung.massnahmenAnzahl };
+  const gespeichert = async () => (await dienste.db.select(spalten).from(bewertung).where(eq(bewertung.id, body.id)))[0];
+  const kopf = JSON.parse(JSON.stringify({ ...leseBewertungStand(stand), nachrichten: undefined, katalog: undefined, material: undefined }));
+  assert.deepEqual(await gespeichert(), { kopf, nachrichten: 2, massnahmen: 1 });
+  await dienste.bewertungen.aktualisiere(annaId, body.id, leseBewertungStand({ ...stand, nachrichten: [], katalog: null }), 1);
+  assert.deepEqual(await gespeichert(), { kopf, nachrichten: 0, massnahmen: 0 });
+
   // Answers that no longer fit the questionnaire still show as unreadable.
   await dienste.db.update(bewertung).set({ stand: sql`jsonb_set(${bewertung.stand}, '{antworten}', '{"f1": 9}')` }).where(eq(bewertung.id, body.id));
   assert.equal((await dienste.bewertungen.liste(annaId))[0].uebersicht, null);

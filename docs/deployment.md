@@ -364,7 +364,8 @@ by signed-in account, and by a process-wide budget. Code requests are limited by
 shared identity or trusted IP and by email address (5 per 10 minutes, 20 per
 day). Account and admin routes require a session. Each account may store 200
 assessments in at most 20 MiB of database space and save 240 times per 15
-minutes. See [proxy trust and AI limits](#proxy-trust-and-ai-limits).
+minutes. The limit counts states and progress notes, not the small overview copy
+of each assessment (usually below 1 KB). See [proxy trust and AI limits](#proxy-trust-and-ai-limits).
 
 Deploy code and AI content changes from Git. Roll back by deploying a previous
 commit or image.
