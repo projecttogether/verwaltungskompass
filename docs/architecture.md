@@ -43,6 +43,7 @@ job queue; a timer in the server process removes expired accounts.
 | [anfrage.ts](../src/lib/anfrage.ts) | Streaming body-byte limits before parsing |
 | [beratung-anfrage.ts](../src/lib/beratung-anfrage.ts) | Bounded advice request schemas |
 | [ki-verlauf.ts](../src/lib/ki-verlauf.ts) | Bounded recent provider history, separate from saved conversation |
+| [protokoll.ts](../src/lib/protokoll.ts) | Removes the values of failed database queries from everything written to the log, also by libraries |
 | [konto-config.ts](../src/lib/konto-config.ts) | Request-time account availability from optional settings |
 | [konto-dienste.ts](../src/lib/konto-dienste.ts) | Wires auth, database, and mail from settings; test override; session lookup |
 | [auth.ts](../src/lib/auth.ts) | Better Auth with email one-time codes and 30-day rolling sessions |

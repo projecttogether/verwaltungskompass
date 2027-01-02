@@ -253,7 +253,7 @@ depends on the container runtime or log collector.
 | --- | --- |
 | Start | Content folder and product name, missing content files, AI provider and model, missing account settings, consent text version, removed accounts and cleaned sessions |
 | `KI-Nutzung` per provider call | Route, provider, model, token counts, stop reason, duration. No prompts, answers, names or addresses |
-| Errors | Provider, database and mail errors with their messages; AI requests with attachments use generic provider and parsing errors, otherwise a provider's error message, or an unknown category name from an invalid AI reply, can appear. Broken reply JSON is never quoted; municipal politics fetch failures name the municipality key |
+| Errors | Provider, database and mail errors with their messages. Failed database queries appear with their SQL text but without the values, such as conversations, addresses or session tokens; AI requests with attachments use generic provider and parsing errors, otherwise a provider's error message, or an unknown category name from an invalid AI reply, can appear. Broken reply JSON is never quoted; municipal politics fetch failures name the municipality key |
 
 Next.js does not log requests in production.
 
