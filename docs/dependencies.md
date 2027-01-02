@@ -32,6 +32,10 @@ esbuild 0.25; its transform-only usage is checked with `drizzle-kit export`.
 TypeScript ESLint's `typescript-estree` gets minimatch 11, which fixes
 [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249); it only
 calls `minimatch(path, pattern, { dot: true })`, which minimatch 11 keeps.
+Sentry's `bundler-plugins` gets glob 15, which fixes
+[GHSA-ph72-6qx5-m2gq](https://github.com/advisories/GHSA-ph72-6qx5-m2gq) and
+[GHSA-w4g8-mp59-hhc3](https://github.com/advisories/GHSA-w4g8-mp59-hhc3); it uses
+only `glob`, `Ignore` and `escape`, which glob 15 keeps.
 Review and remove these overrides when parent dependencies incorporate the fixes.
 
 ## Audit interpretation
