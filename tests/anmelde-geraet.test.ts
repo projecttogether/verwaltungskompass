@@ -110,6 +110,7 @@ test("no typed address reaches the codes or the allowance of known browsers", as
       for (const pfad of [SENDEN, ANMELDEN, PRUEFEN]) assert.notEqual((await fremd.sende(pfad, { email, type, otp: code })).status, 500);
     }
   }
+  assert.notEqual((await inhaberin.melde(code, ` ${INHABERIN}`)).status, 200, "Better Auth would create a second account for it");
   assert.equal((await inhaberin.melde(code)).status, 200);
 });
 

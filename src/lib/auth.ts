@@ -73,7 +73,8 @@ export function erstelleAuth(options: {
   }
   /** ID of the address's account if this browser signed in to it before. Decided once per request. */
   function bekanntesKonto(adresse: string): Promise<string | null> {
-    const email = adresse.trim().toLowerCase();
+    // Not trimmed, like Better Auth's own account lookup.
+    const email = adresse.toLowerCase();
     const konten = anfrage.getStore()?.konten;
     const ergebnis = konten?.get(email) ?? pruefeBrowser(email);
     konten?.set(email, ergebnis);
