@@ -5,6 +5,7 @@ import { teileAntwort } from "@/lib/beratung";
 import { aktuellesErgebnis, type BewertungStand } from "@/lib/bewertung";
 import { bewerteteBereiche } from "@/lib/reifegrad-model";
 import type { schuldenVergleich } from "@/lib/kommunaldaten";
+import { AntwortLink } from "./antwort-link";
 import stil from "./beratung-text.module.css";
 
 type Wert = { label: string; wert: number };
@@ -46,6 +47,7 @@ export const BeratungText = memo(function BeratungText({ children, stand }: { ch
   return (
     <div className={stil.antwort}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={["img"]} components={{
+        a: ({ href, children }) => <AntwortLink href={href}>{children}</AntwortLink>,
         table: ({ children }) => (
           <div className={stil.tabelle} role="region" aria-label="Tabelle" tabIndex={0}><table>{children}</table></div>
         ),

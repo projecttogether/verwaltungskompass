@@ -129,7 +129,9 @@ The catalogue instructions limit searches to public topics and places.
 The app stores selected source titles, types, dates and URLs with the catalogue
 in the tab and in saved assessments. Search result blocks stay within the
 provider request and its continuations. The server never opens these links.
-Following a link contacts the destination from the user's device. OpenAI requests
+Following a link contacts the destination from the user's device. Links in chat
+replies show the target's host next to their text, because an attached document
+can talk the model into a link that carries document text in its address. OpenAI requests
 set `store: false`. Retention, training use and the location of processing
 follow the provider's terms and the operator's contract; the application cannot
 change them.
