@@ -23,6 +23,11 @@ export interface KiAufgabe {
   verlaufCachen?: boolean;
   /** Let the model search the web; only Anthropic supports it, other providers answer without. */
   websuche?: KiAuftrag["websuche"];
+  /**
+   * Turns the complete reply into the response; an error answers 500. Without it, the reply
+   * streams as text that ends with `CHAT_ENDE` and how the reply ended (beratung-http.ts).
+   */
+  antwort?(text: string): Response;
 }
 
 export interface KiRouteAuftrag<S extends z.ZodType> {
@@ -34,12 +39,10 @@ export interface KiRouteAuftrag<S extends z.ZodType> {
    * so waiting for municipal data does not hold one.
    */
   vorbereiten(body: z.output<S>): KiAufgabe | Response | Promise<KiAufgabe | Response>;
-  /**
-   * Turns the complete reply into the response; an error answers 500. Without it, the reply
-   * streams as text that ends with `CHAT_ENDE` and how the reply ended (beratung-http.ts).
-   */
-  antwort?(text: string, body: z.output<S>): Response;
 }
+
+const hatDokumente = (body: unknown) =>
+  typeof body === "object" && body !== null && "dokumente" in body && Array.isArray(body.dokumente) && body.dokumente.length > 0;
 
 const nichtVerfuegbar = () => NextResponse.json({ error: "KI-Beratung ist derzeit nicht verfügbar." }, { status: 500 });
 
@@ -48,7 +51,8 @@ const nichtVerfuegbar = () => NextResponse.json({ error: "KI-Beratung ist derzei
  * body and schema (413/400), the route's preparation, a provider slot (waits up to 90 seconds,
  * then 429), the provider call, and the response. Dashes in the reply become commas
  * (gedankenstriche.ts). The slot is given back on every path, also when the browser cancels a
- * streamed reply.
+ * streamed reply. A request whose body has `dokumente` never searches the web, never caches the
+ * conversation and never logs the provider's error, whatever the route asks for.
  */
 export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auftrag: KiRouteAuftrag<S>): Promise<Response> {
   const ki = leseKiEinstellungen(process.env, req.headers.get("X-KI-Anbieter"));
@@ -60,9 +64,9 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
 
   const body = await leseKiAnfrage(req, auftrag.schema);
   if (body instanceof Response) return body;
+  const vertraulich = hatDokumente(body);
   // Provider errors can echo request data. Keep document text out of logs and stream errors.
-  const fehler = (e: unknown) => body && typeof body === "object" && "dokumente" in body && body.dokumente
-    ? new Error("Fehler bei einer Anfrage mit Dokumenten.") : e;
+  const fehler = (e: unknown) => vertraulich ? new Error("Fehler bei einer Anfrage mit Dokumenten.") : e;
   const aufgabe = await auftrag.vorbereiten(body);
   if (aufgabe instanceof Response) return aufgabe;
 
@@ -74,11 +78,11 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
     anweisungen: aufgabe.anweisungen,
     nachrichten: aufgabe.nachrichten,
     maxTokens: aufgabe.maxTokens,
-    verlaufCachen: aufgabe.verlaufCachen,
-    websuche: aufgabe.websuche,
+    verlaufCachen: aufgabe.verlaufCachen && !vertraulich,
+    websuche: vertraulich ? undefined : aufgabe.websuche,
   };
 
-  if (!auftrag.antwort) {
+  if (!aufgabe.antwort) {
     const abbruch = new AbortController();
     let ende: KiEnde | null = null;
     // Delegation keeps how the reply ended and still ends the provider call when the loop exits early.
@@ -115,7 +119,7 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
     slot.beenden();
   }
   try {
-    return auftrag.antwort(ohneGedankenstriche(text), body);
+    return aufgabe.antwort(ohneGedankenstriche(text));
   } catch (error) {
     // For example a catalogue that fails validation; the browser keeps its last accepted one.
     console.error(`Ungültige KI-Antwort (${auftrag.route}):`, fehler(error));

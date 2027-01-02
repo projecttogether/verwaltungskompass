@@ -37,8 +37,7 @@ Aufgabe: Schreibe maximal 3 bis 4 Sätze. Regeln:
 
       // Short and different for every category, so below the providers' cache minimum. The reply
       // is a few hundred tokens; the rest of the limit is room for models that think first.
-      return { nachrichten: [{ role: "user", content: prompt }], maxTokens: 4000 };
+      return { nachrichten: [{ role: "user", content: prompt }], maxTokens: 4000, antwort: (erklaerung) => NextResponse.json({ erklaerung }) };
     },
-    antwort: (erklaerung) => NextResponse.json({ erklaerung }),
   });
 }

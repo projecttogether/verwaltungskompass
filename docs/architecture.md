@@ -16,13 +16,14 @@ job queue; a timer in the server process removes expired accounts.
 | [organisation.ts](../src/lib/organisation.ts), [organisationen.ts](../src/lib/organisationen.ts) | Invitations, membership, visibility mode and snapshot access |
 | [anonyme-auswertung.ts](../src/lib/anonyme-auswertung.ts) | The only path from anonymous contributions to numbers: fixed groups and their means |
 | [bericht.ts](../src/lib/bericht.ts) | Combined report of an organisation: selection, computed values, AI input and reply validation |
-| [dokumente.ts](../src/lib/dokumente.ts), [dokument-lesen.ts](../src/components/check/dokument-lesen.ts) | Advice attachment limits, prompt boundary and browser extraction |
+| [dokumente.ts](../src/lib/dokumente.ts), [dokument-lesen.ts](../src/components/check/dokument-lesen.ts) | Advice attachment limits and browser extraction |
 | [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the advice endpoints and the end of the chat stream |
 | [massnahmenkatalog.ts](../src/lib/massnahmenkatalog.ts) | Catalogue acceptance, metadata, grouping, and Markdown export |
 | [katalog-quellen.ts](../src/lib/katalog-quellen.ts) | Catalogue source validation, matching against request data and labels shared by display and exports |
+| [katalog-listen.ts](../src/lib/katalog-listen.ts) | Sources and check notes of one catalogue or report request: the same lists in the prompt and for the reply |
 | [pruefhinweise.ts](../src/lib/pruefhinweise.ts) | Check notes: validation, selection by ID and state, expiry of state lines, labels shared by display and exports |
 | [ai-config.ts](../src/lib/ai-config.ts) | AI provider, model and effort from the environment; request-time availability |
-| [ki-anfrage.ts](../src/lib/ki-anfrage.ts) | Fixed order of every advice request (settings, budget, body, provider slot, provider call, response), slot release on every path, advice prompt first |
+| [ki-anfrage.ts](../src/lib/ki-anfrage.ts) | Fixed order of every advice request (settings, budget, body, provider slot, provider call, response), slot release on every path, advice prompt first, no web search, conversation cache or logged provider errors with documents |
 | [ki-anbieter.ts](../src/lib/ki-anbieter.ts) | Anthropic, OpenAI and Mistral calls, prompt caching of the shared advice prompt, token usage log |
 | [inhalte.ts](../src/lib/inhalte.ts) | Operator content: folder, prompt files, product name and footer, privacy policy and terms with their consent version, start log |
 | [fusszeile.tsx](../src/components/fusszeile.tsx), [rechtstext.tsx](../src/components/rechtstext.tsx) | Footer with operator lines, operator links and legal links; sanitized rendering of `/datenschutz` and `/nutzungsbedingungen` |
@@ -48,7 +49,7 @@ job queue; a timer in the server process removes expired accounts.
 | [konten.ts](../src/lib/konten.ts) | Profile, deletion codes, the 30-day restore window, and final removal |
 | [bewertungen.ts](../src/lib/bewertungen.ts) | Saved assessments, always scoped to the owning user |
 | [fortschritt.ts](../src/lib/fortschritt.ts) | Selection identity, progress fields and limits |
-| [fortschritt-beratung.ts](../src/lib/fortschritt-beratung.ts) | Owner and context checks for the status data sent to advice |
+| [beratung-grundlage.ts](../src/lib/beratung-grundlage.ts) | What chat and catalogue requests share: municipal section, and prepared details, measure status (owner and context checks) and documents as data, each with the instruction to treat it as such |
 | [admin.ts](../src/lib/admin.ts) | Admin read models and assessment removal |
 | [nutzung.ts](../src/lib/nutzung.ts), [nutzungsstatistik.ts](../src/lib/nutzungsstatistik.ts) | Fixed usage events, duration ranges, daily counters and [admin trends](privacy.md#daily-usage-counts) |
 | [sitzungsspeicher.ts](../src/components/check/sitzungsspeicher.ts) | Tab state in `sessionStorage`, including the previous format |

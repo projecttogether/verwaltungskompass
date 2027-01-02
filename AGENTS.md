@@ -25,6 +25,7 @@ explicitly changes them.
 | Advice state, follow-up interpretation, and request ordering | `src/lib/beratung.ts` |
 | Advice HTTP transport | `src/lib/beratung-http.ts` |
 | Catalogue validation, grouping, and Markdown export | `src/lib/massnahmenkatalog.ts` |
+| Sources and check notes in catalogue and report requests | `src/lib/katalog-listen.ts` |
 | Check notes on measures: validation, selection, expiry | `src/lib/pruefhinweise.ts`, texts in `inhalte/pruefhinweise.json` |
 | AI provider, model, effort, and availability | `src/lib/ai-config.ts` |
 | Provider calls, prompt caching, and token usage logging | `src/lib/ki-anbieter.ts` |
@@ -34,6 +35,7 @@ explicitly changes them.
 | Home page sections below the start: format, validation, AI variants, step graphic | `src/lib/startseite.ts`, components in `src/components/startseite/` |
 | Reply protocol sent to the model | `src/lib/beratung-protokoll.ts` |
 | Advice prompt composition | `src/lib/beratung-prompt.ts` |
+| Municipal section, prepared details, measure status and documents in chat and catalogue requests | `src/lib/beratung-grundlage.ts` |
 | Product name in the browser, logo | `src/components/marke.tsx`, `public/marke/` |
 | Order of every advice request, provider slot release | `src/lib/ki-anfrage.ts` |
 | AI request limits | `src/lib/ki-limit.ts` |
