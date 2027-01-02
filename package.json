@@ -16,14 +16,14 @@
     "check": "npm run lint -- --max-warnings=0 && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.24.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@sentry/nextjs": "^11.29.0",
-    "better-auth": "^1.7.31",
+    "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "fflate": "^0.8.4",
     "jspdf": "^4.2.1",
     "next": "^16.5.3",
-    "openai": "^7.80.0",
+    "openai": "^7.82.1",
     "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "react": "^19.3.1",
