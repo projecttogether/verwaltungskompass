@@ -23,6 +23,11 @@ export interface KiAufgabe {
   verlaufCachen?: boolean;
   /** Let the model search the web; only Anthropic supports it, other providers answer without. */
   websuche?: KiAuftrag["websuche"];
+  /**
+   * Turns the complete reply into the response; an error answers 500. Without it, the reply
+   * streams as text that ends with `CHAT_ENDE` and how the reply ended (beratung-http.ts).
+   */
+  antwort?(text: string): Response;
 }
 
 export interface KiRouteAuftrag<S extends z.ZodType> {
@@ -34,11 +39,6 @@ export interface KiRouteAuftrag<S extends z.ZodType> {
    * so waiting for municipal data does not hold one.
    */
   vorbereiten(body: z.output<S>): KiAufgabe | Response | Promise<KiAufgabe | Response>;
-  /**
-   * Turns the complete reply into the response; an error answers 500. Without it, the reply
-   * streams as text that ends with `CHAT_ENDE` and how the reply ended (beratung-http.ts).
-   */
-  antwort?(text: string, body: z.output<S>): Response;
 }
 
 const hatDokumente = (body: unknown) =>
@@ -82,7 +82,7 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
     websuche: vertraulich ? undefined : aufgabe.websuche,
   };
 
-  if (!auftrag.antwort) {
+  if (!aufgabe.antwort) {
     const abbruch = new AbortController();
     let ende: KiEnde | null = null;
     // Delegation keeps how the reply ended and still ends the provider call when the loop exits early.
@@ -119,7 +119,7 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
     slot.beenden();
   }
   try {
-    return auftrag.antwort(ohneGedankenstriche(text), body);
+    return aufgabe.antwort(ohneGedankenstriche(text));
   } catch (error) {
     // For example a catalogue that fails validation; the browser keeps its last accepted one.
     console.error(`Ungültige KI-Antwort (${auftrag.route}):`, fehler(error));

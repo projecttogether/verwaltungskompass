@@ -30,8 +30,7 @@ test("documents rule out web search, conversation caching and logged provider er
       const req = new Request("http://localhost/api/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dokumente }) });
       const res = await beantworteKiAnfrage(req, {
         route: "chat", schema,
-        vorbereiten: () => ({ nachrichten: [{ role: "user", content: "Interne Notiz" }], maxTokens: 10, verlaufCachen: true, websuche: "chat" }),
-        ...(streamt ? {} : { antwort: (text: string) => Response.json(text) }),
+        vorbereiten: () => ({ nachrichten: [{ role: "user", content: "Interne Notiz" }], maxTokens: 10, verlaufCachen: true, websuche: "chat", ...(streamt ? {} : { antwort: (text: string) => Response.json(text) }) }),
       });
       const mitDokumenten = Boolean(dokumente?.length);
       const fehler = await res.text().then(() => "", String);

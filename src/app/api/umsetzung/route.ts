@@ -18,20 +18,18 @@ export async function POST(req: Request) {
     vorbereiten(body) {
       const plan = body.art === "plan";
       const daten = plan ? { ...body, meilenstein: zeitraum(body.massnahme) } : body;
-      const schema = z.toJSONSchema(plan ? planSchema : vorlageSchema);
+      const schema = plan ? planSchema : vorlageSchema;
       return {
         mitBeratungsPrompt: plan,
-        anweisungen: `${plan ? PLAN : VORLAGE}\n${JSON.stringify(schema)}`,
+        anweisungen: `${plan ? PLAN : VORLAGE}\n${JSON.stringify(z.toJSONSchema(schema))}`,
         nachrichten: [{ role: "user", content: JSON.stringify(daten) }],
         maxTokens: 8000,
+        antwort(text) {
+          const result = schema.safeParse(JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? ""));
+          if (!result.success) throw new Error("Ungültiges Arbeitsmaterial");
+          return Response.json(result.data);
+        },
       };
-    },
-    antwort(text, { art }) {
-      const json = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "");
-      const schema = art === "plan" ? planSchema : vorlageSchema;
-      const result = schema.safeParse(json);
-      if (!result.success) throw new Error("Ungültiges Arbeitsmaterial");
-      return Response.json(result.data);
     },
   });
 }

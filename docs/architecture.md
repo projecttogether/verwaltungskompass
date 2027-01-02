@@ -20,6 +20,7 @@ job queue; a timer in the server process removes expired accounts.
 | [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the advice endpoints and the end of the chat stream |
 | [massnahmenkatalog.ts](../src/lib/massnahmenkatalog.ts) | Catalogue acceptance, metadata, grouping, and Markdown export |
 | [katalog-quellen.ts](../src/lib/katalog-quellen.ts) | Catalogue source validation, matching against request data and labels shared by display and exports |
+| [katalog-listen.ts](../src/lib/katalog-listen.ts) | Sources and check notes of one catalogue or report request: the same lists in the prompt and for the reply |
 | [pruefhinweise.ts](../src/lib/pruefhinweise.ts) | Check notes: validation, selection by ID and state, expiry of state lines, labels shared by display and exports |
 | [ai-config.ts](../src/lib/ai-config.ts) | AI provider, model and effort from the environment; request-time availability |
 | [ki-anfrage.ts](../src/lib/ki-anfrage.ts) | Fixed order of every advice request (settings, budget, body, provider slot, provider call, response), slot release on every path, advice prompt first, no web search, conversation cache or logged provider errors with documents |
