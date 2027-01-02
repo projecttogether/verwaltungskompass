@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { AnfrageFehler, leseBegrenztesJson } from "../src/lib/anfrage";
 import { gleicheHerkunft } from "../src/lib/konto-http";
-import { clientIp, proxyIpHeaders } from "../src/lib/proxy";
+import { clientIp, meldeProxyEinstellung, proxyIpHeaders } from "../src/lib/proxy";
 import { erstelleLimiter, LIMITER_BEREINIGUNG_MS } from "../src/lib/limiter";
 import { kiLimiter, pruefeKiLimit, reserviereKiAnfrage, KI_LIMITS } from "../src/lib/ki-limit";
 import { setzeKontoDiensteFuerTests } from "../src/lib/konto-dienste";
@@ -255,4 +255,13 @@ test("already blocked identities cannot consume the remaining shared budget", as
   for (let i = 0; i < 120; i++) assert.equal(await pruefeKiLimit(req("192.0.2.1")), null);
   for (let i = 0; i < 5; i++) assert.equal((await pruefeKiLimit(req("192.0.2.1")))?.status, 429);
   assert.equal(await pruefeKiLimit(req("192.0.2.2")), null);
+});
+
+test("server start warns in production when all visitors share one limit", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  meldeProxyEinstellung({ NODE_ENV: "development" });
+  meldeProxyEinstellung({ NODE_ENV: "production", TRUSTED_PROXY_IP_HEADER: "x-real-ip" });
+  assert.equal(warn.mock.callCount(), 0);
+  for (const header of [undefined, "x real ip"]) meldeProxyEinstellung({ NODE_ENV: "production", TRUSTED_PROXY_IP_HEADER: header });
+  assert.equal(warn.mock.callCount(), 2);
 });
