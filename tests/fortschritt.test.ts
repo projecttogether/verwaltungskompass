@@ -5,7 +5,8 @@ import { katalog } from "./fixtures";
 import * as route from "../src/app/api/bewertungen/[id]/fortschritt/route";
 import * as bewertung from "../src/app/api/bewertungen/[id]/route";
 import { auswahl, gleicheMassnahme, MAX_AUSWAHL, MAX_NOTIZ, type Fortschritt } from "../src/lib/fortschritt";
-import { massnahmenstand } from "../src/lib/fortschritt-beratung";
+import { ladeGrundlage } from "../src/lib/beratung-grundlage";
+import type { BewertungKontext } from "../src/lib/bewertung";
 import { leseMitglied } from "../src/lib/konto-dienste";
 
 test("only the owner can select a saved suggestion and update its progress, even after a refresh", async (t) => {
@@ -98,7 +99,11 @@ test("selections are bounded per assessment and advice follows only the matching
   }
   const req = anfrage("/api/chat", { cookie, methode: "POST" });
   const kontext = stand.kontext;
+  const massnahmenstand = async (req: Request, bewertungId: string, { ebene, ...kontext }: BewertungKontext) =>
+    (await ladeGrundlage(req, { ...kontext, bewertungId, assessment: { antworten: {}, ebene } })).stand.daten;
   assert.match(await massnahmenstand(req, id, kontext), /Verworfen/);
+  assert.match(await massnahmenstand(req, id, { ...kontext, vorgaben: "" }), /Verworfen/, "empty details count as none, as in the saved context");
+  assert.equal(await massnahmenstand(req, id, { ...kontext, vorgaben: "Größe: 180" }), "");
   assert.equal(await massnahmenstand(req, anderes, kontext), "");
   assert.equal(await massnahmenstand(anfrage("/api/chat"), id, kontext), "");
   assert.equal(await massnahmenstand(anfrage("/api/chat", { cookie, origin: null }), id, kontext), "");

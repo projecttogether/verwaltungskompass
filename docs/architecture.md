@@ -16,7 +16,7 @@ job queue; a timer in the server process removes expired accounts.
 | [organisation.ts](../src/lib/organisation.ts), [organisationen.ts](../src/lib/organisationen.ts) | Invitations, membership, visibility mode and snapshot access |
 | [anonyme-auswertung.ts](../src/lib/anonyme-auswertung.ts) | The only path from anonymous contributions to numbers: fixed groups and their means |
 | [bericht.ts](../src/lib/bericht.ts) | Combined report of an organisation: selection, computed values, AI input and reply validation |
-| [dokumente.ts](../src/lib/dokumente.ts), [dokument-lesen.ts](../src/components/check/dokument-lesen.ts) | Advice attachment limits, prompt boundary and browser extraction |
+| [dokumente.ts](../src/lib/dokumente.ts), [dokument-lesen.ts](../src/components/check/dokument-lesen.ts) | Advice attachment limits and browser extraction |
 | [beratung-http.ts](../src/lib/beratung-http.ts) | Browser transport for the advice endpoints and the end of the chat stream |
 | [massnahmenkatalog.ts](../src/lib/massnahmenkatalog.ts) | Catalogue acceptance, metadata, grouping, and Markdown export |
 | [katalog-quellen.ts](../src/lib/katalog-quellen.ts) | Catalogue source validation, matching against request data and labels shared by display and exports |
@@ -48,7 +48,7 @@ job queue; a timer in the server process removes expired accounts.
 | [konten.ts](../src/lib/konten.ts) | Profile, deletion codes, the 30-day restore window, and final removal |
 | [bewertungen.ts](../src/lib/bewertungen.ts) | Saved assessments, always scoped to the owning user |
 | [fortschritt.ts](../src/lib/fortschritt.ts) | Selection identity, progress fields and limits |
-| [fortschritt-beratung.ts](../src/lib/fortschritt-beratung.ts) | Owner and context checks for the status data sent to advice |
+| [beratung-grundlage.ts](../src/lib/beratung-grundlage.ts) | What chat and catalogue requests share: municipal section, and prepared details, measure status (owner and context checks) and documents as data, each with the instruction to treat it as such |
 | [admin.ts](../src/lib/admin.ts) | Admin read models and assessment removal |
 | [nutzung.ts](../src/lib/nutzung.ts), [nutzungsstatistik.ts](../src/lib/nutzungsstatistik.ts) | Fixed usage events, duration ranges, daily counters and [admin trends](privacy.md#daily-usage-counts) |
 | [sitzungsspeicher.ts](../src/components/check/sitzungsspeicher.ts) | Tab state in `sessionStorage`, including the previous format |

@@ -34,6 +34,7 @@ explicitly changes them.
 | Home page sections below the start: format, validation, AI variants, step graphic | `src/lib/startseite.ts`, components in `src/components/startseite/` |
 | Reply protocol sent to the model | `src/lib/beratung-protokoll.ts` |
 | Advice prompt composition | `src/lib/beratung-prompt.ts` |
+| Municipal section, prepared details, measure status and documents in chat and catalogue requests | `src/lib/beratung-grundlage.ts` |
 | Product name in the browser, logo | `src/components/marke.tsx`, `public/marke/` |
 | Order of every advice request, provider slot release | `src/lib/ki-anfrage.ts` |
 | AI request limits | `src/lib/ki-limit.ts` |

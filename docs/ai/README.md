@@ -53,7 +53,7 @@ the model how sparingly to use these data and the municipal politics section.
 
 For a member's saved assessment, chat and catalogue requests include the
 current status and title of selected measures for the same municipal context.
-[fortschritt-beratung.ts](../../src/lib/fortschritt-beratung.ts) puts these
+[beratung-grundlage.ts](../../src/lib/beratung-grundlage.ts) puts these
 values in a JSON line in the user message. The instructions tell the model to
 treat the line as data, help with next steps and blockers and avoid proposing
 completed or dropped work again. Private notes stay out of provider requests.
@@ -88,7 +88,7 @@ The continuation request is a fixed German user message (`FORTSETZUNG` in
 [beratung.ts](../../src/lib/beratung.ts)) after the advice prompt and the
 conversation, so it leaves the cached prefix unchanged.
 
-For requests with documents, [dokumente.ts](../../src/lib/dokumente.ts)
+For requests with documents, [beratung-grundlage.ts](../../src/lib/beratung-grundlage.ts)
 adds a German instruction to treat the numbered JSON texts as untrusted data.
 They appear in the final user turn or catalogue request only. They never enter
 the shared prompt, conversation history or scoring.
