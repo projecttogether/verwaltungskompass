@@ -58,7 +58,7 @@ export async function pruefeKiLimit(req: Request): Promise<Response | null> {
 export const KI_WARTEZEIT_MS = 90_000;
 
 interface Wartende { client: string; weiter: () => void }
-/** Running provider calls per client, and the requests waiting for one in arrival order. */
+/** Running provider calls per client, and the waiting requests. `gibWeiter` keeps their order. */
 const parallel = globalThis as typeof globalThis & { __kompassKiAktiv?: Map<string, number>; __kompassKiWartende?: Wartende[] };
 const aktive = () => (parallel.__kompassKiAktiv ??= new Map());
 const wartende = () => (parallel.__kompassKiWartende ??= []);

@@ -182,7 +182,7 @@ test("one client cannot queue ahead of everyone else for provider slots", async 
   assert.deepEqual(reihenfolge, [andere], "a client without a running call goes first");
   zweiterSlot.beenden();
   await settle();
-  assert.deepEqual(reihenfolge, [andere, viele], "with equal shares, arrival decides");
+  assert.deepEqual(reihenfolge, [andere, viele], "then the client without a running call again");
   for (const slot of warten) { (await slot).beenden(); await settle(); }
   assert.equal(reihenfolge.length, 5, "every slot is used, nobody is turned away");
   for (const slot of [await reserviere(viele), await reserviere(viele)]) slot.beenden();
