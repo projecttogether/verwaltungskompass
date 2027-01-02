@@ -6,6 +6,8 @@ import { inspect } from "node:util";
 import { z } from "zod";
 import { dokumentTexte } from "../src/lib/dokumente";
 import { beantworteKiAnfrage } from "../src/lib/ki-anfrage";
+import { kiLimiter } from "../src/lib/ki-limit";
+import { setzeKontoDiensteFuerTests } from "../src/lib/konto-dienste";
 import { setzeEnv } from "./fixtures";
 
 test("documents rule out web search, conversation caching and logged provider errors, whatever the route asks for", async (t) => {
@@ -87,4 +89,20 @@ test("a damaged provider stream or reply leaves no reply text in the log, from a
   assert.equal((await frage(undefined, (text) => Response.json(JSON.parse(text)))).status, 500);
   assert.match(protokoll(), /Ungültige KI-Antwort \(chat\)/);
   assert.ok(!protokoll().includes("Haushalt"), protokoll());
+});
+
+test("another website cannot start AI calls from a visitor's browser", async (t) => {
+  // Exactly what a page may send to another site without asking first (CORS safelisted).
+  setzeEnv(t, { AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "test", AI_MODEL: "test", KI_IP_MAX_REQUESTS: "1", KI_ANBIETER: undefined });
+  setzeKontoDiensteFuerTests(null);
+  kiLimiter().zuruecksetzen();
+  t.after(() => { setzeKontoDiensteFuerTests(undefined); kiLimiter().zuruecksetzen(); });
+  const frage = (type: string | undefined) => beantworteKiAnfrage(
+    new Request("http://localhost/api/test", { method: "POST", headers: { Origin: "https://fremd.example", ...(type && { "Content-Type": type }) }, body: new TextEncoder().encode("{}") }),
+    { route: "chat", schema: z.object({}), vorbereiten: () => Response.json("angenommen") },
+  );
+  for (const type of ["text/plain", "text/plain; application/json", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", "application/jsonp", undefined]) {
+    assert.equal((await frage(type)).status, 415, type);
+  }
+  assert.equal((await frage("application/json; charset=utf-8")).status, 200, "refused requests use no budget");
 });

@@ -207,7 +207,7 @@ test("malformed, oversized and unsupported AI input never reaches a provider", a
   setzeKontoDiensteFuerTests(null); kiLimiter().zuruecksetzen();
   t.after(() => { setzeKontoDiensteFuerTests(undefined); kiLimiter().zuruecksetzen(); });
   t.mock.method(globalThis, "fetch", () => { assert.fail("invalid input must not call a provider"); });
-  const req = (body: string) => new NextRequest("http://localhost/api/test", { method: "POST", body });
+  const req = (body: string) => new NextRequest("http://localhost/api/test", { method: "POST", headers: { "Content-Type": "application/json" }, body });
   for (const handler of [chat, katalog, erklaerung]) {
     for (const body of ["{", "null", "[]"]) assert.equal((await handler(req(body))).status, 400);
     assert.equal((await handler(req(" ".repeat(MAX_KI_ANFRAGE_BYTES + 1)))).status, 413);

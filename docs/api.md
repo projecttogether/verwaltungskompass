@@ -35,6 +35,10 @@ requests wait up to 90 seconds for a slot. Rejections answer 429 with
 `RATE_LIMITED` and `Retry-After`. Counters are process-local. See
 [proxy configuration](deployment.md#proxy-trust-and-ai-limits).
 
+Requests need `Content-Type: application/json`, otherwise they answer 415. Other
+websites cannot send that type without permission, so they cannot start AI calls
+from their visitors' browsers.
+
 AI JSON bodies are streamed with a 128 KiB byte limit before parsing. Context
 strings are capped at 300 characters, histories at 40 user/assistant messages
 and 40,000 characters total, with 20,000 characters per message. Chat requires a

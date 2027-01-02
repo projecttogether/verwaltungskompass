@@ -52,9 +52,9 @@ function istJsonFehler(fehler: unknown): boolean {
 const nichtVerfuegbar = () => NextResponse.json({ error: "KI-Beratung ist derzeit nicht verfügbar." }, { status: 500 });
 
 /**
- * Answers an advice request in a fixed order: AI settings (503), request budget (429),
- * body and schema (413/400), the route's preparation, a provider slot (waits up to 90 seconds,
- * then 429), the provider call, and the response. Dashes in the reply become commas
+ * Answers an advice request in a fixed order: AI settings (503), JSON content type (415), request
+ * budget (429), body and schema (413/400), the route's preparation, a provider slot (waits up to
+ * 90 seconds, then 429), the provider call, and the response. Dashes in the reply become commas
  * (gedankenstriche.ts). The slot is given back on every path, also when the browser cancels a
  * streamed reply. A request whose body has `dokumente` never searches the web, never caches the
  * conversation and never logs the provider's error, whatever the route asks for. Broken JSON in a
@@ -64,6 +64,11 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
   const ki = leseKiEinstellungen(process.env, req.headers.get("X-KI-Anbieter"));
   if (!ki) {
     return NextResponse.json({ code: "AI_UNAVAILABLE", error: "Die gewählte KI-Beratung ist nicht verfügbar." }, { status: 503 });
+  }
+  // Other websites can send JSON only after a CORS preflight, which this app never grants. Without
+  // this check, any page could start paid AI calls from its visitors' browsers.
+  if (!/^application\/json\s*(;|$)/i.test(req.headers.get("Content-Type") ?? "")) {
+    return NextResponse.json({ error: "Ungültige Beratungsanfrage." }, { status: 415 });
   }
   const limit = await pruefeKiLimit(req);
   if (limit) return limit;
