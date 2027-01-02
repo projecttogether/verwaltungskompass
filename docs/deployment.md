@@ -313,8 +313,8 @@ Reports contain the error message, the stack trace with nearby code lines, the
 URL without query string, the HTTP method, and the server's runtime and host details. They contain no user, IP
 address, cookies, headers, request or response bodies, query strings, database
 parameters, local variables, AI prompts or replies, or console breadcrumbs. As
-in the container log, an error about an invalid AI reply can quote a short part
-of it, such as an unknown category name.
+in the container log, an error about an invalid AI reply can name an unknown
+category from it.
 Before sending, `src/lib/sentry-config.ts` removes SQL that Drizzle appends to
 query errors and replaces e-mail addresses with `[E-Mail]`. Of a `console.error`
 call only the text arguments go along; a call without an error object appears

@@ -52,8 +52,15 @@ const ABGESCHNITTEN = new Set(["max_tokens", "max_output_tokens", "length", "mod
 /** OpenAI routes requests with the same key and prefix to the same cache. */
 const OPENAI_CACHE_SCHLUESSEL = "verwaltungskompass-beratung";
 
+/**
+ * The SDKs write broken stream chunks, and at debug level whole requests, to the console by
+ * themselves. Both can repeat documents or the conversation. Failures still throw, and
+ * ki-anfrage.ts logs them without that text. Also overrides ANTHROPIC_LOG and OPENAI_LOG.
+ */
+const CLIENT = { timeout: 120_000, maxRetries: 0, logLevel: "off" } as const;
+
 async function* anthropicText(ki: KiEinstellungen, auftrag: KiAuftrag, nutzung: KiNutzung): AsyncGenerator<string> {
-  const client = new Anthropic({ apiKey: ki.apiKey, timeout: 120_000, maxRetries: 0 });
+  const client = new Anthropic({ apiKey: ki.apiKey, ...CLIENT });
   const system: Anthropic.TextBlockParam[] = [];
   if (auftrag.gemeinsameAnweisungen?.trim()) system.push({ type: "text", text: auftrag.gemeinsameAnweisungen, cache_control: { type: "ephemeral" } });
   if (auftrag.anweisungen?.trim()) system.push({ type: "text", text: auftrag.anweisungen });
@@ -120,7 +127,7 @@ async function* anthropicText(ki: KiEinstellungen, auftrag: KiAuftrag, nutzung: 
 }
 
 async function* openaiText(ki: KiEinstellungen, auftrag: KiAuftrag, nutzung: KiNutzung): AsyncGenerator<string> {
-  const client = new OpenAI({ apiKey: ki.apiKey, timeout: 120_000, maxRetries: 0 });
+  const client = new OpenAI({ apiKey: ki.apiKey, ...CLIENT });
   const input: OpenAI.Responses.EasyInputMessage[] = [];
   if (auftrag.gemeinsameAnweisungen?.trim()) input.push({ role: "developer", content: auftrag.gemeinsameAnweisungen });
   if (auftrag.anweisungen?.trim()) input.push({ role: "developer", content: auftrag.anweisungen });
@@ -169,7 +176,7 @@ function mistralTextteil(content: unknown): string {
 }
 
 async function* mistralText(ki: KiEinstellungen, auftrag: KiAuftrag, nutzung: KiNutzung): AsyncGenerator<string> {
-  const client = new OpenAI({ apiKey: ki.apiKey, baseURL: process.env.MISTRAL_BASE_URL?.trim() || MISTRAL_URL, timeout: 120_000, maxRetries: 0 });
+  const client = new OpenAI({ apiKey: ki.apiKey, baseURL: process.env.MISTRAL_BASE_URL?.trim() || MISTRAL_URL, ...CLIENT });
   const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [];
   // Mistral caches repeated prompt prefixes automatically, so the shared prompt goes first.
   if (auftrag.gemeinsameAnweisungen?.trim()) messages.push({ role: "system", content: auftrag.gemeinsameAnweisungen });

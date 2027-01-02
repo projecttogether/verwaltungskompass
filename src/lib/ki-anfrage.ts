@@ -44,6 +44,11 @@ export interface KiRouteAuftrag<S extends z.ZodType> {
 const hatDokumente = (body: unknown) =>
   typeof body === "object" && body !== null && "dokumente" in body && Array.isArray(body.dokumente) && body.dokumente.length > 0;
 
+/** JSON.parse quotes the text around the error, here a piece of the reply. */
+function istJsonFehler(fehler: unknown): boolean {
+  return fehler instanceof Error && (fehler instanceof SyntaxError || istJsonFehler(fehler.cause));
+}
+
 const nichtVerfuegbar = () => NextResponse.json({ error: "KI-Beratung ist derzeit nicht verfügbar." }, { status: 500 });
 
 /**
@@ -52,7 +57,8 @@ const nichtVerfuegbar = () => NextResponse.json({ error: "KI-Beratung ist derzei
  * then 429), the provider call, and the response. Dashes in the reply become commas
  * (gedankenstriche.ts). The slot is given back on every path, also when the browser cancels a
  * streamed reply. A request whose body has `dokumente` never searches the web, never caches the
- * conversation and never logs the provider's error, whatever the route asks for.
+ * conversation and never logs the provider's error, whatever the route asks for. Broken JSON in a
+ * reply is never quoted in the log.
  */
 export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auftrag: KiRouteAuftrag<S>): Promise<Response> {
   const ki = leseKiEinstellungen(process.env, req.headers.get("X-KI-Anbieter"));
@@ -66,7 +72,9 @@ export async function beantworteKiAnfrage<S extends z.ZodType>(req: Request, auf
   if (body instanceof Response) return body;
   const vertraulich = hatDokumente(body);
   // Provider errors can echo request data. Keep document text out of logs and stream errors.
-  const fehler = (e: unknown) => vertraulich ? new Error("Fehler bei einer Anfrage mit Dokumenten.") : e;
+  // Without documents, the conversation can still quote one attached earlier.
+  const fehler = (e: unknown) => vertraulich ? new Error("Fehler bei einer Anfrage mit Dokumenten.")
+    : istJsonFehler(e) ? new Error("Die KI-Antwort enthält ungültiges JSON.") : e;
   const aufgabe = await auftrag.vorbereiten(body);
   if (aufgabe instanceof Response) return aufgabe;
 

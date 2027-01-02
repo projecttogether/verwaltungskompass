@@ -253,7 +253,7 @@ depends on the container runtime or log collector.
 | --- | --- |
 | Start | Content folder and product name, missing content files, AI provider and model, missing account settings, consent text version, removed accounts and cleaned sessions |
 | `KI-Nutzung` per provider call | Route, provider, model, token counts, stop reason, duration. No prompts, answers, names or addresses |
-| Errors | Provider, database and mail errors with their messages; AI requests with attachments use generic provider and parsing errors, otherwise an invalid AI reply may appear partly in a parse error; municipal politics fetch failures name the municipality key |
+| Errors | Provider, database and mail errors with their messages; AI requests with attachments use generic provider and parsing errors, otherwise a provider's error message, or an unknown category name from an invalid AI reply, can appear. Broken reply JSON is never quoted; municipal politics fetch failures name the municipality key |
 
 Next.js does not log requests in production.
 
@@ -265,8 +265,8 @@ project. A report holds the error message with SQL and email addresses removed,
 the stack trace with nearby code lines, the URL without query string, the HTTP
 method, and the server's runtime and host details. It holds no user, IP address,
 cookies, headers, request or response bodies, answers, conversation or AI
-prompts; as in the log, an error about an invalid AI reply can quote a short part
-of it. Browsers never contact Sentry. Retention and the storage region follow
+prompts; as in the log, an error about an invalid AI reply can name an unknown
+category from it. Browsers never contact Sentry. Retention and the storage region follow
 the operator's Sentry settings. Details: [error reports](deployment.md#error-reports). The operator's reverse proxy
 usually does, with IP addresses and URLs; `/api/kommunaldaten` URLs contain the
 municipality name.

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { inspect } from "node:util";
 import { z } from "zod";
 import { dokumentTexte } from "../src/lib/dokumente";
 import { beantworteKiAnfrage } from "../src/lib/ki-anfrage";
@@ -40,4 +41,50 @@ test("documents rule out web search, conversation caching and logged provider er
       if (mitDokumenten) assert.doesNotMatch(fehler, /Interne Notiz/);
     }
   }
+});
+
+test("a damaged provider stream or reply leaves no reply text in the log, from any provider", async (t) => {
+  const geheim = "Haushaltsentwurf Musterstadt";
+  let antwort = "";
+  const server = createServer((req, res) => {
+    req.resume();
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    res.end(antwort);
+  });
+  await new Promise<void>((fertig) => server.listen(0, "127.0.0.1", fertig));
+  t.after(() => new Promise((fertig) => server.close(fertig)));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  setzeEnv(t, {
+    ANTHROPIC_BASE_URL: url, OPENAI_BASE_URL: url, MISTRAL_BASE_URL: url, ANTHROPIC_LOG: "debug", OPENAI_LOG: "debug",
+    ANTHROPIC_API_KEY: "test", OPENAI_API_KEY: "test", MISTRAL_API_KEY: "test", AI_MODEL: "test",
+  });
+  const ausgaben = (["error", "warn", "info", "log", "debug"] as const).map((art) => t.mock.method(console, art, () => {}));
+  const protokoll = () => inspect(ausgaben.flatMap((m) => m.mock.calls.flatMap((c) => c.arguments)), { depth: 10 });
+
+  const schema = z.object({ dokumente: dokumentTexte.optional() });
+  const frage = (dokumente: string[] | undefined, lies?: (text: string) => Response) => beantworteKiAnfrage(
+    new Request("http://localhost/api/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dokumente }) }),
+    { route: "chat", schema, vorbereiten: () => ({ nachrichten: [{ role: "user", content: geheim }], maxTokens: 10, ...(lies && { antwort: lies }) }) },
+  );
+
+  // The chunk is cut off in the middle of its JSON.
+  for (const anbieter of ["anthropic", "openai", "mistral"]) {
+    process.env.AI_PROVIDER = anbieter;
+    antwort = `event: content_block_delta\ndata: {"type":"x", ${geheim}\n\n`;
+    for (const dokumente of [[geheim], undefined]) {
+      for (const lies of [undefined, (text: string) => Response.json(text)]) {
+        await (await frage(dokumente, lies)).text().catch(() => "");
+        assert.match(protokoll(), /KI-Anbieter-Fehler \(chat\)/, "the app still logs the failure itself");
+        assert.ok(!protokoll().includes("Haushalt"), `${anbieter}, ${dokumente ? "with" : "without"} documents: ${protokoll()}`);
+        for (const m of ausgaben) m.mock.resetCalls();
+      }
+    }
+  }
+
+  // The stream is fine, but the reply is not the JSON the route needs.
+  process.env.AI_PROVIDER = "mistral";
+  antwort = `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: `{"titel": ${geheim}}` }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`;
+  assert.equal((await frage(undefined, (text) => Response.json(JSON.parse(text)))).status, 500);
+  assert.match(protokoll(), /Ungültige KI-Antwort \(chat\)/);
+  assert.ok(!protokoll().includes("Haushalt"), protokoll());
 });
