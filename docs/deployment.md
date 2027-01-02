@@ -312,9 +312,7 @@ provider errors, failed account requests, database migrations). Without
 Reports contain the error message, the stack trace with nearby code lines, the
 URL without query string, the HTTP method, and the server's runtime and host details. They contain no user, IP
 address, cookies, headers, request or response bodies, query strings, database
-parameters, local variables, AI prompts or replies, or console breadcrumbs. As
-in the container log, an error about an invalid AI reply can name an unknown
-category from it.
+parameters, local variables, AI prompts or replies, or console breadcrumbs.
 Before sending, `src/lib/sentry-config.ts` removes SQL that Drizzle appends to
 query errors and replaces e-mail addresses with `[E-Mail]`. Of a `console.error`
 call only the text arguments go along; a call without an error object appears
@@ -375,7 +373,7 @@ commit or image.
 | Symptom | Check |
 | --- | --- |
 | AI endpoint returns 503 | The selected key and model are set, the browser sends the provider ID and the process has restarted; see the `KI deaktiviert` start log |
-| AI endpoint returns 500 after changing settings | `AI_MODEL` exists at the chosen provider and accepts `AI_EFFORT`; the server log shows the provider error |
+| AI endpoint returns 500 after changing settings | `AI_MODEL` exists at the chosen provider and accepts `AI_EFFORT`; the server log shows the HTTP status, error code and request ID, and the provider's console the rest |
 | AI endpoint returns 500 | Provider credentials, connectivity, provider response, and server logs |
 | Docker COPY reports missing content files | `inhalte/` is committed and included in the build context |
 | Advice loses its expected context, or the name or footer is neutral | Server log for `Inhalte unvollständig`; the files exist in `/app/inhalte/` and are readable by the `node` user |
@@ -400,7 +398,8 @@ This also applies under direct `next start`, since incoming forwarded headers
 are not proof that a request passed through a trusted proxy. The shared default
 lets one client lock everyone out: 30 code requests per 10 minutes block sign-in
 for all addresses, and 120 AI requests per 15 minutes block anonymous AI. Set a
-trusted header for public deployments.
+trusted header for public deployments; without one, a production server warns at
+start.
 
 For per-IP counters behind a reverse proxy:
 

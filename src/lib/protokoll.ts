@@ -3,7 +3,7 @@
 // would write the whole conversation to the log, a session lookup the session token. Better
 // Auth and Next.js log such errors themselves, so they are cleaned at the console.
 
-const ABFRAGE = "Failed query:";
+export const ABFRAGE = "Failed query:";
 
 function hatAbfrage(fehler: unknown): fehler is Error {
   return fehler instanceof Error && (fehler.message.includes(ABFRAGE) || hatAbfrage(fehler.cause));
@@ -11,13 +11,15 @@ function hatAbfrage(fehler: unknown): fehler is Error {
 
 const ohneWerte = (text: string) => text.includes(ABFRAGE) ? text.replace(/\nparams: [^]*/, "") : text;
 
+/** Postgres errors about invalid input end with the rejected value in quotes. */
+export const ohneAbgelehntenWert = (text: string) => text.replace(/: "[^]*$/, "");
+
 /** Of what the database driver reported, only message and code. */
 function ursache(fehler: unknown): unknown {
   if (hatAbfrage(fehler)) return ohneAbfragewerte(fehler);
   if (!(fehler instanceof Error)) return undefined;
   const code = "code" in fehler && typeof fehler.code === "string" ? ` (${fehler.code})` : "";
-  // Errors about invalid input end with the rejected value in quotes.
-  return fehler.message.replace(/: "[^]*$/, "") + code;
+  return ohneAbgelehntenWert(fehler.message) + code;
 }
 
 /** What may go to the log instead of `wert`: query errors keep their SQL text, call stack and cause, but no values. */

@@ -67,7 +67,7 @@ test("a longer name of an area becomes its label; other names are rejected with 
     assert.equal(erstelleKatalog(JSON.stringify({ massnahmen: [{ ...item, bereich: name }] }), "Testkommune").massnahmen[0].bereich, label);
   }
   for (const name of ["Digitalisierung", "Kooperation", "Personalentwicklung"]) {
-    assert.throws(() => erstelleKatalog(JSON.stringify({ massnahmen: [{ ...item, bereich: name }] }), "Testkommune"), { message: `Unbekannter Maßnahmenbereich: "${name}"` });
+    assert.throws(() => erstelleKatalog(JSON.stringify({ massnahmen: [{ ...item, bereich: name }] }), "Testkommune"), { message: "Unbekannter Maßnahmenbereich" });
   }
 });
 

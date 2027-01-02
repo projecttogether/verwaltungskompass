@@ -65,7 +65,7 @@ function leseBereich(value: unknown): string {
   if (BEREICHE.includes(bereich)) return bereich;
   const treffer = BEREICHE.filter((label) => erstesWort(label) === erstesWort(bereich));
   if (treffer.length === 1) return treffer[0];
-  throw new Error(`Unbekannter Maßnahmenbereich: ${JSON.stringify(bereich.slice(0, 80))}`);
+  throw new Error("Unbekannter Maßnahmenbereich"); // The name comes from the reply and would end up in the log.
 }
 
 function leseMassnahmen(value: unknown, gespeichert: boolean): Massnahme[] {

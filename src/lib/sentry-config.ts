@@ -1,5 +1,6 @@
 import type * as Sentry from "@sentry/nextjs";
 import type { Breadcrumb, ErrorEvent, EventHint, NodeOptions } from "@sentry/nextjs";
+import { ABFRAGE, ohneAbgelehntenWert } from "./protokoll";
 
 // Optional error reports to Sentry (docs/deployment.md, "Error reports"). SENTRY_DSN turns
 // them on; the SDK itself reads SENTRY_ENVIRONMENT, SENTRY_RELEASE and
@@ -15,7 +16,7 @@ const E_MAIL = /[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.[a-z]{2,}/gi;
 
 /** Error text without SQL or e-mail addresses. Drizzle appends the query and its parameters to its messages. */
 export function bereinigeFehlertext(text: string): string {
-  const abfrage = text.indexOf("Failed query:");
+  const abfrage = text.indexOf(ABFRAGE);
   const ohneAbfrage = abfrage === -1 ? text : `${text.slice(0, abfrage)}Failed query (details removed)`;
   return ohneAbfrage.replace(E_MAIL, "[E-Mail]");
 }
@@ -29,8 +30,11 @@ function istAbbruch(fehler: unknown): boolean {
 
 function bereinigeEreignis(event: ErrorEvent, hint: EventHint): ErrorEvent | null {
   if (istAbbruch(hint.originalException)) return null;
-  for (const ausnahme of event.exception?.values ?? []) {
-    if (ausnahme.value) ausnahme.value = bereinigeFehlertext(ausnahme.value);
+  const ausnahmen = event.exception?.values ?? [];
+  // A failed query arrives together with its cause, the error of the database itself.
+  const abfrage = ausnahmen.some(({ value }) => value?.includes(ABFRAGE));
+  for (const ausnahme of ausnahmen) {
+    if (ausnahme.value) ausnahme.value = bereinigeFehlertext(abfrage ? ohneAbgelehntenWert(ausnahme.value) : ausnahme.value);
   }
   if (event.message) event.message = bereinigeFehlertext(event.message);
   if (event.extra && Array.isArray(event.extra.arguments)) {

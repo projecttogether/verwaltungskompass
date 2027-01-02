@@ -59,6 +59,19 @@ const OPENAI_CACHE_SCHLUESSEL = "verwaltungskompass-beratung";
  */
 const CLIENT = { timeout: 120_000, maxRetries: 0, logLevel: "off" } as const;
 
+/**
+ * What may go to the log of a provider's error. Its message can repeat the request, so only the
+ * status, codes and request ID remain; the provider's console shows the rest under that ID.
+ * Connection errors and cancelled requests hold no such text and stay as they are.
+ */
+export function ohneAnbietertext(fehler: unknown): unknown {
+  const sdk = fehler instanceof Anthropic.APIError || fehler instanceof OpenAI.APIError;
+  if (!sdk || (fehler.status === undefined && fehler.error === undefined)) return fehler;
+  const code = fehler instanceof OpenAI.APIError ? [fehler.code, fehler.param] : [fehler.errorCode];
+  const angaben = [fehler.type, ...code, fehler.requestID].filter((wert) => typeof wert === "string" && /^[\w.:[\]-]{1,80}$/.test(wert));
+  return new Error(`Antwort des KI-Anbieters: ${[fehler.status ? `HTTP ${fehler.status}` : "Fehler im Stream", ...angaben].join(", ")}`);
+}
+
 async function* anthropicText(ki: KiEinstellungen, auftrag: KiAuftrag, nutzung: KiNutzung): AsyncGenerator<string> {
   const client = new Anthropic({ apiKey: ki.apiKey, ...CLIENT });
   const system: Anthropic.TextBlockParam[] = [];
@@ -156,9 +169,9 @@ async function* openaiText(ki: KiEinstellungen, auftrag: KiAuftrag, nutzung: KiN
       }
       nutzung.ende = event.response.incomplete_details?.reason ?? event.response.status ?? null;
       beendet = true;
-      if (event.type === "response.failed") throw new Error(`OpenAI-Antwort fehlgeschlagen: ${event.response.error?.message ?? "ohne Angabe"}`);
+      if (event.type === "response.failed") throw new Error(`OpenAI-Antwort fehlgeschlagen: ${event.response.error?.code ?? "ohne Angabe"}`);
     } else if (event.type === "error") {
-      throw new Error(`OpenAI-Stream-Fehler: ${event.message}`);
+      throw new Error(`OpenAI-Stream-Fehler: ${event.code ?? "ohne Angabe"}`);
     }
   }
   // The SDK ends iteration quietly on abort; partial text must not count as an answer.

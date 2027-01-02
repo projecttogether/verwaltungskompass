@@ -77,12 +77,12 @@ test("reports are cleaned before sending, and cancelled AI requests are not repo
   const event = {
     type: undefined,
     message: "Datenbankfehler für anna@beispiel.de",
-    exception: { values: [{ type: "Error", value: datenbankfehler.message }] },
+    exception: { values: [{ type: "error", value: 'invalid input syntax for type json: "Haushaltsentwurf"' }, { type: "Error", value: datenbankfehler.message }] },
     extra: { arguments: ["Konto-Anfrage fehlgeschlagen:", { query: "select 1", params: ["anna@beispiel.de"] }] },
   } satisfies ErrorEvent;
   const gesendet = beforeSend(event, { originalException: datenbankfehler }) as ErrorEvent;
   assert.equal(gesendet.message, "Datenbankfehler für [E-Mail]");
-  assert.equal(gesendet.exception?.values?.[0].value, "Failed query (details removed)");
+  assert.deepEqual(gesendet.exception?.values?.map((a) => a.value), ["invalid input syntax for type json", "Failed query (details removed)"]);
   assert.deepEqual(gesendet.extra?.arguments, ["Konto-Anfrage fehlgeschlagen:"]);
 
   const abbrueche = [

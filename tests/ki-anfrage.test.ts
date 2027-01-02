@@ -3,14 +3,17 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { inspect } from "node:util";
+import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 import { z } from "zod";
 import { dokumentTexte } from "../src/lib/dokumente";
+import { ohneAnbietertext } from "../src/lib/ki-anbieter";
 import { beantworteKiAnfrage } from "../src/lib/ki-anfrage";
 import { kiLimiter } from "../src/lib/ki-limit";
 import { setzeKontoDiensteFuerTests } from "../src/lib/konto-dienste";
 import { setzeEnv } from "./fixtures";
 
-test("documents rule out web search, conversation caching and logged provider errors, whatever the route asks for", async (t) => {
+test("documents rule out web search and conversation caching, and a logged provider error never repeats the request", async (t) => {
   const captured: { tools?: unknown; cache_control?: unknown }[] = [];
   const server = createServer(async (req, res) => {
     const chunks = [];
@@ -18,7 +21,7 @@ test("documents rule out web search, conversation caching and logged provider er
     const body = JSON.parse(Buffer.concat(chunks).toString());
     captured.push(body);
     // Like some providers, the error repeats the request.
-    res.writeHead(400, { "Content-Type": "application/json" });
+    res.writeHead(400, { "Content-Type": "application/json", "request-id": "req_123" });
     res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: body.messages[0].content } }));
   });
   await new Promise<void>((fertig) => server.listen(0, "127.0.0.1", fertig));
@@ -39,8 +42,9 @@ test("documents rule out web search, conversation caching and logged provider er
       const fehler = await res.text().then(() => "", String);
       assert.equal(captured.at(-1)!.tools === undefined, mitDokumenten);
       assert.equal(captured.at(-1)!.cache_control === undefined, mitDokumenten);
-      assert.equal(String(log.mock.calls.at(-1)!.arguments[1]).includes("Interne Notiz"), !mitDokumenten);
-      if (mitDokumenten) assert.doesNotMatch(fehler, /Interne Notiz/);
+      // Without attachments the conversation can still quote one.
+      assert.doesNotMatch(inspect(log.mock.calls.at(-1)!.arguments, { depth: 10, showHidden: true }) + fehler, /Interne Notiz/);
+      assert.equal(String(log.mock.calls.at(-1)!.arguments[1]), "Error: Antwort des KI-Anbieters: HTTP 400, invalid_request_error, req_123");
     }
   }
 });
@@ -105,4 +109,22 @@ test("another website cannot start AI calls from a visitor's browser", async (t)
     assert.equal((await frage(type)).status, 415, type);
   }
   assert.equal((await frage("application/json; charset=utf-8")).status, 200, "refused requests use no budget");
+});
+
+test("provider errors keep status, codes and request ID, and errors without provider text stay whole", () => {
+  const kopf = new Headers({ "x-request-id": "req_9", "request-id": "req_9" });
+  const geheim = "Haushaltsentwurf Musterstadt";
+  const text = (fehler: unknown) => {
+    const ergebnis = ohneAnbietertext(fehler);
+    assert.doesNotMatch(inspect(ergebnis, { depth: 10, showHidden: true }), /Haushalt/);
+    return (ergebnis as Error).message;
+  };
+  assert.equal(text(OpenAI.APIError.generate(404, { error: { message: geheim, code: "model_not_found", type: "invalid_request_error", param: "model" } }, undefined, kopf)),
+    "Antwort des KI-Anbieters: HTTP 404, invalid_request_error, model_not_found, model, req_9");
+  // A proxy in between may answer with a page instead of JSON.
+  assert.equal(text(OpenAI.APIError.generate(502, undefined, geheim, new Headers())), "Antwort des KI-Anbieters: HTTP 502");
+  assert.equal(text(new Anthropic.APIError(undefined, { type: "error", error: { type: "overloaded_error", message: geheim } }, undefined, kopf)),
+    "Antwort des KI-Anbieters: Fehler im Stream, overloaded_error, req_9");
+  assert.equal(text(OpenAI.APIError.generate(400, { error: { message: "x", code: geheim } }, undefined, new Headers())), "Antwort des KI-Anbieters: HTTP 400", "codes with spaces are text");
+  for (const fehler of [new Anthropic.APIUserAbortError(), new OpenAI.APIConnectionError({ cause: new Error("ECONNREFUSED") }), new Error("Unvollständige Katalogantwort")]) assert.equal(ohneAnbietertext(fehler), fehler);
 });

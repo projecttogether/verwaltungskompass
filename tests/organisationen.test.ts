@@ -370,8 +370,9 @@ test("sharing a large catalogue into many organisations cannot fill the database
   const teile = async () => {
     const o = await dienste.organisationen.ausfuehren(person, { aktion: "erstellen", name: "Kommune", modus: "namentlich" });
     assert.ok("id" in o);
-    return { id: o.id, ergebnis: await dienste.organisationen.ausfuehren(person, { aktion: "freigeben", id: o.id, modus: "namentlich", bewertung: b.id, revision: 1 }) };
+    return { id: o.id, ergebnis: await dienste.organisationen.ausfuehren(person, { aktion: "freigeben", id: o.id, modus: "namentlich", bewertung: b.id, revision }) };
   };
+  let revision = 1;
   const geteilt: string[] = [];
   for (let i = 0; i < 8; i++) {
     const { id, ergebnis } = await teile();
@@ -381,6 +382,20 @@ test("sharing a large catalogue into many organisations cannot fill the database
   assert.ok(geteilt.length >= 3 && geteilt.length < 8, `${geteilt.length} copies fit`);
   const [{ belegt }] = await dienste.db.select({ belegt: sql<string>`sum(pg_column_size(${freigabe.katalog}))` }).from(freigabe);
   assert.ok(Number(belegt) <= MAX_SPEICHER_PRO_KONTO);
-  await dienste.organisationen.ausfuehren(person, { aktion: "zurueckziehen", id: geteilt[0], bewertung: b.id });
+
+  // An account from before the limit keeps everything and can still read, change and delete it.
+  const weitere: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const { id } = await teile();
+    await dienste.db.execute(sql`insert into freigabe select ${id}, user_id, bewertung_id, stand, katalog, geteilt_am from freigabe where org_id = ${geteilt[0]}`);
+    weitere.push(id);
+  }
+  assert.ok((await dienste.organisationen.freigabe(person.id, weitere[0], b.id))?.katalog);
+  assert.ok(typeof await dienste.bewertungen.aktualisiere(person.id, b.id, beispielStand({ katalog: katalog() }), 1) === "object");
+  for (const id of [...weitere, geteilt[0]]) {
+    assert.ok("id" in await dienste.organisationen.ausfuehren(person, { aktion: "zurueckziehen", id, bewertung: b.id }));
+  }
+  assert.ok(typeof await dienste.bewertungen.aktualisiere(person.id, b.id, beispielStand({ katalog: gross }), 2) === "object");
+  revision = 3;
   assert.ok("id" in (await teile()).ergebnis, "withdrawing a share frees its space");
 });
