@@ -45,6 +45,7 @@ explicitly changes them.
 | Optional account availability | `src/lib/konto-config.ts` |
 | Account services wiring (auth, database, mail); test override | `src/lib/konto-dienste.ts` |
 | Sign-in, sessions, and code emails | `src/lib/auth.ts`, `src/lib/mail.ts` |
+| Proof that a browser signed in before (own code allowance) | `src/lib/anmelde-geraet.ts` |
 | Saved assessments, profile, deletion window, admin queries | `src/lib/bewertungen.ts`, `src/lib/konten.ts`, `src/lib/admin.ts` |
 | Organisations, membership, visibility mode, shares | `src/lib/organisation.ts`, `src/lib/organisationen.ts` |
 | Participation per unit, steps of three in anonymous mode | `src/lib/beteiligung.ts` |

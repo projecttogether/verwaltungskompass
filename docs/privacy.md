@@ -27,6 +27,7 @@ advice. The [operator tasks](#operator-tasks) at the end are outside the code.
 | Category explanations, a reply while it streams, open selection details and notes | Page memory | Until reload or leaving the page |
 | Start time of a fresh check, only when accounts are enabled | Page memory | Until the first result, reload or leaving the check |
 | Session token | HttpOnly cookie `better-auth.session_token` (`__Secure-` prefix over HTTPS), only after sign-in | 30 days, renewed at most daily while the member uses member pages; deleted at sign-out |
+| Proof of an earlier sign-in, for at most five addresses: for each an expiry day and a keyed hash (HMAC) of the address and that day. It contains no readable address and no device identifier and signs nobody in; it only gives the browser its [own code allowance](architecture.md#member-accounts) | HttpOnly cookie `better-auth.geraet` (`__Secure-` prefix over HTTPS), sent only to `/api/auth`, only after sign-in | 365 days from the last sign-in or session renewal; stays after sign-out and account deletion |
 
 There are no other cookies, no `localStorage` entries and no external scripts.
 Fonts and logos are served by the application. The content
@@ -166,7 +167,7 @@ window ends ([limiter.ts](../src/lib/limiter.ts)); Better Auth prunes its own.
 | Data | Purpose | Window |
 | --- | --- | --- |
 | Client IP address (IPv6 per /64) or account ID, with a request count | AI request limits | 15 minutes |
-| Email address (lower case), with a count | Sign-in codes per address | 10 minutes and 24 hours |
+| Email address (lower case), with a count, separately for browsers that signed in to it before | Sign-in codes per address | 10 minutes and 24 hours |
 | Account ID, with a count | Organisation invitation limit | 1 hour |
 | Account ID, with a count | Saves and deletion codes per account | 15 and 10 minutes |
 | One shared count per server process | Usage reporting limit | 1 minute |
@@ -188,7 +189,7 @@ the email address and expire after ten minutes.
 | --- | --- | --- |
 | `user` | Email address, ID, creation and update time (name and image stay empty) | Until the account is removed |
 | `session` | Session token, account ID, creation, update and expiry time; IP address and user agent only with `KONTO_SITZUNG_IP_UA=1` | Deleted at sign-out, at a deletion request, or when an expired session is presented again; otherwise until the account is removed. Expiry is 30 days after the last renewal |
-| `verification` | Pending sign-in codes (hashed), keyed by `sign-in-otp-<email address>`; pending deletion codes (HMAC), keyed by account ID | Deleted when used, after five wrong attempts, or when expired at the next code check; codes expire after 10 minutes |
+| `verification` | Pending sign-in codes (hashed), keyed by `sign-in-otp-<email address>`, with the prefix `geraet-` for browsers that signed in before; pending deletion codes (HMAC), keyed by account ID | Deleted when used, after five wrong attempts, or when expired at the next code check; codes expire after 10 minutes |
 | `account` | Unused: sign-in has no passwords or external providers | — |
 | `mitglied` | Profile: municipality, role, department; deletion request time | Until the account is removed |
 | `bewertung` | Saved assessments: context, AI choice, answers, skipped question IDs, phase, current question, conversation (with the cut-off flag), catalogue including pinned measures, requested plans and drafts with their measure, context and optional team size, questionnaire version, revision, times, previous assessment ID and optional reminder date. Sending, cancellation, repeating or requesting account deletion clears the date. For lists the same row repeats these fields without conversation, catalogue and plans, plus the number of messages and measures and the status values. Selected measures retain municipality, department, level, title, category, description, current status, note, edit time and version token | Until the member removes the selection, the member or an admin deletes the assessment, or the account is removed |

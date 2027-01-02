@@ -24,7 +24,9 @@ The assessment must work without accounts, a database or provider credentials.
 Optional account queries are owner-scoped; admin access comes from `ADMIN_EMAILS`
 and needs a sign-in from the last 24 hours. Each account's saved assessments are
 limited in number, storage and save rate, and lists never load whole states.
-Sign-in codes are limited per address per 10 minutes and per day.
+Sign-in codes are limited per address per 10 minutes and per day. Browsers that
+signed in to the address before have a separate allowance and pending code, so a
+stranger cannot lock them out; see [member accounts](architecture.md#member-accounts).
 Mutating account routes compare the complete request Origin to the configured
 public origin. Host and forwarded-host headers do not expand that allowlist.
 Every response carries a framing-blocking Content-Security-Policy and other
