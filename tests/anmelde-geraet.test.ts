@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { like, sql } from "drizzle-orm";
 import { anfrage, letzterCode, testKonten } from "./konto-fixtures";
 import { erstelleGeraeteNachweis, GERAET_TAGE } from "../src/lib/anmelde-geraet";
-import { session, verification } from "../src/lib/db/schema";
+import { session, user, verification } from "../src/lib/db/schema";
 
 const INHABERIN = "inhaberin@kommune.example";
 const MINUTE = 60_000;
@@ -175,6 +175,40 @@ test("the proof appears only after a successful sign-in and answers do not tell 
   // The proof alone is no session.
   b.cookies.delete("better-auth.session_token");
   assert.equal(await (await b.sende("/api/auth/get-session")).json(), null);
+});
+
+test("a copied or re-signed proof gives no second allowance", async (t) => {
+  const konten = await testKonten();
+  t.after(konten.schliessen);
+  const anna = await bekannterBrowser(konten, "anna@kommune.example");
+  const echt = anna.cookies.get("better-auth.geraet")!;
+  // Anna's sign-in above already used one of the five codes; the other address has all five.
+  const fremd = browser(konten);
+  for (let i = 0; i < 4; i++) assert.equal((await fremd.fordereAn("anna@kommune.example")).status, 200);
+  for (let i = 0; i < 5; i++) assert.equal((await fremd.fordereAn("bea@kommune.example")).status, 200);
+
+  assert.equal((await anna.fordereAn("bea@kommune.example")).status, 429, "Anna's proof does not count for another address");
+  const andererSchluessel = erstelleGeraeteNachweis("another-secret-".padEnd(40, "x"), Date.now).ergaenze(undefined, "anna@kommune.example");
+  fremd.cookies.set("better-auth.geraet", andererSchluessel);
+  assert.equal((await fremd.fordereAn("anna@kommune.example")).status, 429, "a proof from before a secret change is worthless");
+  fremd.cookies.set("better-auth.geraet", echt);
+  assert.equal((await fremd.fordereAn("anna@kommune.example")).status, 200, "the genuine proof does count");
+});
+
+test("after an account is removed its proof opens nothing and the database keeps no trace", async (t) => {
+  const konten = await testKonten();
+  t.after(konten.schliessen);
+  const b = await bekannterBrowser(konten);
+  const { db, konten: verwaltung } = konten.dienste;
+  const [{ id }] = await db.select().from(user);
+  await verwaltung.beantrageLoeschung(id);
+  assert.equal(await verwaltung.loescheEndgueltig(id), true);
+
+  assert.equal(await (await b.sende("/api/auth/get-session")).json(), null);
+  assert.notEqual((await b.melde("123456")).status, 200);
+  assert.equal((await db.select().from(user)).length, 0);
+  assert.equal((await db.select().from(session)).length, 0);
+  assert.equal((await db.select().from(verification)).length, 0);
 });
 
 test("existing sessions get the proof when they renew, and codes sent before keep working", async (t) => {
