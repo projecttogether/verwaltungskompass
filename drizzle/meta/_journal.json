@@ -71,6 +71,13 @@
       "when": 1798177901575,
       "tag": "0009_beteiligung",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798861133667,
+      "tag": "0010_uebersicht_spalten",
+      "breakpoints": true
     }
   ]
 }

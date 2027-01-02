@@ -1,7 +1,8 @@
+import { sql, type SQL } from "drizzle-orm";
 import { pgTable, date, text, timestamp, boolean, jsonb, index, integer, primaryKey, uniqueIndex, foreignKey, type AnyPgColumn } from "drizzle-orm/pg-core";
 import type { BewertungStand } from "../bewertung";
 import type { Beitrag, Modus, OrgKontext } from "../organisation";
-import type { Fortschritt } from "../fortschritt";
+import type { Fortschritt, Status } from "../fortschritt";
 import type { Kategorie } from "../reifegrad-model";
 
 const zeit = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -67,6 +68,9 @@ export const mitglied = pgTable("mitglied", {
   aktualisiertAm: zeit("aktualisiert_am").notNull().defaultNow(),
 });
 
+/** Array length, 0 when there is no array. */
+const laenge = (wert: SQL) => sql`case jsonb_typeof(${wert}) when 'array' then jsonb_array_length(${wert}) else 0 end`;
+
 export const bewertung = pgTable("bewertung", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
@@ -79,6 +83,14 @@ export const bewertung = pgTable("bewertung", {
    */
   bindung: text("bindung"),
   fortschritt: jsonb("fortschritt").$type<Fortschritt[]>().notNull().default([]),
+  /**
+   * What lists show, kept by Postgres from `stand` and `fortschritt`. Reading it from `stand`
+   * would decompress every conversation of the account, several times per row.
+   */
+  kopf: jsonb("kopf").$type<unknown>().generatedAlwaysAs((): SQL => sql`case jsonb_typeof(${bewertung.stand}) when 'object' then ${bewertung.stand} - 'nachrichten' - 'katalog' - 'material' end`),
+  nachrichtenAnzahl: integer("nachrichten_anzahl").notNull().generatedAlwaysAs((): SQL => laenge(sql`${bewertung.stand} -> 'nachrichten'`)),
+  massnahmenAnzahl: integer("massnahmen_anzahl").notNull().generatedAlwaysAs((): SQL => laenge(sql`${bewertung.stand} -> 'katalog' -> 'massnahmen'`)),
+  fortschrittStatus: jsonb("fortschritt_status").$type<Status[]>().notNull().generatedAlwaysAs((): SQL => sql`jsonb_path_query_array(${bewertung.fortschritt}, '$[*].status')`),
   /** Increases with every save. Saves must name the revision they build on. */
   revision: integer("revision").notNull().default(1),
   erstelltAm: zeit("erstellt_am").notNull().defaultNow(),
