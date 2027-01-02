@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { teileAntwort } from "@/lib/beratung";
@@ -38,7 +38,8 @@ function Schulden({ name }: { name: string }) {
   return daten && <Balken titel={`Schulden pro Kopf · Destatis, ${daten.stand}`} werte={daten.werte} einheit="€" />;
 }
 
-export function BeratungText({ children, stand }: { children: string; stand: BewertungStand | null }) {
+/** Memoized: a streaming reply and typing rerender the chat many times a second, finished answers must not parse again. */
+export const BeratungText = memo(function BeratungText({ children, stand }: { children: string; stand: BewertungStand | null }) {
   const { text, diagramm } = teileAntwort(children);
   const score = diagramm === "[DIAGRAMM_BEREICHE]" && stand && aktuellesErgebnis(stand);
   const name = stand?.kontext.orgName;
@@ -54,4 +55,4 @@ export function BeratungText({ children, stand }: { children: string; stand: Bew
       {diagramm === "[DIAGRAMM_SCHULDEN]" && name && <Schulden key={name} name={name} />}
     </div>
   );
-}
+});
