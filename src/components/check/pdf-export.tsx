@@ -7,7 +7,7 @@ import { quellenZeilen } from "@/lib/katalog-quellen";
 import { HINWEIS_FUSSNOTE, HINWEIS_TITEL, hinweisZeilen } from "@/lib/pruefhinweise";
 import { ergebnis, type BewertungStand } from "@/lib/bewertung";
 import { radarDaten, SKALA } from "./radar-daten";
-import { kurzName } from "./kommune-input";
+import { ladeVerzeichnis } from "./kommunen-verzeichnis";
 import { h2rgb, heute, neuesPdf, scoreColor } from "@/components/pdf-grundlage";
 
 /**
@@ -21,7 +21,9 @@ async function exportPDF(stand: ExportStand, erklaerungen: Record<string, string
   const { kontext, antworten, katalog } = stand;
   const score = ergebnis(stand);
   // Only the place name: district, state and suffixes like ", Stadt" made titles run under the logo.
-  const ort = kontext.orgName ? kurzName(kontext.orgName) : "";
+  // A stalled download of the list must not hold up the PDF; it then shows the name as entered.
+  const verzeichnis = await Promise.race([ladeVerzeichnis(), new Promise<null>((fertig) => setTimeout(() => fertig(null), 3000))]);
+  const ort = verzeichnis?.kurzName(kontext.orgName) ?? kontext.orgName.trim();
   const dateiOrt = (ort || "Kommune").replace(/\s+/g, "-");
   const { doc, FONT, logoPng } = await neuesPdf();
 

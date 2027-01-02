@@ -1,57 +1,14 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback, useId } from "react";
-import kommunenDaten from "@/data/kommunen.json";
-import { anzeigeText, kreisAnzeige, kurzAnzeige, nameAnzeige, type Kommune as Eintrag } from "@/lib/kommunen";
-
-const KOMMUNEN = kommunenDaten as Eintrag[];
-const NACH_ANZEIGETEXT = new Map(KOMMUNEN.map((k) => [anzeigeText(k), k]));
-
-// Kurzformen, die zwei Gemeinden eines Kreises teilen, etwa "Garding, Stadt" und "Garding, Kirchspiel".
-const kreisUndKurz = (k: Eintrag) => `${k.kreis}|${kurzAnzeige(k)}`;
-const KURZ_DOPPELT = (() => {
-  const gesehen = new Set<string>();
-  const doppelt = new Set<string>();
-  for (const k of KOMMUNEN) {
-    const schluessel = kreisUndKurz(k);
-    if (gesehen.has(schluessel)) doppelt.add(schluessel);
-    gesehen.add(schluessel);
-  }
-  return doppelt;
-})();
-
-/**
- * Name für schmale Seitenköpfe: eine Gemeinde aus dem Verzeichnis gekürzt, außer die Kurzform
- * wäre im selben Kreis doppelt; Freitext so, wie er eingegeben wurde.
- */
-export function kurzName(text: string): string {
-  const kommune = NACH_ANZEIGETEXT.get(text.trim());
-  if (!kommune) return text.trim();
-  return KURZ_DOPPELT.has(kreisUndKurz(kommune)) ? nameAnzeige(kommune) : kurzAnzeige(kommune);
-}
-
-function normalize(s: string) {
-  return s.toLowerCase().replace(/,\s*/g, " ").trim();
-}
-
-function sucheKommunen(query: string, max = 8): Eintrag[] {
-  const q = normalize(query);
-  if (q.length < 2) return [];
-  const results: Eintrag[] = [];
-  for (const k of KOMMUNEN) {
-    if (normalize(k.name).includes(q)) {
-      results.push(k);
-      if (results.length >= max) break;
-    }
-  }
-  return results;
-}
+import { anzeigeText, kreisAnzeige, nameAnzeige, type Kommune as Eintrag } from "@/lib/kommunen";
+import { ladeVerzeichnis, useVerzeichnis, type Verzeichnis } from "./kommunen-verzeichnis";
 
 type Grunddaten = { gefunden: true; kurzfassung: string; quelle: string } | { gefunden: false };
 
 // Zeigt die amtlichen Grunddaten, die die Beratung zur gewählten Gemeinde verwendet.
-function GrunddatenHinweis({ value }: { value: string }) {
-  const gewaehlt = NACH_ANZEIGETEXT.has(value);
+function GrunddatenHinweis({ value, verzeichnis }: { value: string; verzeichnis: Verzeichnis }) {
+  const gewaehlt = verzeichnis.kennt(value);
   const [daten, setDaten] = useState<{ name: string; grunddaten: Grunddaten } | null>(null);
 
   useEffect(() => {
@@ -87,31 +44,49 @@ export function KommuneInput({ id, value, onChange, zeigeGrunddaten = false }: P
   const [offen, setOffen] = useState(false);
   const [treffer, setTreffer] = useState<Eintrag[]>([]);
   const [fokus, setFokus] = useState(-1);
+  const verzeichnis = useVerzeichnis();
+  // Counts inputs, so suggestions that waited for the list never open for an older one.
+  const eingabe = useRef(0);
+  // False after Escape or leaving the field: suggestions that arrive then wait for the next focus.
+  const darfOeffnen = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const suche = useCallback((q: string) => {
     onChange(q);
-    const ergebnisse = sucheKommunen(q);
-    setTreffer(ergebnisse);
-    setOffen(ergebnisse.length > 0);
+    const nummer = ++eingabe.current;
+    darfOeffnen.current = true;
+    const zeige = (liste: Verzeichnis | null) => {
+      if (nummer !== eingabe.current) return;
+      const ergebnisse = liste?.suche(q) ?? [];
+      setTreffer(ergebnisse);
+      setOffen(darfOeffnen.current && ergebnisse.length > 0);
+      setFokus(-1);
+    };
+    if (verzeichnis) zeige(verzeichnis);
+    else void ladeVerzeichnis().then(zeige);
+  }, [onChange, verzeichnis]);
+
+  function schliesse() {
+    darfOeffnen.current = false;
+    setOffen(false);
     setFokus(-1);
-  }, [onChange]);
+  }
 
   function waehle(eintrag: Eintrag) {
     const text = anzeigeText(eintrag);
     onChange(text);
-    setOffen(false);
+    eingabe.current++;
+    schliesse();
     setTreffer([]);
-    setFokus(-1);
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Escape") return schliesse();
     if (!offen) return;
     if (e.key === "ArrowDown") { e.preventDefault(); setFokus(f => Math.min(f + 1, treffer.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setFokus(f => Math.max(f - 1, -1)); }
     else if (e.key === "Enter" && fokus >= 0) { e.preventDefault(); waehle(treffer[fokus]); }
-    else if (e.key === "Escape") { setOffen(false); setFokus(-1); }
   }
 
   useEffect(() => {
@@ -144,7 +119,7 @@ export function KommuneInput({ id, value, onChange, zeigeGrunddaten = false }: P
         value={query}
         onChange={(e) => suche(e.target.value)}
         onKeyDown={onKeyDown}
-        onFocus={() => { if (treffer.length > 0) setOffen(true); }}
+        onFocus={() => { darfOeffnen.current = true; if (treffer.length > 0) setOffen(true); }}
         placeholder="z. B. Münster, Landkreis Oder-Spree, Flensburg"
         autoComplete="off"
         style={inputStyle}
@@ -152,7 +127,7 @@ export function KommuneInput({ id, value, onChange, zeigeGrunddaten = false }: P
         aria-expanded={offen && treffer.length > 0}
         aria-controls={offen && treffer.length > 0 ? listId : undefined}
         aria-activedescendant={offen && fokus >= 0 ? `${listId}-${fokus}` : undefined}
-        onBlur={() => { setOffen(false); setFokus(-1); }}
+        onBlur={schliesse}
       />
       {offen && treffer.length > 0 && (
         <ul
@@ -196,7 +171,7 @@ export function KommuneInput({ id, value, onChange, zeigeGrunddaten = false }: P
           })}
         </ul>
       )}
-      {zeigeGrunddaten && !offen && <GrunddatenHinweis value={value} />}
+      {zeigeGrunddaten && !offen && verzeichnis && <GrunddatenHinweis value={value} verzeichnis={verzeichnis} />}
     </div>
   );
 }

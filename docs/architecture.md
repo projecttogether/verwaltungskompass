@@ -201,7 +201,8 @@ digitalisation. This adds no request and leaves the chat introduction unchanged.
 The outlook travels with the catalogue through storage, refresh and export.
 Older catalogues gain it on their next successful refresh.
 
-`scripts/kommunen-aktualisieren.py` generates both `src/data/kommunen.json` (picker list, bundled for the browser)
+`scripts/kommunen-aktualisieren.py` generates both `src/data/kommunen.json` (picker list, loaded by the browser after the page is usable, see
+[kommunen-verzeichnis.ts](../src/components/check/kommunen-verzeichnis.ts))
 and `src/data/kommunen-grunddaten.json` (server only) from one file, so their
 display texts stay identical. Same-named municipalities in one district get a
 `zusatz`, such as their association, in the display text.
@@ -349,8 +350,9 @@ account routes answer 404 or 503 and pages show no sign-in links.
   account holds the maximum number of assessments (200) or its storage budget
   (20 MiB as stored) says so. A save refused for lack of space is not retried on
   a timer; it is sent again with the next change or when the tab becomes visible. Saves are limited to 240 per account per 15
-  minutes. Lists and the admin account page read only the overview fields with
-  database JSON operators, so they never load whole conversations. Local and saved states are compared in the
+  minutes. Lists and the admin account page read only the overview fields, which
+  Postgres keeps in generated columns beside `stand` (`uebersichtSpalten`), so
+  they never load or decompress whole conversations. Local and saved states are compared in the
   form the server stores them (`gespeicherteForm`). If `/check?bewertung=<id>`
   cannot be opened, the tab starts fresh with a notice instead of resuming a
   different assessment from `sessionStorage`. Saved state holds context, answers, phase,

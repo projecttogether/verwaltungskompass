@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import kommunen from "../src/data/kommunen.json";
 import grunddaten from "../src/data/kommunen-grunddaten.json";
 import { anzeigeText, type Kommune } from "../src/lib/kommunen";
-import { kurzName } from "../src/components/check/kommune-input";
+import { ladeVerzeichnis } from "../src/components/check/kommunen-verzeichnis";
 import { ausblickGrundlage, findeGrunddaten, formatiereKommunaldaten, formatiereVergleichskommunen, GRUNDDATEN_STAND } from "../src/lib/kommunaldaten";
 import { GET } from "../src/app/api/kommunaldaten/route";
 
@@ -13,7 +13,8 @@ test("every selectable municipality has a unique display text and official base 
   for (const text of texte) assert.ok(findeGrunddaten(text), `no base data for ${text}`);
 });
 
-test("narrow headers shorten catalogue municipalities and keep free text as typed", () => {
+test("narrow headers shorten catalogue municipalities and keep free text as typed", async () => {
+  const { kurzName } = (await ladeVerzeichnis())!;
   assert.equal(kurzName("Neustadt an der Weinstraße, Stadt, Neustadt an der Weinstraße, kreisfreie Stadt (Rheinland-Pfalz)"), "Neustadt an der Weinstraße");
   assert.equal(kurzName("Münster (Hessen), Darmstadt-Dieburg (Hessen)"), "Münster (Hessen)", "a bracketed part of the name stays");
   assert.equal(kurzName("Neuenkirchen (Amt Landhagen), Vorpommern-Greifswald (Mecklenburg-Vorpommern)"), "Neuenkirchen (Amt Landhagen)");
@@ -31,6 +32,18 @@ test("narrow headers shorten catalogue municipalities and keep free text as type
     assert.ok(!namen.has(kurz), `two municipalities in ${kommune.kreis} show as ${kurz}`);
     proKreis.set(kommune.kreis, namen.add(kurz));
   }
+});
+
+test("the picker finds municipalities by any part of the name, in directory order", async () => {
+  const { suche, kennt } = (await ladeVerzeichnis())!;
+  const namen = (text: string, max?: number) => suche(text, max).map((k) => k.name);
+  assert.deepEqual(namen("garding stadt"), ["Garding, Stadt"], "commas do not matter");
+  assert.deepEqual(namen("  FLENSBURG "), ["Flensburg, Stadt"]);
+  assert.deepEqual(namen("f"), [], "one letter is too short");
+  assert.equal(suche("stadt").length, 8);
+  assert.deepEqual(suche("stadt", 50), (kommunen as Kommune[]).filter((k) => k.name.toLowerCase().includes("stadt")).slice(0, 50));
+  assert.ok(kennt("Flensburg, Stadt (Schleswig-Holstein)"));
+  assert.ok(!kennt("Landkreis Harburg"));
 });
 
 test("same-named municipalities in one district are told apart by their association", () => {
