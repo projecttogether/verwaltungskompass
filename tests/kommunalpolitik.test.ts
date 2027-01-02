@@ -5,9 +5,10 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { schema } from "../src/lib/db/schema";
 import {
-  erstelleKommunalpolitik, formatiereKommunalpolitik, ladeRatsdokumente, ladeVerwaltungsspitze,
+  erstelleKommunalpolitik, formatiereKommunalpolitik, ladeRatsdokumente, ladeVerwaltungsspitze, MAX_ABRUFE_IM_HINTERGRUND,
   speicherImArbeitsspeicher, speicherInDatenbank, type Kommunalpolitik,
 } from "../src/lib/kommunalpolitik";
+import { settle } from "./fixtures";
 
 const KOELN = "05315000"; // im OParl-Verzeichnis enthalten
 const OHNE_OPARL = "01051003"; // Averlak
@@ -136,4 +137,19 @@ test("prompt section names sources, marks external data, and says what is missin
   assert.match(ohne, /Wikidata war nicht erreichbar/);
   assert.match(ohne, /keine offene OParl-Schnittstelle bekannt/);
   assert.match(formatiereKommunalpolitik(null), /liegen gerade nicht vor/);
+});
+
+test("background loading stops at a few lookups at once, advice still gets its data", async () => {
+  const aufrufe: string[] = [];
+  const dienst = erstelleKommunalpolitik({
+    speicher: speicherImArbeitsspeicher, jetzt: () => JETZT,
+    abruf: (url) => { aufrufe.push(url); return new Promise(() => {}); },
+  });
+  const ags = (i: number) => `99${String(i).padStart(6, "0")}`; // not in the OParl directory: one Wikidata call each
+  for (let i = 0; i < 500; i++) dienst.vorabladen(ags(i));
+  await settle();
+  assert.equal(aufrufe.length, MAX_ABRUFE_IM_HINTERGRUND);
+  void dienst.fuerBeratung(ags(500), 10);
+  await settle();
+  assert.equal(aufrufe.length, MAX_ABRUFE_IM_HINTERGRUND + 1, "advice does not depend on the background limit");
 });

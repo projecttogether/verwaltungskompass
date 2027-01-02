@@ -220,7 +220,8 @@ maps municipalities to OParl systems from the OParl endpoint directory; about 75
 municipalities have a reachable system. Results are shared by all users, signed
 in or not: in the `kommunal_cache` table when member accounts are configured,
 otherwise in process memory. Entries stay valid for 24 hours, or one hour after
-a source failed; concurrent requests share one fetch. Advice waits at most five
+a source failed; concurrent requests share one fetch. Background loading pauses while ten lookups
+run, so nobody can use the app to flood the sources. Advice waits at most five
 seconds for data still loading and otherwise says they are unavailable. The
 prompt marks names and titles as external data, not instructions; Wikidata is
 labelled as community-maintained, and a paper is not a decision. For large
